@@ -69,6 +69,13 @@ internal static partial class FlockAuthentication
     internal static string SelectScheme(HttpContext context, IdentityProviderRegistry registry)
     {
         var header = context.Request.Headers.Authorization.ToString();
+
+        // pip, uv and twine send credentials as Basic, with the personal token as the password.
+        if (BasicPassword(header) is { } password)
+        {
+            return password.StartsWith(Services.AccessTokenService.TokenPrefix, StringComparison.Ordinal) ? AccessToken : Unauthenticated;
+        }
+
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
             return Unauthenticated;
@@ -97,6 +104,28 @@ internal static partial class FlockAuthentication
         }
 
         return provider.Scheme;
+    }
+
+    /// <summary>
+    /// The password of a Basic authorization header, or null when the header isn't Basic. Only a
+    /// personal access token is ever accepted this way; the user name is ignored.
+    /// </summary>
+    internal static string? BasicPassword(string header)
+    {
+        if (!header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var buffer = new byte[header.Length];
+        if (!Convert.TryFromBase64String(header["Basic ".Length..].Trim(), buffer, out var written))
+        {
+            return string.Empty;
+        }
+
+        var credentials = System.Text.Encoding.UTF8.GetString(buffer, 0, written);
+        var colon = credentials.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? string.Empty : credentials[(colon + 1)..];
     }
 
     [LoggerMessage(EventId = 4002, Level = LogLevel.Information, Message = "Rejected a token from identity provider {Provider}: {Reason}")]
@@ -135,7 +164,8 @@ internal sealed class AccessTokenHandler(
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var header = Request.Headers.Authorization.ToString();
-        var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : string.Empty;
+        var token = FlockAuthentication.BasicPassword(header)
+            ?? (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : string.Empty);
         if (await tokens.ValidateAsync(token, Context.RequestAborted) is not { } owner)
         {
             return AuthenticateResult.Fail("The access token is unknown, revoked or expired.");

@@ -16,6 +16,13 @@ public interface IQuarantineService
 
     Task<Result<PackageState>> AcceptRiskAsync(AcceptRisk request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes a version deleted or yanked upstream out of the flock at once: a lost sheep. Only
+    /// approved and quarantined versions move; anything else is left alone.
+    /// </summary>
+    /// <returns>True when the version moved.</returns>
+    Task<bool> MarkLostAsync(PackageKey package, string noticedBy, CancellationToken cancellationToken);
+
     /// <summary>Every version the gate serves right now.</summary>
     Task<IReadOnlyList<PackageKey>> ListApprovedAsync(string? ecosystem, CancellationToken cancellationToken);
 }
@@ -57,7 +64,10 @@ internal sealed partial class QuarantineService(
         await repository.SaveDecisionAsync([], history, cancellationToken);
         LogQuarantined(logger, history.Count, ecosystem, request.ActorId);
         await events.PublishAsync(DecisionService.EventSource, new PackageVersionsChanged(
-            ecosystem, [.. history.Select(h => h.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)], "Quarantined", request.ActorName, null), cancellationToken);
+            ecosystem, [.. history.Select(h => h.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)], "Quarantined", request.ActorName, null)
+        {
+            Purls = [.. history.Select(h => Purl(h.Ecosystem, h.Name, h.Version))],
+        }, cancellationToken);
         return history.Count;
     }
 
@@ -88,9 +98,47 @@ internal sealed partial class QuarantineService(
         record.UpdatedAt = now;
         await repository.SaveDecisionAsync([], [History(record, from, reason, request.ActorId, request.ActorName, now)], cancellationToken);
         LogRiskAccepted(logger, ecosystem, record.Name, record.Version, request.Until, request.ActorId);
-        await events.PublishAsync(DecisionService.EventSource, new PackageVersionsChanged(ecosystem, [record.Name], "RiskAccepted", request.ActorName, null), cancellationToken);
+        await events.PublishAsync(DecisionService.EventSource, new PackageVersionsChanged(ecosystem, [record.Name], "RiskAccepted", request.ActorName, null)
+        {
+            Purls = [Purl(ecosystem, record.Name, record.Version)],
+        }, cancellationToken);
         return PackageState.Approved;
     }
+
+    public async Task<bool> MarkLostAsync(PackageKey package, string noticedBy, CancellationToken cancellationToken)
+    {
+        var ecosystem = package.Ecosystem.ToLowerInvariant();
+        var record = (await repository.FindManyAsync(ecosystem, [package.Name], cancellationToken))
+            .SingleOrDefault(r => r.Version == package.Version);
+        if (record?.State is not (PackageState.Approved or PackageState.Quarantined))
+        {
+            return false;
+        }
+
+        var now = clock.GetUtcNow();
+        var from = record.State;
+        var reason = $"Deleted or yanked upstream, noticed by {noticedBy} on {now:yyyy-MM-dd}. flock keeps no copies, so it has left the flock.";
+        record.State = PackageState.MissingUpstream;
+        record.Reason = reason;
+        record.RiskAcceptedUntil = null;
+        record.DecidedById = LostSheepActorId;
+        record.DecidedByName = $"flock ({noticedBy})";
+        record.UpdatedAt = now;
+        await repository.SaveDecisionAsync([], [History(record, from, reason, LostSheepActorId, record.DecidedByName, now)], cancellationToken);
+        var purl = Purl(ecosystem, record.Name, record.Version);
+        LogLost(logger, purl, noticedBy);
+        await events.PublishAsync(DecisionService.EventSource, new PackageVersionsChanged(ecosystem, [record.Name], "MissingUpstream", record.DecidedByName, null)
+        {
+            Purls = [purl],
+        }, cancellationToken);
+        return true;
+    }
+
+    /// <summary>Who takes a lost sheep out of the flock: flock itself, on what upstream says.</summary>
+    public const string LostSheepActorId = "flock:lost-sheep";
+
+    private static string Purl(string ecosystem, string name, string version) =>
+        Flock.BuildingBlocks.Packages.PackageUrl.Create(ecosystem, name, version).ToString();
 
     public async Task<IReadOnlyList<PackageKey>> ListApprovedAsync(string? ecosystem, CancellationToken cancellationToken)
     {
@@ -119,6 +167,9 @@ internal sealed partial class QuarantineService(
 
     [LoggerMessage(EventId = 2003, Level = LogLevel.Warning, Message = "Quarantined {Count} {Ecosystem} versions on the word of {Actor}")]
     private static partial void LogQuarantined(ILogger logger, int count, string ecosystem, string actor);
+
+    [LoggerMessage(EventId = 2005, Level = LogLevel.Warning, Message = "Lost sheep {Purl} left the flock, noticed by {NoticedBy}")]
+    private static partial void LogLost(ILogger logger, string purl, string noticedBy);
 
     [LoggerMessage(EventId = 2004, Level = LogLevel.Information, Message = "Risk of {Ecosystem} {Name}@{Version} accepted until {Until} by {Actor}")]
     private static partial void LogRiskAccepted(ILogger logger, string ecosystem, string name, string version, DateTimeOffset until, string actor);

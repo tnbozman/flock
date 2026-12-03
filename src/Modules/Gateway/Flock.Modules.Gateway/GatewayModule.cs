@@ -26,6 +26,10 @@ public sealed class GatewayModule : IModule
         services.Configure<RouteOptions>(o => o.SetParameterPolicy<EcosystemRouteConstraint>(EcosystemRouteConstraint.Name));
         services.AddSingleton<GatewayMetrics>();
         services.AddScoped<IGatewayService, GatewayService>();
+        services.AddOptions<HeadCountOptions>().Bind(configuration.GetSection(HeadCountOptions.Section));
+        services.AddSingleton<HeadCountLedger>();
+        services.AddScoped<IHeadCountService, HeadCountService>();
+        services.AddHostedService<HeadCountWorker>();
         services.AddRequestHandler<ReadLockfile, Result<LockfileTree>, ReadLockfileHandler>();
         services.AddRequestHandler<GetUpstreamIntegrities, Result<IReadOnlyDictionary<string, string?>>, GetUpstreamIntegritiesHandler>();
         services.AddRequestHandler<DescribeUpstreamVersions, Result<IReadOnlyDictionary<string, UpstreamVersion?>>, DescribeUpstreamVersionsHandler>();

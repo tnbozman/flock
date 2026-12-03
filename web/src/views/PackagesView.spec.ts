@@ -28,6 +28,15 @@ describe('packages', () => {
     wrapper.unmount()
   })
 
+  it('opens on the search a link asked for, such as a lost sheep notification', async () => {
+    const calls = fakeFetch({ 'GET /api/v1/packages?q=requests&state=MissingUpstream': [] })
+    const { wrapper } = await render(PackagesView, {}, '/?q=requests&state=MissingUpstream')
+
+    expect(calls.map((c) => c.url)).toEqual(['/api/v1/packages?q=requests&state=MissingUpstream'])
+    expect((wrapper.find('#package-search').element as HTMLInputElement).value).toBe('requests')
+    wrapper.unmount()
+  })
+
   it('searches by name', async () => {
     const calls = fakeFetch({ 'GET /api/v1/packages': [], 'GET /api/v1/packages?q=left': [] })
     const { wrapper } = await render(PackagesView)

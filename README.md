@@ -22,15 +22,17 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 5 of the [roadmap](#roadmap). Every role's main journeys now run in a real browser
-> against the whole stack on every pull request ([docs/e2e.md](docs/e2e.md)). Every requested version gets a vet check
-> ([docs/advisories.md](docs/advisories.md)): OSV advisories and malware reports, CISA KEV, EPSS,
-> install scripts, publisher changes, provenance and look-alike names. A clean tree goes green and
-> joins on its own; a severe advisory makes it red, and only a cyber lead's risk assessment, which
-> runs out, lets it in. A scan of the flock quarantines at once. Developers ask for packages by
-> handing flock a lockfile; team leads approve or reject the whole tree in the web app. Decisions
-> live in flock's database with an audit log and a read-only mirror to
-> [`flock-allowlist`](docs/allowlist-mirror.md). The gate serves **npm**; sign-in works with
+> **Status:** sprint 6 of the [roadmap](#roadmap). The gate serves **npm** and **PyPI**
+> ([docs/pypi.md](docs/pypi.md)). flock watches its flock on its own: every hour it checks every version
+> against the malware, known-exploited and critical feeds and quarantines what's severe, and every night
+> its head count finds versions deleted or yanked upstream, the lost sheep. People hear about it in the
+> web app and through webhooks ([docs/notifications.md](docs/notifications.md)). Every requested version
+> gets a vet check ([docs/advisories.md](docs/advisories.md)): OSV advisories and malware reports, CISA
+> KEV, EPSS, install scripts, publisher changes, provenance and look-alike names. Developers ask for
+> packages by handing flock a lockfile or a hashed requirements.txt; team leads approve or reject the
+> whole tree in the web app. Decisions live in flock's database with an audit log and a read-only mirror
+> to [`flock-allowlist`](docs/allowlist-mirror.md). Every role's main journeys run in a real browser
+> against the whole stack on every pull request ([docs/e2e.md](docs/e2e.md)). Sign-in works with
 > Keycloak, Microsoft Entra ID or any OpenID Connect provider.
 
 ## The flock, in plain terms
@@ -78,7 +80,7 @@ flock is a .NET 10 **modular monolith**.
 - `web/` is the Vue 3 web app (TypeScript, Tailwind CSS, PrimeVue). The container image
   builds it and the host serves it.
 - Package ecosystems plug into the Gateway as providers (`src/Providers`), packages built only
-  on `Flock.Providers.Sdk`. npm is the first; PyPI, NuGet and OCI follow. The host lists them in
+  on `Flock.Providers.Sdk`. npm and PyPI are here; NuGet and OCI follow. The host lists them in
   `ProviderCatalog`, and each gets a route at `/{ecosystem}/`.
 
 The database is EF Core with Postgres by default and SQL Server supported
@@ -100,6 +102,12 @@ Point npm at the gate ([docs/npm.md](docs/npm.md) has the details, including CI)
 ```sh
 npm config set registry http://localhost:8080/npm/
 npm config set //localhost:8080/npm/:_authToken "$token"
+```
+
+Or pip ([docs/pypi.md](docs/pypi.md)), with a personal access token as the password:
+
+```sh
+pip config set global.index-url "http://__token__:$token@localhost:8080/pypi/simple/"
 ```
 
 From the command line:
@@ -149,6 +157,11 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.Host.Tests` `MigrationTests` | The EF Core migrations match every module's model, for Postgres and SQL Server |
 | `web` (Vitest) review, requests, tokens | The review queue and its keys, sending a lockfile, tokens shown once |
 | `deploy/e2e/npm-install.sh` | The real npm client: request, review, then `npm ci` through the gate with a personal token, run by CI |
+| `Flock.Providers.PyPI.Tests` | The PyPI provider against recorded index answers (`tests/fixtures/pypi`): PEP 503/691, PEP 440, hashed requirements.txt |
+| `Flock.Host.Tests` `PyPIGatewayTests` | The provider contract for PyPI through the real host, including a token as the Basic password |
+| `Flock.Host.Tests` `WatchAndHeadCountTests` | Sprint 6's demo: a new CVE quarantines within the hour and notifies; a yanked version is a lost sheep |
+| `Flock.Modules.Notifications.Tests` | Who hears what, per-person reads, repeats, webhooks and their retries |
+| `deploy/e2e/pip-install.sh` | The real pip: request, review, then `pip download --require-hashes` through the gate with a personal token, run by CI |
 | `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh

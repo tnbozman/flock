@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test'
-import type { Assessment, CreatedAccessToken, PackageStatus, RequestDetail, ScanResult } from '../../web/src/api/types'
+import type { Assessment, CreatedAccessToken, Inbox, PackageStatus, RequestDetail, ScanResult } from '../../web/src/api/types'
 import { env } from './env'
 import type { Person } from './people'
 
@@ -39,8 +39,8 @@ export class FlockApi {
     return response.status() === 204 ? (undefined as T) : ((await response.json()) as T)
   }
 
-  submit(project: string, lockfile: string, justification = 'Journey test: set the scene.'): Promise<RequestDetail> {
-    return this.send('POST', '/api/v1/requests', { ecosystem: 'npm', project, justification, lockfile })
+  submit(project: string, lockfile: string, justification = 'Journey test: set the scene.', ecosystem: 'npm' | 'pypi' = 'npm'): Promise<RequestDetail> {
+    return this.send('POST', '/api/v1/requests', { ecosystem, project, justification, lockfile })
   }
 
   detail(id: string): Promise<RequestDetail> {
@@ -67,6 +67,10 @@ export class FlockApi {
     return this.send('POST', '/api/v1/advisories/scan')
   }
 
+  notifications(): Promise<Inbox> {
+    return this.send('GET', '/api/v1/notifications')
+  }
+
   createToken(name: string, days = 1): Promise<CreatedAccessToken> {
     return this.send('POST', '/api/v1/tokens', { name, days })
   }
@@ -80,4 +84,10 @@ export class FlockApi {
 /** The HTTP status for a gate or API call made with a raw token, such as a personal access token. */
 export async function statusWithToken(request: APIRequestContext, token: string, path: string): Promise<number> {
   return (await request.get(`${env.flock}${path}`, { headers: { Authorization: `Bearer ${token}` } })).status()
+}
+
+/** A gate download as pip and uv make it: the personal access token as the Basic password. */
+export async function downloadWithBasicToken(request: APIRequestContext, token: string, path: string) {
+  const basic = Buffer.from(`__token__:${token}`).toString('base64')
+  return request.get(`${env.flock}${path}`, { headers: { Authorization: `Basic ${basic}` }, maxRedirects: 0 })
 }

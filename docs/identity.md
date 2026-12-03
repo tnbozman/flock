@@ -15,9 +15,9 @@ flock has five roles for the jobs people do, plus a reader role for machines:
 | Role | Who | Can |
 | --- | --- | --- |
 | `flock.super-admin` | Owns keys and vaults | Manage signing keys, upstream registry credentials and integration secrets; everything an admin can |
-| `flock.admin` | Runs flock | Manage flock's settings: policy, providers, integrations |
+| `flock.admin` | Runs flock | Manage flock's settings: policy, providers, integrations; count the flock now (the head count) |
 | `flock.team-lead` | Decides what joins | Approve or reject requests; request packages |
-| `flock.cyber-lead` | Security | Record risk assessments (the vet check), decide on CVEs, release or keep versions in quarantine, scan the flock for advisories |
+| `flock.cyber-lead` | Security | Record risk assessments (the vet check), decide on CVEs, release or keep versions in quarantine, scan the flock for advisories, count the flock now (the head count) |
 | `flock.developer` | Builds things | Install from the flock; request packages |
 | `flock.reader` | CI and service accounts | See the flock and install from it |
 

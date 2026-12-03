@@ -31,6 +31,21 @@ public interface IEcosystemProvider
     Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Opens an artifact of an approved version, and says which hash its bytes must match. Where a
+    /// version is one artifact (npm), that is the hash recorded at approval, which is what this
+    /// default does. Where a version is several files (PyPI's sdist and wheels), the approved hash
+    /// is a digest of the files' hashes: the provider checks upstream's file list still matches it
+    /// and returns the file's own hash from that list, so the bytes are still bound to the approval.
+    /// </summary>
+    /// <returns>Null when the file isn't one of the files approved for the version.</returns>
+    /// <exception cref="UpstreamException">
+    /// The upstream registry failed or doesn't have the artifact, or (<see cref="UpstreamFailure.Mismatch"/>)
+    /// its files no longer match the approved hash.
+    /// </exception>
+    async Task<ApprovedArtifact?> OpenApprovedArtifactAsync(ArtifactRequest request, ApprovedVersion approved, CancellationToken cancellationToken) =>
+        new(await OpenArtifactAsync(request, cancellationToken).ConfigureAwait(false), approved.Integrity);
+
+    /// <summary>
     /// Reads the ecosystem's lockfile (for npm, <c>package-lock.json</c>) into the full tree it pins,
     /// transitive dependencies included. Nothing is fetched.
     /// </summary>
@@ -141,6 +156,9 @@ public sealed class UpstreamArtifact(Stream content, long? length, string conten
     }
 }
 
+/// <summary>An artifact being streamed from upstream, and the hash its bytes must match.</summary>
+public sealed record ApprovedArtifact(UpstreamArtifact Artifact, Integrity Expected);
+
 /// <summary>How an upstream call failed. The gate never treats any of these as an allow.</summary>
 public enum UpstreamFailure
 {
@@ -152,6 +170,9 @@ public enum UpstreamFailure
 
     /// <summary>Upstream answered with something the provider couldn't understand.</summary>
     Invalid,
+
+    /// <summary>What upstream publishes for an approved version no longer matches the hash recorded at approval.</summary>
+    Mismatch,
 }
 
 /// <summary>An upstream registry call that didn't produce a usable answer.</summary>

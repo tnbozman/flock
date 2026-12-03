@@ -4,6 +4,7 @@ import { AdvisoriesPage } from '../pages/AdvisoriesPage'
 import { AppShell } from '../pages/AppShell'
 import { ComingSoonPage, DeniedPage } from '../pages/GuardPages'
 import { OverviewPage } from '../pages/OverviewPage'
+import { NotificationsPage } from '../pages/NotificationsPage'
 import { PackagesPage } from '../pages/PackagesPage'
 import { RequestDetailPage } from '../pages/RequestDetailPage'
 import { RequestsPage } from '../pages/RequestsPage'
@@ -13,7 +14,7 @@ import { TokensPage } from '../pages/TokensPage'
 import { env } from './env'
 import { FlockApi } from './flock-api'
 import { people, type Person } from './people'
-import { lockfile, type Published, uniqueName, Upstream, type VersionSpec } from './upstream'
+import { lockfile, type PythonRelease, type Published, requirements, uniqueName, Upstream, type VersionSpec } from './upstream'
 
 /** One signed-in person in their own browser, with a page object for every screen. */
 export class Flock {
@@ -25,6 +26,7 @@ export class Flock {
   readonly review: ReviewPage
   readonly advisories: AdvisoriesPage
   readonly tokens: TokensPage
+  readonly notifications: NotificationsPage
   readonly denied: DeniedPage
   readonly comingSoon: ComingSoonPage
 
@@ -40,6 +42,7 @@ export class Flock {
     this.review = new ReviewPage(page)
     this.advisories = new AdvisoriesPage(page)
     this.tokens = new TokensPage(page)
+    this.notifications = new NotificationsPage(page)
     this.denied = new DeniedPage(page)
     this.comingSoon = new ComingSoonPage(page)
   }
@@ -74,6 +77,22 @@ export class Seed {
     const name = uniqueName(label, options.trusted ? env.trustedScope : undefined)
     const [version] = await this.upstream.publish(name, options)
     return version!
+  }
+
+  /** Publishes a new Python project to the package index. */
+  async python(label: string, ...versions: string[]): Promise<PythonRelease[]> {
+    return this.upstream.publishPython(uniqueName(label), ...versions)
+  }
+
+  requirements(releases: PythonRelease[]): string {
+    return requirements(releases)
+  }
+
+  /** Python releases requested by a developer and approved by a team lead: in the flock. */
+  async pythonInTheFlock(releases: PythonRelease[], by: Person = people.developer): Promise<RequestDetail> {
+    const project = this.project('py')
+    const pending = await (await this.api(by)).submit(project, requirements(releases), `Journey test: ${project} needs these.`, 'pypi')
+    return (await this.api(people.teamLead)).approve(pending.summary.id)
   }
 
   lockfile(project: string, versions: Published[]): string {

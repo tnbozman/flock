@@ -16,6 +16,26 @@ const auth = useAuth()
 const router = useRouter()
 const canRequest = computed(() => auth.permissions.value.includes('flock.request'))
 
+/** What each ecosystem asks for, and how to make it. */
+const ecosystems = {
+  npm: {
+    label: 'npm',
+    file: 'package-lock.json',
+    accept: '.json,application/json',
+    how: 'npm install --package-lock-only --registry=https://registry.npmjs.org',
+  },
+  pypi: {
+    label: 'PyPI',
+    file: 'requirements.txt',
+    accept: '.txt,text/plain',
+    how: 'pip-compile --generate-hashes --index-url=https://pypi.org/simple/ (or uv pip compile --generate-hashes)',
+  },
+} as const
+type Ecosystem = keyof typeof ecosystems
+const ecosystemOptions = (Object.keys(ecosystems) as Ecosystem[]).map((value) => ({ value, label: ecosystems[value].label }))
+
+const ecosystem = ref<Ecosystem>('npm')
+const wants = computed(() => ecosystems[ecosystem.value])
 const project = ref('')
 const justification = ref('')
 const lockfile = ref('')
@@ -36,14 +56,14 @@ async function pickFile(event: Event) {
 
 async function submit() {
   if (!project.value.trim() || !justification.value.trim() || !lockfile.value.trim()) {
-    problem.value = 'Name the project, say why it needs these packages, and add its package-lock.json.'
+    problem.value = `Name the project, say why it needs these packages, and add its ${wants.value.file}.`
     return
   }
   submitting.value = true
   problem.value = null
   try {
     const created = await api.post<RequestDetail>('/api/v1/requests', {
-      ecosystem: 'npm',
+      ecosystem: ecosystem.value,
       project: project.value.trim(),
       justification: justification.value.trim(),
       lockfile: lockfile.value,
@@ -84,23 +104,32 @@ onMounted(load)
     >
       <div>
         <h2 id="new-heading" class="font-semibold">Ask for a project's packages</h2>
-        <p class="text-sm text-surface-500">
-          npm for now. Make the lockfile against the public registry with
-          <code class="text-xs">npm install --package-lock-only --registry=https://registry.npmjs.org</code>.
+        <p class="text-sm text-surface-500" data-test="how">
+          Make the {{ wants.file }} against the public index with
+          <code class="text-xs">{{ wants.how }}</code>.
         </p>
       </div>
       <form class="space-y-3" @submit.prevent="submit">
+        <SelectButton
+          v-model="ecosystem"
+          :options="ecosystemOptions"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+          aria-label="Ecosystem"
+          data-test="ecosystem"
+        />
         <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-1">
             <label for="project" class="text-sm font-medium">Project</label>
             <InputText id="project" v-model="project" placeholder="payments-web" class="w-full" autocomplete="off" />
           </div>
           <div class="space-y-1">
-            <label for="lockfile" class="text-sm font-medium">package-lock.json</label>
+            <label for="lockfile" class="text-sm font-medium">{{ wants.file }}</label>
             <input
               id="lockfile"
               type="file"
-              accept=".json,application/json"
+              :accept="wants.accept"
               class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-primary-800"
               @change="pickFile"
             />

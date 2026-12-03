@@ -24,6 +24,9 @@ public interface IRequestRepository
     Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>Pending requests holding this version, tracked so <see cref="SaveAsync"/> writes changes to them.</summary>
+    /// <summary>Who asked for a version on a request that isn't rejected, with the project each asked for.</summary>
+    Task<IReadOnlyList<(string Id, string Name, string Project)>> ListRequestersAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<RequestRecord>> ListPendingWithAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
 
     /// <summary>Saves changes to tracked requests.</summary>
@@ -86,6 +89,15 @@ internal sealed class RequestRepository(IntakeDbContext db) : IRequestRepository
             .Include(r => r.Items)
             .Where(r => r.Ecosystem == ecosystem && r.Status == RequestStatus.Pending && r.Items.Any(i => i.Name == name && i.Version == version))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<(string Id, string Name, string Project)>> ListRequestersAsync(string ecosystem, string name, string version, CancellationToken cancellationToken) =>
+        (await db.Requests.AsNoTracking()
+            .Where(r => r.Ecosystem == ecosystem && r.Status != RequestStatus.Rejected && r.Items.Any(i => i.Name == name && i.Version == version))
+            .Select(r => new { r.RequestedById, r.RequestedByName, r.Project })
+            .ToListAsync(cancellationToken))
+            .DistinctBy(r => (r.RequestedById, r.Project))
+            .Select(r => (r.RequestedById, r.RequestedByName, r.Project))
+            .ToList();
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 

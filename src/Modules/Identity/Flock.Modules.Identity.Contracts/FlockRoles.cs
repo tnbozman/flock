@@ -59,6 +59,12 @@ public static class FlockPolicies
     /// <summary>Run flock's settings.</summary>
     public const string Administer = "flock.administer";
 
+    /// <summary>
+    /// Count the flock now: look for every approved version upstream, so lost sheep leave. It only
+    /// ever takes versions out, so it isn't a package decision.
+    /// </summary>
+    public const string CountFlock = "flock.count";
+
     /// <summary>Manage keys and vaults: signing keys, upstream credentials, integration secrets.</summary>
     public const string ManageSecrets = "flock.manage-secrets";
 
@@ -69,6 +75,7 @@ public static class FlockPolicies
         [Request] = [FlockRoles.Developer, FlockRoles.TeamLead],
         [Review] = [FlockRoles.TeamLead],
         [Assess] = [FlockRoles.CyberLead],
+        [CountFlock] = [FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
         [Administer] = [FlockRoles.Admin, FlockRoles.SuperAdmin],
         [ManageSecrets] = [FlockRoles.SuperAdmin],
     };

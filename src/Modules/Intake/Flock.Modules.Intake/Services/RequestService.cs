@@ -35,6 +35,8 @@ public interface IRequestService
 
     Task<Result<RequestDetail>> CloseAsync(CloseRequest request, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<Requester>> FindRequestersAsync(FindRequesters request, CancellationToken cancellationToken);
+
     Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>Checks pending requests holding a version again, after a cyber lead accepted its risk.</summary>
@@ -252,6 +254,10 @@ internal sealed partial class RequestService(
 
     public Task<Guid?> FindPendingAsync(FindPendingRequest request, CancellationToken cancellationToken) =>
         repository.FindPendingAsync(request.Ecosystem.ToLowerInvariant(), request.Name, request.Version, cancellationToken);
+
+    public async Task<IReadOnlyList<Requester>> FindRequestersAsync(FindRequesters request, CancellationToken cancellationToken) =>
+        [.. (await repository.ListRequestersAsync(request.Ecosystem.ToLowerInvariant(), request.Name, request.Version, cancellationToken))
+            .Select(r => new Requester(r.Id, r.Name, r.Project))];
 
     public async Task<Result<RequestDetail>> CloseAsync(CloseRequest request, CancellationToken cancellationToken)
     {

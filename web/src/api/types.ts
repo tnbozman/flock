@@ -33,6 +33,7 @@ export type Permission =
   | 'flock.request'
   | 'flock.review'
   | 'flock.assess'
+  | 'flock.count'
   | 'flock.administer'
   | 'flock.manage-secrets'
 
@@ -227,4 +228,51 @@ export interface CreatedAccessToken {
   prefix: string
   expiresAt: string
   token: string
+}
+
+/** One notification, from GET /api/v1/notifications. */
+export interface NotificationView {
+  id: string
+  kind: 'quarantined' | 'lost' | 'request-approved' | 'request-rejected' | 'request-waiting' | 'upstream-changed' | 'watch-failing' | string
+  title: string
+  body: string
+  /** Where to look: a path in flock, or a full URL. */
+  link?: string | null
+  subject: string
+  createdAt: string
+  read: boolean
+  /** Sent to a role the person holds, rather than to them. */
+  forRole: boolean
+}
+
+/** A person's notifications and how many are unread. */
+export interface Inbox {
+  items: NotificationView[]
+  unread: number
+}
+
+/** The hourly watch over the advisory feeds, from GET /api/v1/advisories/watch. */
+export interface WatchStatus {
+  enabled: boolean
+  /** A TimeSpan, such as "01:00:00". */
+  interval: string
+  lastRunAt?: string | null
+  lastResult?: ScanResult | null
+  failingSince?: string | null
+  failure?: string | null
+}
+
+/** What a head count found, from /api/v1/head-count. */
+export interface HeadCountResult {
+  startedAt: string
+  finishedAt: string
+  by: string
+  checked: number
+  /** Versions upstream no longer has: lost sheep. */
+  lost: string[]
+  /** Versions whose upstream files no longer match their approval. */
+  changed: string[]
+  unreachable: string[]
+  /** Why the count stopped short of marking anything, when it did. */
+  halted?: string | null
 }

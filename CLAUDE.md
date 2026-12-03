@@ -40,7 +40,7 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
   `flock.<module>.<event>.v1`, and travel in the CloudEvents envelope.
 - Log with `[LoggerMessage]` source-generated methods and a stable `EventId` per module
   (Catalogue 2000–2999, Gateway 3000–3999, Identity 4000–4999, Intake 5000–5999, Review 6000–6999,
-  Advisories 7000–7999; building blocks 1000–1999, host 9000–9999).
+  Advisories 7000–7999, Notifications 8000–8999; building blocks 1000–1999, host 9000–9999).
 
 ## Before opening a PR
 

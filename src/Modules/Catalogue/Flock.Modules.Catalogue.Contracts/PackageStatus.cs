@@ -143,4 +143,7 @@ public sealed record PackageVersionsChanged(string Ecosystem, IReadOnlyList<stri
     public static string EventType => "flock.catalogue.versions-changed.v1";
 
     public string Subject => RequestId?.ToString() ?? $"{Ecosystem}:{string.Join(',', Names)}";
+
+    /// <summary>The exact versions that changed, as package URLs.</summary>
+    public IReadOnlyList<string> Purls { get; init; } = [];
 }

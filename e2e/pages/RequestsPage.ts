@@ -17,15 +17,14 @@ export class RequestsPage {
   }
 
   /** Fills the form, uploading the lockfile as a file the way a person would, and sends it. */
-  async ask(project: string, justification: string, lockfile: string) {
+  async ask(project: string, justification: string, lockfile: string, ecosystem: 'npm' | 'PyPI' = 'npm') {
+    const file = ecosystem === 'npm' ? { name: 'package-lock.json', mimeType: 'application/json' } : { name: 'requirements.txt', mimeType: 'text/plain' }
+    await this.page.getByTestId('ecosystem').getByRole('button', { name: ecosystem, exact: true }).click()
+    await expect(this.page.getByText(file.name, { exact: true })).toBeVisible()
     await this.page.locator('#project').fill(project)
     await this.page.locator('#justification').fill(justification)
-    await this.page.locator('#lockfile').setInputFiles({
-      name: 'package-lock.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(lockfile),
-    })
-    await expect(this.page.getByTestId('lockfile-name')).toHaveText('package-lock.json')
+    await this.page.locator('#lockfile').setInputFiles({ ...file, buffer: Buffer.from(lockfile) })
+    await expect(this.page.getByTestId('lockfile-name')).toHaveText(file.name)
     await this.page.getByRole('button', { name: 'Send for review' }).click()
   }
 

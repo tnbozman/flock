@@ -19,11 +19,20 @@ public sealed class AdvisoriesOptions
     /// <summary>How long to wait for any one feed before failing closed.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>How often to fetch the KEV catalog again. It changes a few times a week.</summary>
-    public TimeSpan KnownExploitedRefresh { get; set; } = TimeSpan.FromHours(6);
+    /// <summary>How often to fetch the KEV catalog again, so the hourly watch sees a new listing within the hour.</summary>
+    public TimeSpan KnownExploitedRefresh { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>The oldest KEV copy flock will use when CISA can't be reached. Past this, checks fail closed.</summary>
     public TimeSpan KnownExploitedMaxAge { get; set; } = TimeSpan.FromHours(48);
+
+    /// <summary>Whether the watch scans the flock on its own every <see cref="WatchInterval"/>.</summary>
+    public bool Watch { get; set; } = true;
+
+    /// <summary>
+    /// How often the watch scans every version in the flock against OSV (malware and critical
+    /// advisories), KEV and EPSS, quarantining severe ones at once.
+    /// </summary>
+    public TimeSpan WatchInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>The longest a cyber lead's risk assessment may last, in days.</summary>
     public int MaxAssessmentDays { get; set; } = 180;
