@@ -109,7 +109,7 @@ dotnet format Flock.slnx --verify-no-changes   # style, as CI runs it
 
 Each sprint's demo is added as a regression test and stays in the suite.
 
-Security runs on every pull request: CodeQL, dependency review, Dependabot,
+Security runs on every pull request: CodeQL (the repository's default setup), dependency review, Dependabot,
 and GitHub secret scanning with push protection. Releases publish signed container
 images to GHCR with an SBOM and build provenance.
 
