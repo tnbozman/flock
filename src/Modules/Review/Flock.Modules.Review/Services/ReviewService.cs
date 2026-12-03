@@ -170,7 +170,7 @@ internal sealed partial class ReviewService(
 
         var versions = request.Items
             .Where(i => i.Verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected)
-            .Select(i => new DecidedVersion(i.Name, i.Version, i.Integrity, RiskAcceptedUntil(i)))
+            .Select(i => new DecidedVersion(i.Name, i.Version, i.Integrity, RiskAcceptedUntil(i), i.Files))
             .ToList();
 
         Result<int> recorded;

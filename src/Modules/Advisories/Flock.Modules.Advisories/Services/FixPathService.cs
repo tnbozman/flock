@@ -200,6 +200,9 @@ internal sealed class FixPathService(IAdvisoryService advisories, ISender sender
         "npm" => $"npm install {name}@{target}",
         "pypi" => $"pip install \"{name}=={target}\"",
         "nuget" => $"dotnet add package {name} --version {target}",
+
+        // Versions Maven Plugin; a transitive one is pinned in dependencyManagement (or a Gradle constraint) by hand.
+        "maven" when reachability != Reachability.Transitive => $"mvn versions:use-dep-version -Dincludes={name.Replace('/', ':')} -DdepVersion={target} -DforceVersion=true",
         _ => null,
     };
 

@@ -210,6 +210,11 @@ export interface RequestItem {
   note?: string | null
   /** What the vet check found, for versions waiting for a decision. */
   evidence?: ItemEvidence | null
+  /**
+   * For a version of several files (Maven), the files flock hashed itself and approves it with: one
+   * line per file, `name sha256:<hex> sha1:<hex>`.
+   */
+  files?: string | null
 }
 
 /** A request with its tree, from GET /api/v1/requests/{id}. */

@@ -65,6 +65,9 @@ namespace Flock.Migrations.Postgres.Catalogue
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("Files")
+                        .HasColumnType("text");
+
                     b.Property<string>("Integrity")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");

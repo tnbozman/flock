@@ -6,5 +6,6 @@
   "left-pad@0.0.9": ["MAL-2099-0003"],
   "@types/node@22.1.0": ["GHSA-f1ck-mod0-0002"],
   "esbuild@0.24.2": ["GHSA-f1ck-cvss-0004"],
-  "is-even-shim@1.0.0": ["GHSA-f1ck-nofx-0005"]
+  "is-even-shim@1.0.0": ["GHSA-f1ck-nofx-0005"],
+  "org.slf4j:slf4j-api@2.0.9": ["GHSA-f1ck-mvn0-0006"]
 }

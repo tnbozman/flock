@@ -2,6 +2,7 @@ using Flock.BuildingBlocks.Data;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Providers.Npm;
+using Flock.Providers.Maven;
 using Flock.Providers.NuGet;
 using Flock.Providers.Oci;
 using Flock.Providers.PyPI;
@@ -93,6 +94,10 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             services.Configure<HttpClientFactoryOptions>(NuGetProvider.HttpClientName, o =>
                 o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = NuGet));
 
+            // Maven Central, played back from recorded answers.
+            services.Configure<HttpClientFactoryOptions>(MavenProvider.HttpClientName, o =>
+                o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Maven));
+
             // Docker Hub (and its token service), played back from recorded answers.
             services.Configure<HttpClientFactoryOptions>(OciProvider.HttpClientName, o =>
                 o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Oci));
@@ -120,6 +125,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
 
     /// <summary>What the NuGet provider sees upstream (api.nuget.org). Tests can change its routes.</summary>
     public RecordedUpstream NuGet { get; } = RecordedUpstream.NuGet();
+
+    /// <summary>What the Maven provider sees upstream (repo1.maven.org/maven2). Tests can change its routes.</summary>
+    public RecordedUpstream Maven { get; } = RecordedUpstream.Maven();
 
     /// <summary>What the OCI provider sees upstream (Docker Hub and its token service). Tests can change its routes.</summary>
     public RecordedUpstream Oci { get; } = RecordedUpstream.Oci();
@@ -157,6 +165,7 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     public static readonly Dictionary<string, string> UpstreamSettings = new()
     {
         ["Advisories:Trivy:ReportServer"] = RecordedUpstream.TrivyServer,
+        ["Providers:maven:Upstream"] = "https://repo1.maven.org" + RecordedUpstream.MavenPath,
     };
 
     /// <summary>A Keycloak realm and an Entra ID tenant, configured the way an operator would.</summary>

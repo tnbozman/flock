@@ -20,3 +20,4 @@ keeping the synthetic ids for the scenarios the tests rely on:
 - `left-pad` 0.0.9: an OpenSSF malicious-packages report (red, can't be accepted)
 - `@types/node` 22.1.0: moderate, low EPSS (amber)
 - `esbuild` 0.24.2: rated only by a CVSS 3.1 vector of 9.8 (critical)
+- `org.slf4j:slf4j-api` 2.0.9: moderate, fixed in 2.0.16 (amber). OSV names Maven artifacts `group:artifact`; flock names them `group/artifact`, as their package URL does

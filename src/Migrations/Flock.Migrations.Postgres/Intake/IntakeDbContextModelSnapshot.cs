@@ -38,6 +38,9 @@ namespace Flock.Migrations.Postgres.Intake
                     b.Property<string>("Evidence")
                         .HasColumnType("text");
 
+                    b.Property<string>("Files")
+                        .HasColumnType("text");
+
                     b.Property<string>("Integrity")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");

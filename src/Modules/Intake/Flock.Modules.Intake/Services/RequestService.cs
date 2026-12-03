@@ -122,6 +122,7 @@ internal sealed partial class RequestService(
         foreach (var package in tree.Packages)
         {
             var (verdict, integrity, note) = Judge(package, states[(package.Name, package.Version)], upstream.Value!);
+            var files = verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected ? upstream.Value!.GetValueOrDefault((package.Name, package.Version))?.Files : null;
             record.Items.Add(new RequestItemRecord
             {
                 Id = Guid.NewGuid(),
@@ -129,6 +130,7 @@ internal sealed partial class RequestService(
                 Name = package.Name,
                 Version = package.Version,
                 Integrity = integrity,
+                Files = files,
                 Direct = package.Direct,
                 Development = package.Development,
                 Verdict = verdict,
@@ -412,7 +414,7 @@ internal sealed partial class RequestService(
                 .ThenBy(i => i.Version, VersionOrder.Instance)
                 .Select(i => new RequestItem(
                     i.Name, i.Version, PackageUrl.Create(r.Ecosystem, i.Name, i.Version).ToString(), i.Integrity, i.Direct, i.Development, i.Verdict, i.Note,
-                    i.Evidence is null ? null : Read(i.Evidence)))],
+                    i.Evidence is null ? null : Read(i.Evidence), i.Files))],
             r.Skipped.Length == 0 ? [] : r.Skipped.Split('\n'),
             r.DecidedById,
             r.DecidedByName,

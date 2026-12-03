@@ -38,6 +38,9 @@ namespace Flock.Migrations.SqlServer.Intake
                     b.Property<string>("Evidence")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Files")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Integrity")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");

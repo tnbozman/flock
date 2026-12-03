@@ -28,3 +28,14 @@ name, it answers `ApprovedContent` (the upstream artifact, the digest to verify 
 approved version it belongs to) or `ContentRefused` with the reason. The gate still verifies every
 byte, still decides nothing a provider says, and still stores nothing. Ecosystems served from paths
 with a package and version in them, such as Maven repositories, keep to `OpenArtifactAsync`.
+
+## Versions of many files without a strong upstream hash
+
+Some registries publish a version as several files and offer only weak checksums for them: a Maven
+artifact is a pom, a jar, perhaps a Gradle module and sources, usually with sha1 files beside them.
+A provider for one hashes each file itself when it describes a version (`DescribeVersionsAsync`),
+and returns the hashes as `VersionFacts.Files`, a `FileManifest`. The version is approved at the
+manifest's `Digest` (the sha256 of its canonical text), and flock keeps the manifest's text with
+the approval. The gate hands it back as `ApprovedVersion.Files`; read it with
+`FileManifest.TryRead`, which refuses one that no longer hashes to the approved value, and verify
+each download against `ExpectedFor(fileName)`. Files that aren't in the manifest aren't served.

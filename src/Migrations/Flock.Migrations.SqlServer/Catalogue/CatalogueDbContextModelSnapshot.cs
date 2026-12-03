@@ -65,6 +65,9 @@ namespace Flock.Migrations.SqlServer.Catalogue
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("Files")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Integrity")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");

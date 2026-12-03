@@ -40,6 +40,20 @@ public sealed class FixPathTests : Feeds
     }
 
     [Fact]
+    public async Task A_maven_artifact_is_looked_up_by_its_osv_name_and_upgraded_with_maven()
+    {
+        InFlock("2.0.9", "2.0.16");
+        Used(new PackageUsage("billing-api", "Payments", Direct: true, Development: false));
+
+        var path = (await FixPaths().GetAsync("pkg:maven/org.slf4j/slf4j-api@2.0.9", CancellationToken.None)).Value!;
+
+        Assert.Equal(FixKind.Upgrade, path.Kind);
+        Assert.Equal("pkg:maven/org.slf4j/slf4j-api@2.0.16", path.Target);
+        Assert.Equal("mvn versions:use-dep-version -Dincludes=org.slf4j:slf4j-api -DdepVersion=2.0.16 -DforceVersion=true", path.Command);
+        Assert.Equal(new FixedAdvisory("GHSA-f1ck-mvn0-0006", false, "2.0.16", []), Assert.Single(path.Advisories));
+    }
+
+    [Fact]
     public async Task A_fixed_version_nobody_has_asked_for_is_named_with_the_next_step()
     {
         InFlock("1.1.3");

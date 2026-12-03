@@ -76,7 +76,7 @@ internal sealed class PackageStatusService(IPackageVersionRepository repository,
     public async Task<IReadOnlyList<ApprovedVersion>> GetApprovedVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
         (await repository.ListApprovedAsync(ecosystem.ToLowerInvariant(), name, cancellationToken))
             .Where(r => r.StateAt(clock.GetUtcNow()) == PackageState.Approved)
-            .Select(r => new ApprovedVersion(r.Version, r.Integrity!))
+            .Select(r => new ApprovedVersion(r.Version, r.Integrity!, r.Files))
             .OrderBy(v => v.Version, StringComparer.Ordinal)
             .ToList();
 

@@ -40,6 +40,14 @@ const ecosystems = {
     how: 'Make the packages.lock.json against nuget.org with',
     command: 'dotnet restore --use-lock-file --source https://api.nuget.org/v3/index.json',
   },
+  maven: {
+    label: 'Maven',
+    file: 'verification-metadata.xml, gradle.lockfile or pom list',
+    accept: '.xml,.lockfile,.txt,text/plain,application/xml,text/xml',
+    how: 'For Gradle, add gradle/verification-metadata.xml from',
+    command:
+      'gradle --write-verification-metadata sha256 build. For Maven, build once with an empty local repository and list its poms: mvn -Dmaven.repo.local=.flock-m2 verify && (cd .flock-m2 && find . -name "*.pom")',
+  },
   oci: {
     label: 'Images',
     file: 'Image list',
@@ -76,7 +84,7 @@ async function pickFile(event: Event) {
 
 async function submit() {
   if (!project.value.trim() || !justification.value.trim() || !lockfile.value.trim()) {
-    problem.value = `Name the project, say why it needs these packages, and add its ${wants.value.file === 'Image list' ? 'image list' : wants.value.file}.`
+    problem.value = `Name the project, say why it needs these packages, and add its ${wants.value.file === 'Image list' ? 'image list' : ecosystem.value === 'maven' ? 'lockfile' : wants.value.file}.`
     return
   }
   if (teams.value.length > 1 && !teamId.value) {
