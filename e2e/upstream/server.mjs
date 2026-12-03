@@ -215,7 +215,7 @@ async function route(req, res) {
 createServer((req, res) => {
   route(req, res).catch((error) => {
     // The details go to the log (docker compose logs upstream), never back over HTTP.
-    console.error(`${req.method} ${req.url}:`, error)
+    console.error('%s %s failed:', req.method, req.url, error)
     json(res, 400, { error: `The upstream double couldn't handle ${req.method} ${new URL(req.url, publicBase).pathname}; see its log.` })
   })
 }).listen(port, () => console.log(`upstream double on :${port}, public as ${publicBase}`))
