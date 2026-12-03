@@ -39,6 +39,13 @@ services:
       TRIVY_TOKEN: dev-only-trivy-token
     volumes:
       - trivy-cache:/cache
+    healthcheck:
+      # The server listens once its vulnerability database is in place.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:4954/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
 
   flock:
     build: .
@@ -46,7 +53,7 @@ services:
       postgres:
         condition: service_healthy
       trivy:
-        condition: service_started
+        condition: service_healthy
     environment:
       ConnectionStrings__Flock: Host=postgres;Port=5432;Database=flock;Username=flock;Password=flock
       Database__Provider: postgres

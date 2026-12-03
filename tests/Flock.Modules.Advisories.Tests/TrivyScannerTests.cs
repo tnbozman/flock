@@ -67,7 +67,8 @@ public sealed class TrivyScannerTests
         await Scanner(trivy, options).QueryAsync([HelloWorld], CancellationToken.None);
 
         var arguments = trivy.Runs.Single().ToList();
-        Assert.Equal("http://trivy:4954/", arguments[arguments.IndexOf("--server") + 1]);
+        // No trailing slash: Trivy appends "/twirp/...", and the server redirects "//twirp" (307), which the client can't follow.
+        Assert.Equal("http://trivy:4954", arguments[arguments.IndexOf("--server") + 1]);
     }
 
     [Fact]
