@@ -65,7 +65,7 @@ with no job needed, and a cyber lead has to assess it again.
 `POST /api/v1/advisories/scan` (cyber leads, or the "Scan the flock now" button on the
 Advisories page) checks every approved version and quarantines, at once and with no review, those
 with a severe advisory nobody has accepted. It raises `flock.advisories.flock-scanned.v1`. The
-nightly head count (sprint 5) runs the same scan on a schedule.
+nightly head count (sprint 6) runs the same scan on a schedule.
 
 ## API
 

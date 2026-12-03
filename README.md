@@ -22,7 +22,8 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 4 of the [roadmap](#roadmap). Every requested version gets a vet check
+> **Status:** sprint 5 of the [roadmap](#roadmap). Every role's main journeys now run in a real browser
+> against the whole stack on every pull request ([docs/e2e.md](docs/e2e.md)). Every requested version gets a vet check
 > ([docs/advisories.md](docs/advisories.md)): OSV advisories and malware reports, CISA KEV, EPSS,
 > install scripts, publisher changes, provenance and look-alike names. A clean tree goes green and
 > joins on its own; a severe advisory makes it red, and only a cyber lead's risk assessment, which
@@ -90,7 +91,7 @@ docker compose up --build              # flock, Postgres, and Keycloak with test
 ```
 
 Open <http://localhost:8080> and sign in as `keeper` (super admin), `admin`, `lead` (team lead),
-`cyber` (cyber lead), `dev` (developer) or `newcomer` (no role). Each person's password is the same
+`cyber` (cyber lead), `dev` (developer), `reader` or `newcomer` (no role). Each person's password is the same
 as their username. [docs/identity.md](docs/identity.md) explains roles and
 how to connect Keycloak, Microsoft Entra ID or another OpenID Connect provider.
 
@@ -127,6 +128,7 @@ flock is built test-first.
 dotnet test Flock.slnx                         # all .NET tests
 dotnet format Flock.slnx --verify-no-changes   # style, as CI runs it
 cd web && npm ci && npm test                   # web app tests
+# journey tests in a browser against the whole stack: see docs/e2e.md
 npm run dev                                    # web app on :5173, API calls go to the host on :8080
 ```
 
@@ -147,6 +149,7 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.Host.Tests` `MigrationTests` | The EF Core migrations match every module's model, for Postgres and SQL Server |
 | `web` (Vitest) review, requests, tokens | The review queue and its keys, sending a lockfile, tokens shown once |
 | `deploy/e2e/npm-install.sh` | The real npm client: request, review, then `npm ci` through the gate with a personal token, run by CI |
+| `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh
 Postgres database built by the real migrations, as CI does. See [docs/migrations.md](docs/migrations.md).
@@ -166,10 +169,11 @@ images to GHCR with an SBOM and build provenance.
 | 2 | Gateway and the npm provider |
 | 3 | Catalogue, Intake and Review |
 | 4 | Advisories and the vet check |
-| 5 | PyPI and the nightly head count |
-| 6 | NuGet and Entra ID provisioning |
-| 7 | OCI images and fix paths |
-| 8 | Insights and v1.0 |
+| 5 | Journey tests: every role's main journeys in a real browser, on every PR |
+| 6 | PyPI and the nightly head count |
+| 7 | NuGet and Entra ID provisioning |
+| 8 | OCI images and fix paths |
+| 9 | Insights and v1.0 |
 
 ## License
 
