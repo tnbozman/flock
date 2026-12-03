@@ -2,8 +2,10 @@ import { test as base, type BrowserContext, type Page } from '@playwright/test'
 import type { RequestDetail } from '../../web/src/api/types'
 import { AdvisoriesPage } from '../pages/AdvisoriesPage'
 import { AppShell } from '../pages/AppShell'
+import { AuditPage } from '../pages/AuditPage'
 import { ComingSoonPage, DeniedPage } from '../pages/GuardPages'
 import { OverviewPage } from '../pages/OverviewPage'
+import { InsightsPage } from '../pages/InsightsPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { PackagesPage } from '../pages/PackagesPage'
 import { RequestDetailPage } from '../pages/RequestDetailPage'
@@ -28,6 +30,8 @@ export class Flock {
   readonly review: ReviewPage
   readonly advisories: AdvisoriesPage
   readonly tokens: TokensPage
+  readonly insights: InsightsPage
+  readonly audit: AuditPage
   readonly notifications: NotificationsPage
   readonly settings: SettingsPage
   readonly vault: VaultPage
@@ -46,6 +50,8 @@ export class Flock {
     this.review = new ReviewPage(page)
     this.advisories = new AdvisoriesPage(page)
     this.tokens = new TokensPage(page)
+    this.insights = new InsightsPage(page)
+    this.audit = new AuditPage(page)
     this.notifications = new NotificationsPage(page)
     this.settings = new SettingsPage(page)
     this.vault = new VaultPage(page)
@@ -141,6 +147,12 @@ export class Seed {
   async pendingRequest(project: string, versions: Published[], by: Person = people.developer): Promise<RequestDetail> {
     const api = await this.api(by)
     return api.submit(project, lockfile(project, versions), `Journey test: ${project} needs these.`)
+  }
+
+  /** A developer's request for these versions, turned away by a team lead. */
+  async rejectedRequest(project: string, versions: Published[], reason: string): Promise<RequestDetail> {
+    const pending = await this.pendingRequest(project, versions)
+    return (await this.api(people.teamLead)).reject(pending.summary.id, reason)
   }
 
   /** Versions requested by a developer and approved by a team lead: in the flock. */
