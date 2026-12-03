@@ -1,0 +1,138 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Flock.Providers.Sdk;
+using Flock.Tests.Fixtures;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
+
+namespace Flock.Providers.Npm.Tests;
+
+/// <summary>The npm provider against recorded registry answers.</summary>
+public sealed class NpmProviderTests
+{
+    private static readonly Integrity LeftPad130 = Integrity.Parse(RecordedUpstream.LeftPad130Integrity);
+    private static readonly GatewayContext Gate = new(new Uri("https://flock.example.com/npm/"));
+
+    private static IEcosystemProvider Provider(RecordedUpstream upstream)
+    {
+        var services = new ServiceCollection().AddNpmProvider(new ConfigurationBuilder().Build());
+        services.Configure<HttpClientFactoryOptions>(NpmProvider.HttpClientName, o =>
+            o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = upstream));
+        return services.BuildServiceProvider().GetRequiredService<IEcosystemProvider>();
+    }
+
+    private static async Task<JsonObject> Metadata(IEcosystemProvider provider, string name, params ApprovedVersion[] approved)
+    {
+        var result = await provider.GetMetadataAsync(new MetadataRequest(name), approved, Gate, CancellationToken.None);
+        return (JsonObject)JsonNode.Parse(result.Content)!;
+    }
+
+    [Fact]
+    public async Task Only_approved_versions_are_visible()
+    {
+        var doc = await Metadata(Provider(RecordedUpstream.Npm()), "left-pad", new ApprovedVersion("1.3.0", LeftPad130));
+
+        var versions = doc["versions"]!.AsObject().Select(v => v.Key);
+        Assert.Equal(["1.3.0"], versions);
+        Assert.Equal("1.3.0", doc["dist-tags"]!["latest"]!.GetValue<string>());
+        Assert.Equal(["1.3.0", "created", "modified"], doc["time"]!.AsObject().Select(t => t.Key).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Tarballs_point_back_through_the_gate()
+    {
+        var doc = await Metadata(Provider(RecordedUpstream.Npm()), "left-pad", new ApprovedVersion("1.3.0", LeftPad130));
+
+        var dist = doc["versions"]!["1.3.0"]!["dist"]!;
+        Assert.Equal("https://flock.example.com/npm/left-pad/-/left-pad-1.3.0.tgz", dist["tarball"]!.GetValue<string>());
+        Assert.Equal(RecordedUpstream.LeftPad130Integrity, dist["integrity"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Scoped_packages_keep_their_scope_in_tarball_links()
+    {
+        var upstream = JsonNode.Parse(File.ReadAllText(RecordedUpstream.Fixture("npm", "types-node.json")))!;
+        var integrity = Integrity.Parse(upstream["versions"]!["22.1.0"]!["dist"]!["integrity"]!.GetValue<string>());
+
+        var doc = await Metadata(Provider(RecordedUpstream.Npm()), "@types/node", new ApprovedVersion("22.1.0", integrity));
+
+        Assert.Equal(
+            "https://flock.example.com/npm/@types/node/-/node-22.1.0.tgz",
+            doc["versions"]!["22.1.0"]!["dist"]!["tarball"]!.GetValue<string>());
+        Assert.Equal("22.1.0", doc["dist-tags"]!["latest"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task An_approved_version_whose_upstream_hash_changed_is_hidden_and_reported()
+    {
+        var wrong = Integrity.Parse(RecordedUpstream.Sha512(Encoding.UTF8.GetBytes("something else")));
+
+        var result = await Provider(RecordedUpstream.Npm()).GetMetadataAsync(
+            new MetadataRequest("left-pad"), [new ApprovedVersion("1.3.0", wrong)], Gate, CancellationToken.None);
+
+        Assert.Equal(["1.3.0"], result.IntegrityMismatches);
+        Assert.Empty(JsonNode.Parse(result.Content)!["versions"]!.AsObject());
+    }
+
+    [Fact]
+    public async Task An_approved_version_gone_upstream_is_a_lost_sheep()
+    {
+        var result = await Provider(RecordedUpstream.Npm()).GetMetadataAsync(
+            new MetadataRequest("left-pad"),
+            [new ApprovedVersion("1.3.0", LeftPad130), new ApprovedVersion("9.9.9", LeftPad130)],
+            Gate,
+            CancellationToken.None);
+
+        Assert.Equal(["9.9.9"], result.MissingUpstream);
+    }
+
+    [Fact]
+    public async Task A_version_document_is_cut_from_the_filtered_packument()
+    {
+        var result = await Provider(RecordedUpstream.Npm()).GetMetadataAsync(
+            new MetadataRequest("left-pad", "1.3.0"), [new ApprovedVersion("1.3.0", LeftPad130)], Gate, CancellationToken.None);
+
+        var doc = JsonNode.Parse(result.Content)!;
+        Assert.Equal("1.3.0", doc["version"]!.GetValue<string>());
+        Assert.StartsWith("https://flock.example.com/npm/", doc["dist"]!["tarball"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Tarballs_stream_from_upstream()
+    {
+        await using var artifact = await Provider(RecordedUpstream.Npm()).OpenArtifactAsync(
+            new ArtifactRequest("left-pad", "1.3.0", "left-pad-1.3.0.tgz"), CancellationToken.None);
+        using var copy = new MemoryStream();
+        await artifact.Content.CopyToAsync(copy);
+
+        Assert.Equal(RecordedUpstream.LeftPad130Integrity, RecordedUpstream.Sha512(copy.ToArray()));
+    }
+
+    public static TheoryData<string, UpstreamFailure> Failures() => new()
+    {
+        { "500", UpstreamFailure.Unavailable },
+        { "503", UpstreamFailure.Unavailable },
+        { "404", UpstreamFailure.NotFound },
+        { "throws", UpstreamFailure.Unavailable },
+        { "garbage", UpstreamFailure.Invalid },
+    };
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task Upstream_failures_are_reported_never_hidden(string how, UpstreamFailure expected)
+    {
+        var upstream = how switch
+        {
+            "throws" => new RecordedUpstream().Throws("/left-pad"),
+            "garbage" => new RecordedUpstream().Route("/left-pad", () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>") }),
+            _ => new RecordedUpstream().Status("/left-pad", (HttpStatusCode)int.Parse(how, System.Globalization.CultureInfo.InvariantCulture)),
+        };
+
+        var ex = await Assert.ThrowsAsync<UpstreamException>(() =>
+            Provider(upstream).GetMetadataAsync(new MetadataRequest("left-pad"), [new ApprovedVersion("1.3.0", LeftPad130)], Gate, CancellationToken.None));
+
+        Assert.Equal(expected, ex.Failure);
+    }
+}

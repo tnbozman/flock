@@ -58,6 +58,11 @@ jobs:
         run: |
           docker compose up -d --build
           deploy/e2e/sign-in.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm install through the gate
+        run: deploy/e2e/npm-install.sh
       - name: logs
         if: always()
         run: docker compose logs flock keycloak --tail 200

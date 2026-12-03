@@ -1,4 +1,8 @@
 using Flock.BuildingBlocks.Data;
+using Flock.Modules.Catalogue.Contracts;
+using Flock.Modules.Catalogue.Data;
+using Flock.Providers.Npm;
+using Flock.Tests.Fixtures;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -8,6 +12,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
@@ -37,7 +42,33 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             });
             services.AddSingleton<IDatabaseConfigurator>(new SqliteConfigurator(_connection));
             services.AddControllers().AddApplicationPart(typeof(ThrowingController).Assembly);
+
+            // The npm registry, played back from recorded answers.
+            services.Configure<HttpClientFactoryOptions>(NpmProvider.HttpClientName, o =>
+                o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Upstream));
         });
+    }
+
+    /// <summary>What the npm provider sees upstream. Tests can change its routes.</summary>
+    public RecordedUpstream Upstream { get; } = RecordedUpstream.Npm();
+
+    /// <summary>Records a package version in the Catalogue, as an approval in flock would.</summary>
+    public async Task RecordAsync(string ecosystem, string name, string version, PackageState state, string? integrity = null, string? reason = null)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogueDbContext>();
+        db.PackageVersions.Add(new PackageVersionRecord
+        {
+            Id = Guid.NewGuid(),
+            Ecosystem = ecosystem,
+            Name = name,
+            Version = version,
+            State = state,
+            Integrity = integrity,
+            Reason = reason,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync();
     }
 
     /// <summary>A Keycloak realm and an Entra ID tenant, configured the way an operator would.</summary>

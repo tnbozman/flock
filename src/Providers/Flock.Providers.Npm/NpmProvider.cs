@@ -1,0 +1,135 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Flock.Providers.Sdk;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace Flock.Providers.Npm;
+
+/// <summary>Settings under <c>Providers:npm</c>.</summary>
+public sealed class NpmProviderOptions
+{
+    public const string Section = "Providers:npm";
+
+    /// <summary>The upstream registry flock streams from.</summary>
+    public Uri Upstream { get; set; } = new("https://registry.npmjs.org/");
+
+    /// <summary>How long to wait for upstream before answering 502.</summary>
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+/// <summary>The npm registry protocol, enough for <c>npm</c>, <c>pnpm</c> and <c>yarn</c> to install through flock.</summary>
+public sealed class NpmProvider(IHttpClientFactory clients, IOptions<NpmProviderOptions> options) : IEcosystemProvider
+{
+    public const string HttpClientName = "flock-upstream-npm";
+    private const string Abbreviated = "application/vnd.npm.install-v1+json";
+
+    public string Ecosystem => "npm";
+
+    public PackageRequest Parse(string path) => NpmRequestParser.Parse(path);
+
+    public async Task<ProviderMetadata> GetMetadataAsync(
+        MetadataRequest request,
+        IReadOnlyCollection<ApprovedVersion> approved,
+        GatewayContext context,
+        CancellationToken cancellationToken)
+    {
+        // A version document is cut from the full packument, so one code path filters both.
+        var abbreviated = request.Version is null && context.Accept?.Contains(Abbreviated, StringComparison.OrdinalIgnoreCase) == true;
+        using var message = new HttpRequestMessage(HttpMethod.Get, NpmRequestParser.ForUrl(request.Name));
+        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(abbreviated ? Abbreviated : "application/json"));
+
+        JsonObject packument;
+        using (var response = await SendAsync(message, request.Name, cancellationToken))
+        {
+            try
+            {
+                var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                packument = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken) as JsonObject
+                    ?? throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {request.Name} isn't a JSON object.");
+            }
+            catch (JsonException ex)
+            {
+                throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {request.Name} isn't valid JSON.", ex);
+            }
+        }
+
+        var filtered = NpmMetadataFilter.Filter(packument, approved, context.BaseUrl);
+        JsonNode body = filtered.Document;
+        if (request.Version is not null)
+        {
+            body = filtered.Document["versions"]?[request.Version]?.DeepClone()
+                ?? throw new UpstreamException(UpstreamFailure.NotFound, $"{request.Name}@{request.Version} isn't available.");
+        }
+
+        return new ProviderMetadata(
+            JsonSerializer.SerializeToUtf8Bytes(body),
+            abbreviated ? Abbreviated : "application/json",
+            filtered.MissingUpstream,
+            filtered.Mismatched);
+    }
+
+    public async Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Get, $"{NpmRequestParser.ForUrl(request.Name)}/-/{request.FileName}");
+        var response = await SendAsync(message, $"{request.Name}@{request.Version}", cancellationToken);
+        try
+        {
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return new UpstreamArtifact(stream, response.Content.Headers.ContentLength, "application/octet-stream", response);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, string what, CancellationToken cancellationToken)
+    {
+        var client = clients.CreateClient(HttpClientName);
+        HttpResponseMessage response;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(options.Value.Timeout);
+            response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            throw new UpstreamException(UpstreamFailure.Unavailable, $"The npm registry didn't answer for {what}.", ex);
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            return response;
+        }
+
+        var status = response.StatusCode;
+        response.Dispose();
+        throw status is HttpStatusCode.NotFound or HttpStatusCode.Gone
+            ? new UpstreamException(UpstreamFailure.NotFound, $"The npm registry no longer has {what}.")
+            : new UpstreamException(UpstreamFailure.Unavailable, $"The npm registry answered {(int)status} for {what}.");
+    }
+}
+
+public static class NpmProviderRegistration
+{
+    /// <summary>Adds the npm provider. Its upstream defaults to registry.npmjs.org.</summary>
+    public static IServiceCollection AddNpmProvider(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<NpmProviderOptions>().Bind(configuration.GetSection(NpmProviderOptions.Section));
+        services.AddHttpClient(NpmProvider.HttpClientName, (sp, client) =>
+        {
+            var upstream = sp.GetRequiredService<IOptions<NpmProviderOptions>>().Value.Upstream;
+            client.BaseAddress = upstream.AbsoluteUri.EndsWith('/') ? upstream : new Uri(upstream.AbsoluteUri + "/");
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("flock/1.0 (+https://github.com/tnbozman/flock)");
+        });
+        services.AddSingleton<IEcosystemProvider, NpmProvider>();
+        return services;
+    }
+}

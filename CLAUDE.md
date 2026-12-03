@@ -22,6 +22,9 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
 
 - Only `Flock.Host` references module projects. Modules are listed once, in `ModuleCatalog`.
 - A module may reference another module's `.Contracts` project and `BuildingBlocks`, nothing else.
+  The Gateway also references `Flock.Providers.Sdk`, never a particular provider.
+- Providers (`src/Providers/Flock.Providers.<Ecosystem>`) are packages built only on
+  `Flock.Providers.Sdk`: no modules, no building blocks. The host lists them in `ProviderCatalog`.
 - Inside a module: `Controllers` call `Services`; `Services` call repositories in `Data`.
   Controllers never touch `Data` or EF Core; services never touch EF Core directly.
 - Each module owns one schema, named by `IModule.Name`. No foreign keys across schemas.
@@ -61,9 +64,10 @@ PrimeIcons 8 aren't MIT-licensed, so stay on PrimeVue 4 and PrimeIcons 7. Pin ex
 prefer releases at least two weeks old. Tests are Vitest with `@vue/test-utils`. The host serves
 the built app from `wwwroot` with a strict Content-Security-Policy, so no inline scripts.
 
-## Adding a package ecosystem (from sprint 2)
+## Adding a package ecosystem
 
-Ecosystems are providers built on `Flock.Providers.Sdk`, plugged into the Gateway. A provider
-must prove, with recorded upstream fixtures: an approved version is visible and downloads with
+Ecosystems are providers built on `Flock.Providers.Sdk`, plugged into the Gateway through
+`ProviderCatalog` in the host (see `Flock.Providers.Npm`). Record upstream answers under
+`tests/fixtures/<ecosystem>/` and play them back with `RecordedUpstream`. A provider must prove, with recorded upstream fixtures: an approved version is visible and downloads with
 a verified hash; an unapproved version is absent from metadata and a direct download is denied
 with a reason; upstream errors surface as 502, never as an allow.

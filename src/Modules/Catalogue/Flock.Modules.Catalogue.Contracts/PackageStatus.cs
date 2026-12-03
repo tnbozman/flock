@@ -26,3 +26,12 @@ public sealed record PackageStatus(string Purl, PackageState State, string? Reas
 
 /// <summary>Asks the Catalogue for a package version's status. Handled inside the Catalogue module.</summary>
 public sealed record GetPackageStatus(string Purl) : IRequest<PackageStatus>;
+
+/// <summary>An approved version and the hash (Subresource Integrity form) recorded when it was approved.</summary>
+public sealed record ApprovedVersion(string Version, string Integrity);
+
+/// <summary>
+/// Asks the Catalogue which versions of a package are in the flock right now. Only approved
+/// versions with a recorded hash are returned: quarantined, rejected and lost versions are not.
+/// </summary>
+public sealed record GetApprovedVersions(string Ecosystem, string Name) : IRequest<IReadOnlyList<ApprovedVersion>>;

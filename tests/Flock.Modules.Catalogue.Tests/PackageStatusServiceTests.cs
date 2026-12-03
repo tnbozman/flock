@@ -65,4 +65,31 @@ public sealed class PackageStatusServiceTests : IAsyncLifetime
         Assert.False(result.IsSuccess);
         Assert.Equal("catalogue.invalid-purl", result.Error!.Code);
     }
+
+    [Fact]
+    public async Task Only_approved_versions_with_a_recorded_hash_may_be_installed()
+    {
+        PackageVersionRecord Version(string version, PackageState state, string? integrity = "sha512-x") => new()
+        {
+            Ecosystem = "npm",
+            Name = "left-pad",
+            Version = version,
+            State = state,
+            Integrity = integrity,
+            UpdatedAt = DateTimeOffset.UnixEpoch,
+        };
+        _db.PackageVersions.AddRange(
+            Version("1.3.0", PackageState.Approved),
+            Version("1.2.0", PackageState.Approved),
+            Version("1.1.0", PackageState.Approved, integrity: null),
+            Version("1.1.3", PackageState.Quarantined),
+            Version("1.0.0", PackageState.MissingUpstream),
+            Version("0.0.1", PackageState.Rejected));
+        await _db.SaveChangesAsync();
+
+        var approved = await Service().GetApprovedVersionsAsync("npm", "left-pad", CancellationToken.None);
+
+        Assert.Equal(["1.2.0", "1.3.0"], approved.Select(v => v.Version));
+        Assert.Empty(await Service().GetApprovedVersionsAsync("npm", "right-pad", CancellationToken.None));
+    }
 }

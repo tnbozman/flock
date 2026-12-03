@@ -6,11 +6,26 @@
   "registrationAllowed": false,
   "roles": {
     "realm": [
-      { "name": "flock.reader", "description": "Can see the flock" },
-      { "name": "flock.requester", "description": "Can ask for new packages" },
-      { "name": "flock.reviewer", "description": "Can approve or reject requested versions" },
-      { "name": "flock.assessor", "description": "Can record a risk assessment (the vet check)" },
-      { "name": "flock.admin", "description": "Can manage flock's settings" }
+      {
+        "name": "flock.reader",
+        "description": "Can see the flock"
+      },
+      {
+        "name": "flock.requester",
+        "description": "Can ask for new packages"
+      },
+      {
+        "name": "flock.reviewer",
+        "description": "Can approve or reject requested versions"
+      },
+      {
+        "name": "flock.assessor",
+        "description": "Can record a risk assessment (the vet check)"
+      },
+      {
+        "name": "flock.admin",
+        "description": "Can manage flock's settings"
+      }
     ]
   },
   "clients": [
@@ -23,12 +38,41 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "implicitFlowEnabled": false,
-      "redirectUris": ["http://localhost:8080/*", "http://localhost:5173/*"],
-      "webOrigins": ["http://localhost:8080", "http://localhost:5173"],
+      "redirectUris": [
+        "http://localhost:8080/*",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8080",
+        "http://localhost:5173"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:8080/*##http://localhost:5173/*"
       },
+      "protocolMappers": [
+        {
+          "name": "flock-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "flock-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "flock-ci",
+      "name": "CI pipelines (development only)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "flock-ci-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
       "protocolMappers": [
         {
           "name": "flock-api audience",
@@ -51,8 +95,19 @@
       "email": "shepherd@flock.test",
       "emailVerified": true,
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "shepherd", "temporary": false }],
-      "realmRoles": ["flock.reader", "flock.reviewer", "flock.assessor", "flock.admin"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "shepherd",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "flock.reader",
+        "flock.reviewer",
+        "flock.assessor",
+        "flock.admin"
+      ]
     },
     {
       "username": "dev",
@@ -61,8 +116,17 @@
       "email": "dev@flock.test",
       "emailVerified": true,
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "dev", "temporary": false }],
-      "realmRoles": ["flock.reader", "flock.requester"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "flock.reader",
+        "flock.requester"
+      ]
     },
     {
       "username": "newcomer",
@@ -71,7 +135,21 @@
       "email": "newcomer@flock.test",
       "emailVerified": true,
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "newcomer", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "newcomer",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-flock-ci",
+      "enabled": true,
+      "serviceAccountClientId": "flock-ci",
+      "realmRoles": [
+        "flock.reader"
+      ]
     }
   ]
 }

@@ -1,0 +1,10 @@
+# npm upstream fixtures
+
+Recorded from registry.npmjs.org on 2026-12-03, so provider tests never touch the network.
+
+| File | Recorded from |
+| --- | --- |
+| `left-pad.json` | `GET /left-pad` |
+| `left-pad.install-v1.json` | `GET /left-pad` with `Accept: application/vnd.npm.install-v1+json` |
+| `left-pad-1.3.0.tgz` | `GET /left-pad/-/left-pad-1.3.0.tgz` |
+| `types-node.json` | `GET /@types%2fnode`, trimmed to versions 22.0.0, 22.1.0 and 22.2.0 |

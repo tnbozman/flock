@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Flock.Providers.Sdk</PackageId>
+    <Description>Build a package ecosystem provider for flock, the cache-less dependency gate.</Description>
+    <PackageTags>flock;supply-chain;package-registry;npm;pypi;nuget;oci</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

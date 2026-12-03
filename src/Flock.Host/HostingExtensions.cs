@@ -32,6 +32,8 @@ public static class HostingExtensions
             ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier);
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
+        ProviderCatalog.Register(services, builder.Configuration);
+
         var mvc = services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         foreach (var module in modules)

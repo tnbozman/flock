@@ -9,6 +9,9 @@ namespace Flock.Modules.Catalogue.Services;
 public interface IPackageStatusService
 {
     Task<Result<PackageStatus>> GetStatusAsync(string purl, CancellationToken cancellationToken);
+
+    /// <summary>The versions of a package that may be installed, with their approved hashes.</summary>
+    Task<IReadOnlyList<ApprovedVersion>> GetApprovedVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken);
 }
 
 internal sealed class PackageStatusService(IPackageVersionRepository repository) : IPackageStatusService
@@ -27,4 +30,10 @@ internal sealed class PackageStatusService(IPackageVersionRepository repository)
             ? new PackageStatus(parsed.ToString(), PackageState.Unknown, "flock has no record of this version yet.")
             : new PackageStatus(parsed.ToString(), record.State, record.Reason);
     }
+
+    public async Task<IReadOnlyList<ApprovedVersion>> GetApprovedVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
+        (await repository.ListApprovedAsync(ecosystem.ToLowerInvariant(), name, cancellationToken))
+            .Select(r => new ApprovedVersion(r.Version, r.Integrity!))
+            .OrderBy(v => v.Version, StringComparer.Ordinal)
+            .ToList();
 }
