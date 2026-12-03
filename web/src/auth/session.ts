@@ -28,6 +28,7 @@ export class SignInSession {
     private readonly providers: () => Promise<SignInProvider[]>,
     private readonly origin = window.location.origin,
     private readonly storage: Storage = sessionStorage,
+    private readonly createManager: (settings: UserManagerSettings) => UserManager = (settings) => new UserManager(settings),
   ) {}
 
   private async manager(name: string | null): Promise<UserManager | null> {
@@ -36,7 +37,7 @@ export class SignInSession {
     if (existing) return existing
     const provider = (await this.providers()).find((p) => p.name === name)
     if (!provider) return null
-    const manager = new UserManager(settingsFor(provider, this.origin, this.storage))
+    const manager = this.createManager(settingsFor(provider, this.origin, this.storage))
     this.managers.set(name, manager)
     return manager
   }
@@ -70,7 +71,14 @@ export class SignInSession {
     const manager = await this.current()
     this.storage.removeItem(providerKey)
     if (!manager) return
-    await manager.removeUser()
-    await manager.signoutRedirect().catch(() => window.location.assign('/signin'))
+    // The ID token tells the provider who is leaving, so it ends the session at once rather than asking
+    // "log out?". signoutRedirect forgets the user itself; forgetting them first would lose the token.
+    const user = await manager.getUser()
+    try {
+      await manager.signoutRedirect({ id_token_hint: user?.id_token })
+    } catch {
+      await manager.removeUser()
+      window.location.assign('/signin')
+    }
   }
 }

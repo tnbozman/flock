@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { settingsFor } from './session'
+import type { UserManager } from 'oidc-client-ts'
+import { SignInSession, settingsFor } from './session'
 import type { SignInProvider } from '../api/types'
 
 const entra: SignInProvider = {
@@ -27,5 +28,23 @@ describe('OIDC settings', () => {
 
     expect(settings.userStore).toBeDefined()
     expect(settings.monitorSession).toBe(false)
+  })
+})
+
+describe('signing out', () => {
+  it("hands the provider the ID token, so it ends the session at once instead of asking 'log out?'", async () => {
+    const calls: string[] = []
+    const fake = {
+      getUser: async () => ({ id_token: 'the-id-token', expired: false }),
+      removeUser: async () => void calls.push('removeUser'),
+      signoutRedirect: async (args?: { id_token_hint?: string }) => void calls.push(`signoutRedirect:${args?.id_token_hint}`),
+    }
+    sessionStorage.setItem('flock.provider', 'entra')
+    const session = new SignInSession(async () => [entra], 'https://flock.example.com', sessionStorage, () => fake as unknown as UserManager)
+
+    await session.signOut()
+
+    expect(calls).toEqual(['signoutRedirect:the-id-token'])
+    expect(sessionStorage.getItem('flock.provider')).toBeNull()
   })
 })
