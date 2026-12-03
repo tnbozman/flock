@@ -1,9 +1,9 @@
+using Flock.BuildingBlocks.Events;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Catalogue.Integration;
 using Flock.Modules.Catalogue.Services;
 using Flock.Modules.Gateway.Contracts;
-using Flock.BuildingBlocks.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
