@@ -1,8 +1,8 @@
 using Flock.BuildingBlocks.Data;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
-using Flock.Providers.Npm;
 using Flock.Providers.Maven;
+using Flock.Providers.Npm;
 using Flock.Providers.NuGet;
 using Flock.Providers.Oci;
 using Flock.Providers.PyPI;
