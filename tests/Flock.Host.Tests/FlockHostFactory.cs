@@ -32,7 +32,7 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     {
         _connection.Open();
         builder.UseSetting("ConnectionStrings:Flock", Postgres is null ? "unused" : PostgresDatabase());
-        foreach (var (key, value) in IdentitySettings)
+        foreach (var (key, value) in IdentitySettings.Concat(Settings))
         {
             builder.UseSetting(key, value);
         }
@@ -56,6 +56,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
                 o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Upstream));
         });
     }
+
+    /// <summary>Extra settings for this host, as an operator would set them.</summary>
+    public Dictionary<string, string> Settings { get; } = [];
 
     /// <summary>What the npm provider sees upstream. Tests can change its routes.</summary>
     public RecordedUpstream Upstream { get; } = RecordedUpstream.Npm();

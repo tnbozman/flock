@@ -1,4 +1,5 @@
 using Flock.BuildingBlocks.Data;
+using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
 using Flock.BuildingBlocks.Results;
@@ -23,9 +24,44 @@ public sealed class CatalogueModule : IModule
         services.AddScoped<IPackageStatusService, PackageStatusService>();
         services.AddScoped<IDecisionService, DecisionService>();
         services.AddScoped<IPackagesService, PackagesService>();
-        services.AddRequestHandler<GetVersionStates, IReadOnlyList<VersionState>, GetVersionStatesHandler>();
-        services.AddRequestHandler<RecordDecision, Result<int>, RecordDecisionHandler>();
         services.AddRequestHandler<GetPackageStatus, PackageStatus, GetPackageStatusHandler>();
         services.AddRequestHandler<GetApprovedVersions, IReadOnlyList<ApprovedVersion>, GetApprovedVersionsHandler>();
+        services.AddRequestHandler<GetVersionStates, IReadOnlyList<VersionState>, GetVersionStatesHandler>();
+        services.AddRequestHandler<RecordDecision, Result<int>, RecordDecisionHandler>();
+        AddMirror(services, configuration);
+    }
+
+    /// <summary>The read-only allowlist mirror, when one is configured. See docs/allowlist-mirror.md.</summary>
+    private static void AddMirror(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(MirrorOptions.Section).Get<MirrorOptions>() ?? new MirrorOptions();
+        services.AddOptions<MirrorOptions>().Bind(configuration.GetSection(MirrorOptions.Section));
+        switch (options.Kind?.ToLowerInvariant())
+        {
+            case null or "" or "none":
+                return;
+            case "github":
+                if (string.IsNullOrWhiteSpace(options.Repository) || string.IsNullOrWhiteSpace(options.Token))
+                {
+                    throw new InvalidOperationException("Catalogue:Mirror with Kind github needs Repository (owner/name) and Token.");
+                }
+
+                services.AddHttpClient<IMirrorTarget, GitHubMirrorTarget>(GitHubMirrorTarget.HttpClientName, GitHubMirrorTarget.Configure);
+                break;
+            case "directory":
+                if (string.IsNullOrWhiteSpace(options.Path))
+                {
+                    throw new InvalidOperationException("Catalogue:Mirror with Kind directory needs Path.");
+                }
+
+                services.AddSingleton<IMirrorTarget, DirectoryMirrorTarget>();
+                break;
+            default:
+                throw new InvalidOperationException($"Catalogue:Mirror:Kind '{options.Kind}' isn't supported. Use github or directory.");
+        }
+
+        services.AddSingleton<MirrorQueue>();
+        services.AddScoped<IIntegrationEventHandler<PackageVersionsChanged>, MirrorOnChange>();
+        services.AddHostedService<AllowlistMirrorWorker>();
     }
 }
