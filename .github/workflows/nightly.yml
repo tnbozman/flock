@@ -1,0 +1,166 @@
+name: nightly
+
+# Sprint 11: every provider against the real registries, every night (docs/maintenance.md).
+#   contracts  each provider's canary through its real code, live: describe, metadata, verified download;
+#              plus drift of the live answers against the recorded fixtures.
+#   installs   the real clients, at their latest releases, installing through the gate against live upstreams.
+#   report     opens, updates and closes issues from the results.
+#   fix        asks Claude for a fix PR for each newly opened `claude-fix` issue. A person reviews and merges.
+# A drill (workflow_dispatch) simulates an upstream break to rehearse the whole loop; the registries are untouched.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: Simulate an upstream break (`dotnet run --project tools/Flock.Maintenance -- drills` lists them). Empty for a real run.
+        type: choice
+        default: ""
+        options:
+          - ""
+          - pypi-simple-html-only
+          - upstream-down
+          - npm-hash-swapped
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: live provider contracts and upstream drift
+        env:
+          DRILL: ${{ inputs.drill }}
+        run: |
+          set +e
+          dotnet run --project tools/Flock.Maintenance -c Release -- live --out out/live.json ${DRILL:+--drill "$DRILL"} | tee -a "$GITHUB_STEP_SUMMARY"
+          status=${PIPESTATUS[0]}
+          set -e
+          # A failing contract is reported (and fails this job) only once the report is saved.
+          test -f out/live.json || exit 1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-report
+          path: out/live.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  installs:
+    # Drills rehearse the contracts only. Real nights install with every client's newest release.
+    if: inputs.drill == '' || inputs.drill == null
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: start flock, Postgres and Keycloak (the real registries upstream)
+        run: |
+          docker compose up -d --build
+          deploy/e2e/sign-in.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: node
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: newest clients
+        run: |
+          npm install -g npm@latest
+          python3 -m pip install --upgrade pip
+          {
+            echo "## Clients"
+            echo
+            echo "| Client | Version |"
+            echo "| --- | --- |"
+            echo "| npm | $(npm --version) |"
+            echo "| pip | $(python3 -m pip --version | cut -d' ' -f2) |"
+            echo "| dotnet | $(dotnet --version) |"
+            echo "| docker | $(docker version --format '{{.Client.Version}}') |"
+            echo "| mvn | $(mvn --version | head -1 | cut -d' ' -f3) |"
+            echo "| gradle | $(gradle --version | grep '^Gradle' | cut -d' ' -f2) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: npm ci through the gate
+        run: deploy/e2e/npm-install.sh
+      - name: pip download through the gate
+        run: deploy/e2e/pip-install.sh
+      - name: dotnet restore through the gate
+        run: deploy/e2e/dotnet-restore.sh
+      - name: docker pull through the gate
+        run: deploy/e2e/docker-pull.sh
+      - name: mvn compile and gradle resolve through the gate
+        run: deploy/e2e/maven-install.sh
+      - name: logs
+        if: failure()
+        run: docker compose logs flock --tail 300
+
+  report:
+    needs: [contracts, installs]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      fix: ${{ steps.sync.outputs.fix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: live-report
+          path: out
+      - name: plan the issues
+        run: >-
+          dotnet run --project tools/Flock.Maintenance -c Release -- issues
+          --live out/live.json --installs "${{ needs.installs.result }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          --out out/plan.json
+      - name: open, update and close issues
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/sync-issues.sh out/plan.json
+
+  fix:
+    needs: report
+    if: always() && needs.report.outputs.fix != '' && needs.report.outputs.fix != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        issue: ${{ fromJSON(needs.report.outputs.fix) }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    uses: ./.github/workflows/claude-fix.yml
+    with:
+      issue: ${{ matrix.issue }}
+    secrets: inherit

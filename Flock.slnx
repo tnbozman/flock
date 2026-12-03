@@ -54,6 +54,7 @@
     <Project Path="tests/Flock.ArchitectureTests/Flock.ArchitectureTests.csproj" />
     <Project Path="tests/Flock.BuildingBlocks.Tests/Flock.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Flock.Host.Tests/Flock.Host.Tests.csproj" />
+    <Project Path="tests/Flock.Maintenance.Tests/Flock.Maintenance.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Advisories.Tests/Flock.Modules.Advisories.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Catalogue.Tests/Flock.Modules.Catalogue.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Gateway.Tests/Flock.Modules.Gateway.Tests.csproj" />
@@ -67,5 +68,8 @@
     <Project Path="tests/Flock.Providers.NuGet.Tests/Flock.Providers.NuGet.Tests.csproj" />
     <Project Path="tests/Flock.Providers.Oci.Tests/Flock.Providers.Oci.Tests.csproj" />
     <Project Path="tests/Flock.Providers.PyPI.Tests/Flock.Providers.PyPI.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Flock.Maintenance/Flock.Maintenance.csproj" />
   </Folder>
 </Solution>

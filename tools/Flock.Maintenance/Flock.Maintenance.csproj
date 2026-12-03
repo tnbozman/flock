@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <Description>flock's maintenance tool: live provider contract checks, drills and upstream drift, and the nightly issue plan.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Providers\Flock.Providers.Maven\Flock.Providers.Maven.csproj" />
+    <ProjectReference Include="..\..\src\Providers\Flock.Providers.Npm\Flock.Providers.Npm.csproj" />
+    <ProjectReference Include="..\..\src\Providers\Flock.Providers.NuGet\Flock.Providers.NuGet.csproj" />
+    <ProjectReference Include="..\..\src\Providers\Flock.Providers.Oci\Flock.Providers.Oci.csproj" />
+    <ProjectReference Include="..\..\src\Providers\Flock.Providers.PyPI\Flock.Providers.PyPI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
+  </ItemGroup>
+
+</Project>

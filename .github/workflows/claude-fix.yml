@@ -1,0 +1,77 @@
+name: claude-fix
+
+# Sprint 11: Claude picks up a maintenance issue and raises a fix PR (docs/maintenance.md).
+# Runs for each new `claude-fix` issue the nightly run opens, when a maintainer labels any issue
+# `claude-fix`, or by hand. Claude never merges: the PR is assigned to the repository's owner to review.
+# Needs the ANTHROPIC_API_KEY secret (or CLAUDE_CODE_OAUTH_TOKEN). Without one it skips with a warning.
+on:
+  workflow_call:
+    inputs:
+      issue:
+        description: The issue to fix
+        type: number
+        required: true
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: The issue to fix
+        type: number
+        required: true
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-fix-${{ inputs.issue || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    # A label event only counts for the claude-fix label. The action itself refuses label events from
+    # anyone without write access to the repository, so an outsider can't point Claude at their text.
+    if: github.event_name != 'issues' || github.event.label.name == 'claude-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    env:
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
+      HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - name: Claude needs a key
+        if: env.HAS_CLAUDE != 'true'
+        run: echo "::warning title=claude-fix skipped::Add the ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) repository secret so Claude can raise a fix PR for issue #$ISSUE. See docs/maintenance.md."
+      - uses: actions/checkout@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Fix issue #${{ env.ISSUE }} in ${{ github.repository }}.
+            Read .github/claude/fix.md first and follow it exactly. Assign the PR to ${{ github.repository_owner }}.
+          claude_args: |
+            --max-turns 120
+            --allowedTools "Read,Edit,MultiEdit,Write,Glob,Grep,WebSearch,WebFetch,Bash(dotnet:*),Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(docker:*),Bash(curl:*),Bash(jq:*),Bash(ls:*),Bash(cat:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh run view:*),Bash(gh run download:*)"

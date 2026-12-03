@@ -491,3 +491,7 @@ web/dist/
 # Journey tests (e2e/)
 playwright-report/
 blob-report/
+
+# Maintenance tool output and the weekly triage inputs (never committed)
+/out/
+.flock-triage/
