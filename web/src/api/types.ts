@@ -46,6 +46,8 @@ export interface PackageStatus {
   newerVersionsHeldBack: { version: string; state: PackageState }[]
   alternatives: string[]
   pendingRequestId?: string | null
+  /** When a cyber lead's acceptance that let it in runs out. */
+  riskAcceptedUntil?: string | null
   decision?: { by: string; at: string; requestId?: string | null } | null
 }
 
@@ -60,6 +62,7 @@ export interface PackageVersionView {
   decidedBy?: string | null
   updatedAt: string
   requestId?: string | null
+  riskAcceptedUntil?: string | null
 }
 
 /** One row of a package's audit log, from GET /api/v1/packages/history. */
@@ -91,6 +94,94 @@ export interface RequestSummary {
   totalCount: number
   toReviewCount: number
   blockedCount: number
+  /** The highest tier among versions waiting for a decision; null when none are. */
+  tier?: Tier | null
+  /** Red versions, which need a cyber lead's risk assessment before anyone can approve. */
+  needsAssessmentCount?: number
+}
+
+/** Green joins on its own; amber needs a team lead; red needs a cyber lead's assessment first. */
+export type Tier = 'Green' | 'Amber' | 'Red'
+
+export type Lane = 'SameLineage' | 'TrustedScope' | 'NewPackage' | 'MajorOrPublisherChange'
+
+/** One piece of evidence about a version, and the tier it points to on its own. */
+export interface Signal {
+  code: string
+  level: Tier
+  message: string
+}
+
+/** An advisory affecting a requested version, as the vet check saw it. */
+export interface ItemAdvisory {
+  id: string
+  summary: string
+  severity: string
+  malicious: boolean
+  knownExploited: boolean
+  epss?: number | null
+  fixedIn: string[]
+  url: string
+  severe: boolean
+  acceptedBy?: string | null
+  acceptedUntil?: string | null
+}
+
+/** Everything the vet check found about a version waiting for a decision. */
+export interface ItemEvidence {
+  tier: Tier
+  lane: Lane
+  signals: Signal[]
+  advisories: ItemAdvisory[]
+  publisher?: string | null
+  previousVersion?: string | null
+  previousPublisher?: string | null
+  publishedAt?: string | null
+  hasProvenance: boolean
+  installScripts: string[]
+  resemblesPopular?: string | null
+}
+
+export type AdvisorySeverity = 'Unknown' | 'Low' | 'Moderate' | 'High' | 'Critical'
+
+/** An advisory on a version, from GET /api/v1/advisories. */
+export interface Advisory {
+  id: string
+  aliases: string[]
+  summary: string
+  severity: AdvisorySeverity
+  malicious: boolean
+  knownExploited: boolean
+  epss?: number | null
+  fixedIn: string[]
+  url: string
+  severe: boolean
+  accepted?: { assessmentId: string; by: string; until: string } | null
+}
+
+export interface VersionAdvisories {
+  name: string
+  version: string
+  advisories: Advisory[]
+}
+
+/** What a scan of the flock found, from POST /api/v1/advisories/scan. */
+export interface ScanResult {
+  checked: number
+  affected: { purl: string; advisoryIds: string[]; severe: boolean; quarantined: boolean }[]
+  quarantined: number
+}
+
+/** A cyber lead's risk assessment, from /api/v1/assessments. */
+export interface Assessment {
+  id: string
+  purl: string
+  advisoryIds: string[]
+  rationale: string
+  assessedBy: string
+  at: string
+  expiresAt: string
+  live: boolean
 }
 
 /** One version in a requested tree. */
@@ -103,6 +194,8 @@ export interface RequestItem {
   development: boolean
   verdict: ItemVerdict
   note?: string | null
+  /** What the vet check found, for versions waiting for a decision. */
+  evidence?: ItemEvidence | null
 }
 
 /** A request with its tree, from GET /api/v1/requests/{id}. */

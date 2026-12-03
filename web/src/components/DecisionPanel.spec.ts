@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import DecisionPanel from './DecisionPanel.vue'
 import { fakeFetch, problem, render } from '../testing/fakeFetch'
-import { detail, item } from '../testing/samples'
+import { detail, item, redEvidence } from '../testing/samples'
 
 const id = detail().summary.id
 
@@ -81,6 +81,16 @@ describe('decision panel', () => {
 
     expect(wrapper.find('[data-test=problem]').text()).toContain('The tree changed upstream.')
     expect(wrapper.emitted('decided')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it("won't approve a red tree: a cyber lead has to assess it first", async () => {
+    fakeFetch({})
+    const request = detail({}, [item('left-pad', '1.1.3', 'New', { evidence: redEvidence() })])
+    const { wrapper } = await render(DecisionPanel, { request })
+
+    expect(wrapper.find('[data-test=needs-assessment]').text()).toContain('cyber lead')
+    expect(wrapper.find('[data-test=approve]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 })

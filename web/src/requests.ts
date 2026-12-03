@@ -1,4 +1,4 @@
-import type { ItemVerdict, RequestItem, RequestStatus, RequestSummary } from './api/types'
+import type { ItemVerdict, Lane, RequestItem, RequestStatus, RequestSummary, Tier } from './api/types'
 
 export interface Label {
   label: string
@@ -22,6 +22,26 @@ export const verdicts: Record<ItemVerdict, Label & { story: string }> = {
   Quarantined: { label: 'Quarantined', story: 'Only a vet check can release it', severity: 'danger', icon: 'pi pi-exclamation-triangle' },
   MissingUpstream: { label: 'Missing upstream', story: "Upstream doesn't have it", severity: 'danger', icon: 'pi pi-question-circle' },
   HashMismatch: { label: 'Hash mismatch', story: "Upstream serves different bytes from the lockfile's", severity: 'danger', icon: 'pi pi-shield' },
+}
+
+/** How each tier reads: who it needs. */
+export const tiers: Record<Tier, Label & { story: string }> = {
+  Green: { label: 'Green', story: 'Joins on its own', severity: 'success', icon: 'pi pi-check-circle' },
+  Amber: { label: 'Amber', story: 'A team lead decides', severity: 'warn', icon: 'pi pi-eye' },
+  Red: { label: 'Red', story: "Needs a cyber lead's risk assessment first", severity: 'danger', icon: 'pi pi-exclamation-circle' },
+}
+
+/** How each lane reads. */
+export const lanes: Record<Lane, string> = {
+  SameLineage: 'Same lineage',
+  TrustedScope: 'Trusted scope',
+  NewPackage: 'New package',
+  MajorOrPublisherChange: 'New major or publisher',
+}
+
+/** Red versions in a tree: each needs a cyber lead's assessment before the tree can be approved. */
+export function needingAssessment(items: RequestItem[]): RequestItem[] {
+  return items.filter((i) => i.evidence?.tier === 'Red')
 }
 
 /** Versions a reviewer decides on. */

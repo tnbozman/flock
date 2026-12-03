@@ -2,7 +2,14 @@
 import { computed } from 'vue'
 import Tag from 'primevue/tag'
 import type { ItemVerdict, RequestDetail } from '../api/types'
-import { verdicts } from '../requests'
+import { lanes, tiers, verdicts } from '../requests'
+import { useAuth } from '../auth/useAuth'
+
+const { can } = useAuth()
+
+function percent(epss: number): string {
+  return `${Math.round(epss * 100)}%`
+}
 
 const props = defineProps<{ request: RequestDetail }>()
 
@@ -33,7 +40,40 @@ const groups = computed(() =>
           <span class="font-mono">{{ item.name }}@{{ item.version }}</span>
           <span v-if="item.direct" class="rounded bg-primary-50 px-1.5 text-xs text-primary-800 dark:bg-primary-900 dark:text-primary-100">direct</span>
           <span v-if="item.development" class="rounded bg-surface-100 px-1.5 text-xs text-surface-600 dark:bg-surface-800 dark:text-surface-300">dev</span>
+          <template v-if="item.evidence">
+            <Tag
+              :severity="tiers[item.evidence.tier].severity"
+              :icon="tiers[item.evidence.tier].icon"
+              :value="tiers[item.evidence.tier].label"
+              :title="tiers[item.evidence.tier].story"
+              :data-test="`tier-${item.name}`"
+            />
+            <span class="text-xs text-surface-500">{{ lanes[item.evidence.lane] }}</span>
+            <RouterLink
+              v-if="item.evidence.tier === 'Red' && can('flock.assess')"
+              :to="{ path: '/advisories', query: { purl: item.purl } }"
+              class="text-xs text-primary-700 underline dark:text-primary-300"
+              :data-test="`assess-${item.name}`"
+            >Assess the risk</RouterLink>
+          </template>
           <span v-if="item.note" class="w-full text-surface-600 dark:text-surface-300">{{ item.note }}</span>
+          <ul v-if="item.evidence?.signals.length" class="w-full space-y-0.5 text-xs" :data-test="`signals-${item.name}`">
+            <li v-for="signal in item.evidence.signals" :key="signal.code + signal.message" class="flex items-baseline gap-1.5">
+              <i :class="[tiers[signal.level].icon, signal.level === 'Red' ? 'text-red-600' : signal.level === 'Amber' ? 'text-amber-600' : 'text-green-600']" aria-hidden="true" />
+              <span>{{ signal.message }}</span>
+            </li>
+          </ul>
+          <ul v-if="item.evidence?.advisories.length" class="w-full space-y-0.5 text-xs" :data-test="`advisories-${item.name}`">
+            <li v-for="advisory in item.evidence.advisories" :key="advisory.id">
+              <a :href="advisory.url" target="_blank" rel="noopener noreferrer" class="font-mono underline">{{ advisory.id }}</a>
+              · {{ advisory.severity.toLowerCase() }}
+              <span v-if="advisory.malicious" class="font-semibold text-red-700">· malware</span>
+              <span v-if="advisory.knownExploited" class="font-semibold text-red-700">· known exploited</span>
+              <span v-if="advisory.epss != null">· EPSS {{ percent(advisory.epss) }}</span>
+              <span v-if="advisory.fixedIn.length">· fixed in {{ advisory.fixedIn.join(', ') }}</span>
+              <span v-if="advisory.acceptedBy" class="text-green-700">· accepted by {{ advisory.acceptedBy }}</span>
+            </li>
+          </ul>
         </li>
       </ul>
     </section>

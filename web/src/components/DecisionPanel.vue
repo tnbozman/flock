@@ -7,7 +7,7 @@ import Textarea from 'primevue/textarea'
 import { describeError } from '../api/client'
 import type { RequestDetail } from '../api/types'
 import { api } from '../auth/useAuth'
-import { blocking, isExactPurl, toDecide } from '../requests'
+import { blocking, isExactPurl, needingAssessment, toDecide } from '../requests'
 
 const props = defineProps<{ request: RequestDetail; ownRequest?: boolean; shortcuts?: boolean }>()
 const emit = defineEmits<{ decided: [RequestDetail] }>()
@@ -29,7 +29,8 @@ watch(
 
 const blocked = computed(() => blocking(props.request.items))
 const deciding = computed(() => toDecide(props.request.items))
-const canApprove = computed(() => !props.ownRequest && blocked.value.length === 0 && deciding.value.length > 0)
+const red = computed(() => needingAssessment(props.request.items))
+const canApprove = computed(() => !props.ownRequest && blocked.value.length === 0 && red.value.length === 0 && deciding.value.length > 0)
 
 async function approve() {
   if (!canApprove.value) return
@@ -79,6 +80,10 @@ defineExpose({ approve, focusReason })
     <Message v-else-if="blocked.length" severity="warn" :closable="false" data-test="blocked">
       {{ blocked.length }} {{ blocked.length === 1 ? 'version' : 'versions' }} can't join the flock as they are, so the tree can't be approved.
       Reject it with a way forward, or ask for a vet check.
+    </Message>
+    <Message v-else-if="red.length" severity="error" :closable="false" data-test="needs-assessment">
+      {{ red.length }} {{ red.length === 1 ? 'version has' : 'versions have' }} a severe advisory, so a cyber lead has to assess the risk
+      before anyone can approve. The tree joins on its own once they do, if nothing else needs a decision.
     </Message>
     <div class="space-y-1">
       <label for="decision-reason" class="text-sm font-medium">Reason <span class="font-normal text-surface-500">(needed to reject)</span></label>
