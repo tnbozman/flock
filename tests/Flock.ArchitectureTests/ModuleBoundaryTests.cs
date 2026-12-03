@@ -1,0 +1,111 @@
+using System.Reflection;
+using Flock.BuildingBlocks.Modules;
+using Flock.Host;
+using NetArchTest.Rules;
+
+namespace Flock.ArchitectureTests;
+
+/// <summary>
+/// The rules that keep flock a modular monolith. They read every module from
+/// <see cref="ModuleCatalog"/>, so a new module is checked without editing this file.
+/// </summary>
+public sealed class ModuleBoundaryTests
+{
+    private static readonly string[] InternalLayers = ["Controllers", "Services", "Data", "Integration"];
+
+    public static TheoryData<string> Modules()
+    {
+        var data = new TheoryData<string>();
+        foreach (var module in ModuleCatalog.All)
+        {
+            data.Add(module.GetType().Namespace!);
+        }
+
+        return data;
+    }
+
+    private static Assembly AssemblyOf(string moduleNamespace) =>
+        ModuleCatalog.All.Single(m => m.GetType().Namespace == moduleNamespace).GetType().Assembly;
+
+    private static Assembly ContractsOf(string moduleNamespace) =>
+        Assembly.Load(moduleNamespace + ".Contracts");
+
+    private static void AssertPasses(TestResult result, string rule) =>
+        Assert.True(result.IsSuccessful, $"{rule}: {string.Join(", ", result.FailingTypeNames ?? [])}");
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Modules_only_use_other_modules_through_their_contracts(string module)
+    {
+        var forbidden = ModuleCatalog.All
+            .Select(m => m.GetType().Namespace!)
+            .Where(ns => ns != module)
+            .SelectMany(ns => InternalLayers.Select(layer => $"{ns}.{layer}").Append(ns + "Module"))
+            .ToArray();
+        if (forbidden.Length == 0)
+        {
+            return;
+        }
+
+        AssertPasses(
+            Types.InAssembly(AssemblyOf(module)).ShouldNot().HaveDependencyOnAny(forbidden).GetResult(),
+            $"{module} reaches into another module");
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Controllers_never_touch_the_data_layer(string module)
+    {
+        AssertPasses(
+            Types.InAssembly(AssemblyOf(module)).That().ResideInNamespace($"{module}.Controllers")
+                .ShouldNot().HaveDependencyOnAny($"{module}.Data", "Microsoft.EntityFrameworkCore").GetResult(),
+            "controllers must go through services");
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Services_use_repositories_not_EF_Core(string module)
+    {
+        AssertPasses(
+            Types.InAssembly(AssemblyOf(module)).That().ResideInNamespace($"{module}.Services")
+                .ShouldNot().HaveDependencyOn("Microsoft.EntityFrameworkCore").GetResult(),
+            "services must use the module's repositories");
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Modules_stay_database_provider_agnostic(string module)
+    {
+        AssertPasses(
+            Types.InAssembly(AssemblyOf(module)).ShouldNot()
+                .HaveDependencyOnAny("Npgsql", "Microsoft.EntityFrameworkCore.SqlServer", "Microsoft.Data.SqlClient").GetResult(),
+            "only Flock.Host chooses the database provider");
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Contracts_expose_no_module_internals(string module)
+    {
+        AssertPasses(
+            Types.InAssembly(ContractsOf(module)).ShouldNot()
+                .HaveDependencyOnAny(InternalLayers.Select(l => $"{module}.{l}").ToArray()).GetResult(),
+            "contracts must stand alone");
+    }
+
+    [Fact]
+    public void Building_blocks_know_nothing_about_modules()
+    {
+        AssertPasses(
+            Types.InAssembly(typeof(IModule).Assembly).ShouldNot().HaveDependencyOn("Flock.Modules").GetResult(),
+            "building blocks must not depend on modules");
+    }
+
+    [Fact]
+    public void Every_module_names_its_own_schema()
+    {
+        var names = ModuleCatalog.All.Select(m => m.Name).ToList();
+
+        Assert.All(names, n => Assert.Matches("^[a-z][a-z0-9_]*$", n));
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+}

@@ -1,0 +1,132 @@
+# flock
+
+**Your approved herd.** A cache-less dependency gate for **npm, PyPI, NuGet and OCI images**.
+
+Your software supply chain is a flock. Every dependency you take on, and every
+dependency *it* takes on, is an animal you are now responsible for. Left to
+wander, a flock picks up strays, and one sick animal can spread to the rest.
+flock keeps the herd counted, penned and checked, without you having to build
+a barn big enough to hold every animal you've ever seen.
+
+Developers and CI point their package managers at flock. It:
+
+- **keeps strays out:** serves only approved package versions, and rewrites
+  registry metadata so resolvers never see the others, transitive dependencies included;
+- **holds no barn:** streams approved bytes straight from the upstream registry
+  and stores nothing, so there is no growing artifact store to manage;
+- **checks the brand:** verifies each download against the hash recorded at approval;
+- **keeps the fold:** approvals, rejections and risk assessments live in flock,
+  decided by people with the right SSO role, with a read-only Git mirror for audit;
+- **pens the sick:** quarantines a version the moment a new advisory affects it,
+  until a risk assessment (the vet check) clears it;
+- **reports lost sheep:** when upstream deletes or yanks an approved version,
+  flags it and tells the teams that use it to move off.
+
+> **Status:** sprint 0 of the [roadmap](#roadmap). The host, building blocks,
+> the first module (Catalogue) and the test and security pipeline are in place.
+
+## The flock, in plain terms
+
+The story lives in the docs. Code, config and API names stay plainly technical,
+so nobody has to learn the metaphor to run it.
+
+| In the story | In the system |
+| --- | --- |
+| The flock | The approved package versions your teams may install |
+| The fold | The Catalogue module, the record of who belongs (mirrored read-only to [`flock-allowlist`](https://github.com/tnbozman/flock-allowlist) for audit) |
+| The gate | The Gateway module, the only way in or out of the field |
+| Strays | Unapproved packages: turned away, and invisible in the index |
+| Checking new arrivals | The Intake module checking a requested lockfile before it joins |
+| The nightly head count | The Advisories module re-checking every approved version |
+| The sick pen | The `quarantined` state: a version hit by a new advisory is separated |
+| The vet check | A recorded risk assessment that clears it or keeps it penned |
+| A lost sheep | The `missing_upstream` state: deleted or yanked upstream, so it must leave the flock |
+
+## No cache, on purpose
+
+flock never keeps a copy of a package. If npm or PyPI is down, installs wait.
+If a package is deleted or yanked upstream, it is gone for you too, and that is
+the point: nobody can patch a package that no longer exists, so it doesn't
+belong in your supply chain. flock treats a disappearance as a signal, not
+something to paper over with a cache. The nightly head count spots it, marks
+the version `missing_upstream`, and opens a pull request naming the
+replacement versions that are already approved, so teams can move off it.
+
+## Architecture
+
+flock is a .NET 10 **modular monolith**.
+
+- `src/Flock.Host` composes the modules and owns cross-cutting concerns: logging,
+  OpenTelemetry, global exception handling (RFC 9457 problem details), correlation ids
+  and the choice of database provider. It is the only project that references modules.
+- `src/BuildingBlocks` is the shared integration layer: a small mediator for
+  requests between modules, integration events in a CloudEvents 1.0 envelope, the
+  `IModule` contract, and the database-provider abstraction.
+- `src/Modules/<Name>` holds one module, split into a `.Contracts` project (the
+  requests and events it shares) and the module itself, layered as
+  `Controllers` → `Services` → `Data`. Each module owns one database schema.
+- Modules never reference each other. They talk only through another module's
+  `.Contracts`, via the mediator or events. Architecture tests enforce this.
+- Package ecosystems (npm, PyPI, NuGet, OCI) plug into the Gateway as providers
+  built on the `Flock.Providers.Sdk` package, from sprint 2.
+
+The database is EF Core with Postgres by default and SQL Server supported
+(`Database:Provider` = `postgres` or `sqlserver`).
+
+## Running it
+
+```sh
+docker compose up --build              # host, Postgres, Keycloak
+curl localhost:8080/health/ready
+curl "localhost:8080/api/v1/status?purl=pkg:npm/left-pad@1.3.0"
+```
+
+Or run the host directly against your own database:
+
+```sh
+dotnet run --project src/Flock.Host \
+  --ConnectionStrings:Flock="Host=localhost;Database=flock;Username=flock;Password=flock"
+```
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces, metrics and logs to an
+OpenTelemetry collector. Logs always go to stdout as structured JSON.
+
+## Development
+
+flock is built test-first.
+
+```sh
+dotnet test Flock.slnx                         # all tests
+dotnet format Flock.slnx --verify-no-changes   # style, as CI runs it
+```
+
+| Test project | What it proves |
+| --- | --- |
+| `Flock.BuildingBlocks.Tests` | Mediator, CloudEvents envelope, package URLs |
+| `Flock.Modules.<Name>.Tests` | A module's services and data layer, against SQLite |
+| `Flock.Host.Tests` | The real host: routing, problem details, correlation ids |
+| `Flock.ArchitectureTests` | Module isolation and layering, for every module in the catalog |
+
+Each sprint's demo is added as a regression test and stays in the suite.
+
+Security runs on every pull request: CodeQL (the repository's default setup), dependency review, Dependabot,
+and GitHub secret scanning with push protection. Releases publish signed container
+images to GHCR with an SBOM and build provenance.
+
+## Roadmap
+
+| Sprint | Goal |
+| --- | --- |
+| 0 | Foundation: host, building blocks, pipeline, security |
+| 1 | Sign-in (Keycloak, Entra ID) and the Vue 3 app shell |
+| 2 | Gateway and the npm provider |
+| 3 | Catalogue, Intake and Review |
+| 4 | Advisories and the vet check |
+| 5 | PyPI and the nightly head count |
+| 6 | NuGet and Entra ID provisioning |
+| 7 | OCI images and fix paths |
+| 8 | Insights and v1.0 |
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
