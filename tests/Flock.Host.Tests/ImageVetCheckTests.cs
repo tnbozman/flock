@@ -70,6 +70,19 @@ public sealed class ImageVetCheckTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_list_with_nothing_flock_can_request_says_why_each_image_was_left_out()
+    {
+        var list = $"FROM nginx:1.27\nimage: registry.unknown.example/acme/app@{RecordedUpstream.HelloWorldIndex}\n";
+
+        var refused = await Json(await Dev().PostAsJsonAsync(Path("/api/v1/requests"), Images(list)), HttpStatusCode.BadRequest);
+
+        var detail = refused.GetProperty("detail").GetString()!;
+        Assert.Contains("nothing to bring into the flock", detail, StringComparison.Ordinal);
+        Assert.Contains("nginx:1.27 is named by tag", detail, StringComparison.Ordinal);
+        Assert.Contains("registry.unknown.example/acme/app@", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Trivy_findings_in_an_image_make_it_red_and_name_the_packages_inside()
     {
         _host.Trivy.Report($"{HelloWorld}@{RecordedUpstream.HelloWorldIndex}", RecordedUpstream.Fixture("oci", "trivy-report.json"));

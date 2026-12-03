@@ -16,7 +16,7 @@ import { VaultPage } from '../pages/VaultPage'
 import { env } from './env'
 import { FlockApi } from './flock-api'
 import { people, type Person } from './people'
-import { lockfile, type PythonRelease, type Published, requirements, uniqueName, Upstream, type VersionSpec } from './upstream'
+import { dockerfile, type Image, lockfile, type PythonRelease, type Published, requirements, uniqueName, Upstream, type VersionSpec } from './upstream'
 
 /** One signed-in person in their own browser, with a page object for every screen. */
 export class Flock {
@@ -90,6 +90,22 @@ export class Seed {
     return this.upstream.publishPython(uniqueName(label), ...versions)
   }
 
+  /** Pushes a new image repository to the double's registry, one image per entry. */
+  async images(label: string, ...images: { tags?: string[] }[]): Promise<Image[]> {
+    return this.upstream.publishImages(`flock-e2e/${uniqueName(label)}`, ...images)
+  }
+
+  dockerfile(images: Image[]): string {
+    return dockerfile(images)
+  }
+
+  /** Images requested by a developer and approved by a team lead: in the flock. */
+  async imagesInTheFlock(images: Image[]): Promise<RequestDetail> {
+    const project = this.project('images')
+    const pending = await (await this.api(people.developer)).submit(project, dockerfile(images), `Journey test: ${project} runs these.`, 'oci')
+    return (await this.api(people.teamLead)).approve(pending.summary.id)
+  }
+
   requirements(releases: PythonRelease[]): string {
     return requirements(releases)
   }
@@ -115,7 +131,8 @@ export class Seed {
   async inTheFlock(versions: Published[]): Promise<RequestDetail> {
     const project = this.project('flock')
     const pending = await this.pendingRequest(project, versions)
-    return (await this.api(people.teamLead)).approve(pending.summary.id)
+    // A clean version of a package already in the flock is green and joins on its own.
+    return pending.summary.status === 'Approved' ? pending : (await this.api(people.teamLead)).approve(pending.summary.id)
   }
 }
 

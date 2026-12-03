@@ -29,6 +29,31 @@ export interface PythonRelease {
   purl: string
 }
 
+/** An image the upstream double's registry serves, as flock names it (registry first). */
+export interface Image {
+  /** registry.test/<repository> */
+  name: string
+  digest: string
+  tags: string[]
+  /** name@digest, the way to pin it */
+  ref: string
+  /** pkg:oci/<name>@<digest> */
+  purl: string
+}
+
+/** A finding in an image's Trivy report. */
+export interface ImageVulnerability {
+  id: string
+  pkg: string
+  installed: string
+  fixed?: string
+  severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+  title?: string
+}
+
+/** The registry flock knows the double's container registry as (Providers:oci:Registries in compose.e2e.yaml). */
+export const imageRegistry = process.env.E2E_IMAGE_REGISTRY ?? 'registry.test'
+
 export interface AdvisorySpec {
   id?: string
   severity?: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL'
@@ -81,6 +106,21 @@ export class Upstream {
     })
   }
 
+  /** Pushes images to the double's registry: one per entry, each tagged as given. */
+  async publishImages(repository: string, ...images: { tags?: string[] }[]): Promise<Image[]> {
+    const response = await this.request.post(`${env.upstream}/_e2e/images`, { data: { name: repository, images: images.length ? images : [{}] } })
+    if (!response.ok()) throw new Error(`The upstream double refused images for ${repository}: ${response.status()} ${await response.text()}`)
+    const body = (await response.json()) as { images: { digest: string; tags: string[] }[] }
+    const name = `${imageRegistry}/${repository}`
+    return body.images.map(({ digest, tags }) => ({ name, digest, tags, ref: `${name}@${digest}`, purl: `pkg:oci/${name}@${digest}` }))
+  }
+
+  /** Files Trivy's report for an image. An image with no report has no findings. */
+  async trivy(image: Image, vulnerabilities: ImageVulnerability[]): Promise<void> {
+    const response = await this.request.post(`${env.upstream}/_e2e/trivy`, { data: { image: image.ref, vulnerabilities } })
+    if (!response.ok()) throw new Error(`The upstream double refused a Trivy report for ${image.ref}: ${response.status()}`)
+  }
+
   /** The package index yanks a release: pip won't pick it, and flock's head count finds it lost. */
   async yank(release: PythonRelease): Promise<void> {
     const response = await this.request.post(`${env.upstream}/_e2e/pypi/${release.name}/${release.version}/yank`)
@@ -126,4 +166,9 @@ export function requirements(releases: PythonRelease[]): string {
     lines.push(`${r.name}==${r.version} \\`, `    --hash=sha256:${r.sha256}`, '    # via -r requirements.in')
   }
   return lines.join('\n') + '\n'
+}
+
+/** A Dockerfile that builds on these images, each pinned by digest: what a team asks for. */
+export function dockerfile(images: Image[]): string {
+  return images.map((image, i) => `FROM ${image.ref} AS stage${i}`).join('\n') + '\nCMD ["/hello"]\n'
 }

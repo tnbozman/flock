@@ -87,7 +87,9 @@ internal sealed partial class RequestService(
         var tree = read.Value!;
         if (tree.Packages.Count == 0)
         {
-            return new Error(IntakeErrors.InvalidRequest, "The lockfile pins no registry packages, so there is nothing to bring into the flock.");
+            return new Error(IntakeErrors.InvalidRequest, tree.Skipped.Count == 0
+                ? "The lockfile pins no registry packages, so there is nothing to bring into the flock."
+                : $"The lockfile pins no registry packages flock can bring in, so there is nothing to bring into the flock. {string.Join(" ", tree.Skipped.Take(5))}");
         }
 
         var states = (await sender.SendAsync(new GetVersionStates([.. tree.Packages.Select(p => new PackageKey(ecosystem, p.Name, p.Version))]), cancellationToken))

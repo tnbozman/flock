@@ -8,6 +8,7 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import Textarea from 'primevue/textarea'
 import { describeError } from '../api/client'
+import FixPathPanel from '../components/FixPathPanel.vue'
 import type { Assessment, HeadCountResult, PackageVersionView, ScanResult, VersionAdvisories, WatchStatus } from '../api/types'
 import { api, useAuth } from '../auth/useAuth'
 import { looksLikePurl } from '../packageStates'
@@ -19,6 +20,8 @@ const canAssess = computed(() => can('flock.assess'))
 const canCount = computed(() => can('flock.count'))
 
 const quarantined = ref<PackageVersionView[]>([])
+const fixing = ref<string | null>(null)
+const toggleFix = (purl: string) => (fixing.value = fixing.value === purl ? null : purl)
 const assessments = ref<Assessment[]>([])
 const problem = ref<string | null>(null)
 
@@ -317,7 +320,9 @@ onMounted(async () => {
           <span class="font-mono">{{ v.name }}@{{ v.version }}</span>
           <span class="text-xs text-surface-500">{{ v.ecosystem }} · {{ ago(v.updatedAt) }}</span>
           <button type="button" class="text-xs text-primary-700 underline dark:text-primary-300" @click="check(`pkg:${v.ecosystem}/${v.name}@${v.version}`)">Check</button>
+          <button type="button" class="text-xs text-primary-700 underline dark:text-primary-300" :aria-expanded="fixing === `pkg:${v.ecosystem}/${v.name}@${v.version}`" @click="toggleFix(`pkg:${v.ecosystem}/${v.name}@${v.version}`)">Fix path</button>
           <span v-if="v.reason" class="w-full text-surface-600 dark:text-surface-300">{{ v.reason }}</span>
+          <FixPathPanel v-if="fixing === `pkg:${v.ecosystem}/${v.name}@${v.version}`" :purl="`pkg:${v.ecosystem}/${v.name}@${v.version}`" class="w-full" />
         </li>
       </ul>
     </section>

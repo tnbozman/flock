@@ -1,5 +1,5 @@
 # Journey tests (docs/e2e.md): the compose stack, with a double standing in for everything flock
-# reads from the internet (the npm registry, the Python Package Index, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
+# reads from the internet (the npm registry, the Python Package Index, a container registry, Trivy reports, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
 # and tests seed exactly the packages and advisories they need.
 #   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
 #   (cd e2e && npm ci && npx playwright install chromium && npx playwright test)
@@ -30,6 +30,10 @@ services:
       Advisories__Osv: http://upstream:4873/osv/
       Advisories__KnownExploited: http://upstream:4873/kev.json
       Advisories__Epss: http://upstream:4873/epss/
+      # Container images: the double's registry is "registry.test", and its Trivy report server
+      # answers for every image, so no test runs Trivy itself or downloads its database.
+      Providers__oci__Registries__registry.test__Url: http://upstream:4873
+      Advisories__Trivy__ReportServer: http://upstream:4873/trivy/
       # Tests file KEV entries as they go, so flock reads the catalog afresh rather than every 6 hours.
       Advisories__KnownExploitedRefresh: "00:00:01"
       # Clean versions in this scope are green and auto-approve (the vet-check journeys).

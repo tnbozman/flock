@@ -17,4 +17,14 @@ export class PackagesPage {
   row(purl: string) {
     return this.page.locator(`[data-test=version-row][data-purl="${purl}"]`)
   }
+
+  /** Opens a quarantined version's fix path: how it gets out of the sick pen. */
+  async openFixPath(purl: string) {
+    await this.row(purl).getByRole('button', { name: 'How to get it out' }).click()
+    await expect(this.fixPath(purl).getByTestId('fix-summary')).toBeVisible()
+  }
+
+  fixPath(purl: string) {
+    return this.row(purl).getByTestId('fix-path')
+  }
 }

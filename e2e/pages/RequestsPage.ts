@@ -17,13 +17,18 @@ export class RequestsPage {
   }
 
   /** Fills the form, uploading the lockfile as a file the way a person would, and sends it. */
-  async ask(project: string, justification: string, lockfile: string, ecosystem: 'npm' | 'PyPI' = 'npm') {
-    const file = ecosystem === 'npm' ? { name: 'package-lock.json', mimeType: 'application/json' } : { name: 'requirements.txt', mimeType: 'text/plain' }
+  async ask(project: string, justification: string, lockfile: string, ecosystem: 'npm' | 'PyPI' | 'Images' = 'npm') {
+    const files = {
+      npm: { name: 'package-lock.json', label: 'package-lock.json', mimeType: 'application/json' },
+      PyPI: { name: 'requirements.txt', label: 'requirements.txt', mimeType: 'text/plain' },
+      Images: { name: 'Dockerfile', label: 'Image list', mimeType: 'text/plain' },
+    }
+    const file = files[ecosystem]
     await this.page.getByTestId('ecosystem').getByRole('button', { name: ecosystem, exact: true }).click()
-    await expect(this.page.getByText(file.name, { exact: true })).toBeVisible()
+    await expect(this.page.getByText(file.label, { exact: true })).toBeVisible()
     await this.page.locator('#project').fill(project)
     await this.page.locator('#justification').fill(justification)
-    await this.page.locator('#lockfile').setInputFiles({ ...file, buffer: Buffer.from(lockfile) })
+    await this.page.locator('#lockfile').setInputFiles({ name: file.name, mimeType: file.mimeType, buffer: Buffer.from(lockfile) })
     await expect(this.page.getByTestId('lockfile-name')).toHaveText(file.name)
     await this.page.getByRole('button', { name: 'Send for review' }).click()
   }

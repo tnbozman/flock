@@ -140,6 +140,22 @@ describe('requests', () => {
     wrapper.unmount()
   })
 
+  it('sends a list of images pinned by digest', async () => {
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': detail() })
+    const { wrapper } = await render(RequestsView)
+
+    await wrapper.findAll('[data-test=ecosystem] button').find((b) => b.text() === 'Images')!.trigger('click')
+    expect(wrapper.find('label[for=lockfile]').text()).toBe('Image list')
+    expect(wrapper.find('[data-test=how]').text()).toContain('pins each image by digest')
+
+    await fillIn(wrapper)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect((calls.find((c) => c.method === 'POST')?.body as { ecosystem: string }).ecosystem).toBe('oci')
+    wrapper.unmount()
+  })
+
   it("says a request is for the person's one team, and lists each request's team", async () => {
     signIn(['flock.developer'], ['flock.read', 'flock.request'], [payments])
     const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [summary({ teamName: 'Payments' })], 'POST /api/v1/requests': detail() })

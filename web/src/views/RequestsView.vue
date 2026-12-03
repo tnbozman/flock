@@ -23,19 +23,29 @@ const ecosystems = {
     label: 'npm',
     file: 'package-lock.json',
     accept: '.json,application/json',
-    how: 'npm install --package-lock-only --registry=https://registry.npmjs.org',
+    how: 'Make the package-lock.json against the public registry with',
+    command: 'npm install --package-lock-only --registry=https://registry.npmjs.org',
   },
   pypi: {
     label: 'PyPI',
     file: 'requirements.txt',
     accept: '.txt,text/plain',
-    how: 'pip-compile --generate-hashes --index-url=https://pypi.org/simple/ (or uv pip compile --generate-hashes)',
+    how: 'Make the requirements.txt against the public index with',
+    command: 'pip-compile --generate-hashes --index-url=https://pypi.org/simple/ (or uv pip compile --generate-hashes)',
   },
   nuget: {
     label: 'NuGet',
     file: 'packages.lock.json',
     accept: '.json,application/json',
-    how: 'dotnet restore --use-lock-file --source https://api.nuget.org/v3/index.json',
+    how: 'Make the packages.lock.json against nuget.org with',
+    command: 'dotnet restore --use-lock-file --source https://api.nuget.org/v3/index.json',
+  },
+  oci: {
+    label: 'Images',
+    file: 'Image list',
+    accept: '.txt,.yaml,.yml,text/plain,text/yaml',
+    how: 'Add a Dockerfile, compose file, Kubernetes manifest or plain list that pins each image by digest. Find a digest with',
+    command: 'docker buildx imagetools inspect nginx:1.27',
   },
 } as const
 type Ecosystem = keyof typeof ecosystems
@@ -66,7 +76,7 @@ async function pickFile(event: Event) {
 
 async function submit() {
   if (!project.value.trim() || !justification.value.trim() || !lockfile.value.trim()) {
-    problem.value = `Name the project, say why it needs these packages, and add its ${wants.value.file}.`
+    problem.value = `Name the project, say why it needs these packages, and add its ${wants.value.file === 'Image list' ? 'image list' : wants.value.file}.`
     return
   }
   if (teams.value.length > 1 && !teamId.value) {
@@ -120,8 +130,8 @@ onMounted(load)
       <div>
         <h2 id="new-heading" class="font-semibold">Ask for a project's packages</h2>
         <p class="text-sm text-surface-500" data-test="how">
-          Make the {{ wants.file }} against the public index with
-          <code class="text-xs">{{ wants.how }}</code>.
+          {{ wants.how }}
+          <code class="text-xs">{{ wants.command }}</code>.
         </p>
       </div>
       <form class="space-y-3" @submit.prevent="submit">
