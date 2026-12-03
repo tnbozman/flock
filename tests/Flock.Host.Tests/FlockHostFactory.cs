@@ -18,15 +18,20 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Flock.Host.Tests;
 
-/// <summary>Runs the real host against an in-memory SQLite database.</summary>
+/// <summary>
+/// Runs the real host against an in-memory SQLite database, or, when <c>FLOCK_TEST_POSTGRES</c>
+/// holds a connection string, against a fresh Postgres database with the real migrations.
+/// </summary>
 public sealed class FlockHostFactory : WebApplicationFactory<Program>
 {
+    private static readonly string? Postgres = Environment.GetEnvironmentVariable("FLOCK_TEST_POSTGRES");
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly string _database = "flock_test_" + Guid.NewGuid().ToString("N");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _connection.Open();
-        builder.UseSetting("ConnectionStrings:Flock", "unused");
+        builder.UseSetting("ConnectionStrings:Flock", Postgres is null ? "unused" : PostgresDatabase());
         foreach (var (key, value) in IdentitySettings)
         {
             builder.UseSetting(key, value);
@@ -40,7 +45,10 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
                 o.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(new OpenIdConnectConfiguration());
                 o.TokenValidationParameters.IssuerSigningKey = TestTokens.Key;
             });
-            services.AddSingleton<IDatabaseConfigurator>(new SqliteConfigurator(_connection));
+            if (Postgres is null)
+            {
+                services.AddSingleton<IDatabaseConfigurator>(new SqliteConfigurator(_connection));
+            }
             services.AddControllers().AddApplicationPart(typeof(ThrowingController).Assembly);
 
             // The npm registry, played back from recorded answers.
@@ -97,6 +105,28 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         _connection.Dispose();
+        if (Postgres is not null && disposing)
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            Admin($"DROP DATABASE IF EXISTS \"{_database}\" WITH (FORCE)");
+        }
+    }
+
+    private string PostgresDatabase()
+    {
+        Admin($"CREATE DATABASE \"{_database}\"");
+        return new Npgsql.NpgsqlConnectionStringBuilder(Postgres) { Database = _database }.ConnectionString;
+    }
+
+    private static void Admin(string sql)
+    {
+        using var connection = new Npgsql.NpgsqlConnection(Postgres);
+        connection.Open();
+        using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // The database name is a generated guid, not input.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        command.ExecuteNonQuery();
     }
 
     private sealed class SqliteConfigurator(SqliteConnection connection) : IDatabaseConfigurator
