@@ -20,7 +20,8 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
 
 ## Architecture rules (enforced by `tests/Flock.ArchitectureTests`)
 
-- Only `Flock.Host` references module projects. Modules are listed once, in `ModuleCatalog`.
+- Only `Flock.Host` (and the migration projects in `src/Migrations`) reference module projects.
+  Modules are listed once, in `ModuleCatalog`.
 - A module may reference another module's `.Contracts` project and `BuildingBlocks`, nothing else.
   The Gateway also references `Flock.Providers.Sdk`, never a particular provider.
 - Providers (`src/Providers/Flock.Providers.<Ecosystem>`) are packages built only on
@@ -29,6 +30,8 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
   Controllers never touch `Data` or EF Core; services never touch EF Core directly.
 - Each module owns one schema, named by `IModule.Name`. No foreign keys across schemas.
 - Modules never reference Npgsql or SQL Server. The host picks the provider.
+- A model change needs a migration for both Postgres and SQL Server (see `docs/migrations.md`);
+  `MigrationTests` fails without them.
 - Favour composition: small interfaces registered in DI, no base-class hierarchies.
 - Expected failures are returned as `Result<T>` with a stable error code, and documented in
   `docs/errors.md`. Exceptions are for the unexpected; the global handler turns them into

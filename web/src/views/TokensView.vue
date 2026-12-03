@@ -39,7 +39,7 @@ async function create() {
   problem.value = null
   copied.value = false
   try {
-    created.value = await api.post<CreatedAccessToken>('/api/v1/tokens', { name: name.value.trim() || null, days: days.value })
+    created.value = await api.post<CreatedAccessToken>('/api/v1/tokens', { name: name.value.trim() || 'npm on my laptop', days: days.value })
     name.value = ''
     await load()
   } catch (error) {
