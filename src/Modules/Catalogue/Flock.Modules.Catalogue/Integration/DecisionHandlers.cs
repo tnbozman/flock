@@ -18,3 +18,24 @@ internal sealed class RecordDecisionHandler(IDecisionService service) : IRequest
     public Task<Result<int>> HandleAsync(RecordDecision request, CancellationToken cancellationToken) =>
         service.RecordAsync(request, cancellationToken);
 }
+
+/// <summary>Lets the Advisories module see the whole flock, to scan it.</summary>
+internal sealed class ListApprovedPackagesHandler(IQuarantineService service) : IRequestHandler<ListApprovedPackages, IReadOnlyList<PackageKey>>
+{
+    public Task<IReadOnlyList<PackageKey>> HandleAsync(ListApprovedPackages request, CancellationToken cancellationToken) =>
+        service.ListApprovedAsync(request.Ecosystem, cancellationToken);
+}
+
+/// <summary>Lets the Advisories module quarantine versions at once.</summary>
+internal sealed class QuarantineVersionsHandler(IQuarantineService service) : IRequestHandler<QuarantineVersions, int>
+{
+    public Task<int> HandleAsync(QuarantineVersions request, CancellationToken cancellationToken) =>
+        service.QuarantineAsync(request, cancellationToken);
+}
+
+/// <summary>Lets the Advisories module record a cyber lead's risk acceptance in the fold.</summary>
+internal sealed class AcceptRiskHandler(IQuarantineService service) : IRequestHandler<AcceptRisk, Result<PackageState>>
+{
+    public Task<Result<PackageState>> HandleAsync(AcceptRisk request, CancellationToken cancellationToken) =>
+        service.AcceptRiskAsync(request, cancellationToken);
+}

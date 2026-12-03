@@ -24,10 +24,14 @@ public sealed class CatalogueModule : IModule
         services.AddScoped<IPackageStatusService, PackageStatusService>();
         services.AddScoped<IDecisionService, DecisionService>();
         services.AddScoped<IPackagesService, PackagesService>();
+        services.AddScoped<IQuarantineService, QuarantineService>();
         services.AddRequestHandler<GetPackageStatus, PackageStatus, GetPackageStatusHandler>();
         services.AddRequestHandler<GetApprovedVersions, IReadOnlyList<ApprovedVersion>, GetApprovedVersionsHandler>();
         services.AddRequestHandler<GetVersionStates, IReadOnlyList<VersionState>, GetVersionStatesHandler>();
         services.AddRequestHandler<RecordDecision, Result<int>, RecordDecisionHandler>();
+        services.AddRequestHandler<ListApprovedPackages, IReadOnlyList<PackageKey>, ListApprovedPackagesHandler>();
+        services.AddRequestHandler<QuarantineVersions, int, QuarantineVersionsHandler>();
+        services.AddRequestHandler<AcceptRisk, Result<PackageState>, AcceptRiskHandler>();
         AddMirror(services, configuration);
     }
 

@@ -11,6 +11,9 @@ public interface IPackageVersionRepository
     /// <summary>Approved versions of a package that have a recorded hash.</summary>
     Task<IReadOnlyList<PackageVersionRecord>> ListApprovedAsync(string ecosystem, string name, CancellationToken cancellationToken);
 
+    /// <summary>Every approved version with a recorded hash, optionally of one ecosystem.</summary>
+    Task<IReadOnlyList<PackageVersionRecord>> ListAllApprovedAsync(string? ecosystem, CancellationToken cancellationToken);
+
     /// <summary>Every version flock knows of one package.</summary>
     Task<IReadOnlyList<PackageVersionRecord>> ListVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken);
 
@@ -39,6 +42,11 @@ internal sealed class PackageVersionRepository(CatalogueDbContext db) : IPackage
     public async Task<IReadOnlyList<PackageVersionRecord>> ListApprovedAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
         await db.PackageVersions.AsNoTracking()
             .Where(p => p.Ecosystem == ecosystem && p.Name == name && p.State == PackageState.Approved && p.Integrity != null)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PackageVersionRecord>> ListAllApprovedAsync(string? ecosystem, CancellationToken cancellationToken) =>
+        await db.PackageVersions.AsNoTracking()
+            .Where(p => (ecosystem == null || p.Ecosystem == ecosystem) && p.State == PackageState.Approved && p.Integrity != null)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<PackageVersionRecord>> ListVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
@@ -78,7 +86,12 @@ internal sealed class PackageVersionRepository(CatalogueDbContext db) : IPackage
 #pragma warning restore CA1304, CA1311, CA1862
         }
 
-        if (state is { } wanted)
+        if (state is PackageState.Quarantined)
+        {
+            // An approval whose risk assessment ran out counts as quarantined; the service decides which have.
+            query = query.Where(p => p.State == PackageState.Quarantined || (p.State == PackageState.Approved && p.RiskAcceptedUntil != null));
+        }
+        else if (state is { } wanted)
         {
             query = query.Where(p => p.State == wanted);
         }

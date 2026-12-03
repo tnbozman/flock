@@ -33,6 +33,22 @@ public sealed class PackageVersionRecord
     public Guid? RequestId { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>When the risk assessment that lets this version in runs out. Null when none was needed.</summary>
+    public DateTimeOffset? RiskAcceptedUntil { get; set; }
+
+    /// <summary>
+    /// The state the flock enforces at <paramref name="now"/>: an approval resting on a risk
+    /// assessment that has run out counts as quarantined, so the gate stops serving it on the day.
+    /// </summary>
+    public PackageState StateAt(DateTimeOffset now) =>
+        State == PackageState.Approved && RiskAcceptedUntil is { } until && until <= now ? PackageState.Quarantined : State;
+
+    /// <summary>The reason that goes with <see cref="StateAt"/>.</summary>
+    public string? ReasonAt(DateTimeOffset now) =>
+        StateAt(now) != State
+            ? $"The risk assessment that let it in ran out on {RiskAcceptedUntil:yyyy-MM-dd}. A cyber lead needs to assess it again."
+            : Reason;
 }
 
 /// <summary>

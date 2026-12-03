@@ -54,6 +54,7 @@ public static class AllowlistWriter
             Optional(yaml, "request", v.RequestId?.ToString());
             Optional(yaml, "reason", v.Reason);
             Optional(yaml, "alternative", v.Alternative);
+            Optional(yaml, "risk_accepted_until", v.RiskAcceptedUntil?.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
         }
 
         return yaml.ToString();

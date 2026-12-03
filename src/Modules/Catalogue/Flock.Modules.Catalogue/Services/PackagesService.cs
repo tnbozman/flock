@@ -13,7 +13,8 @@ public sealed record PackageVersionView(
     string? Alternative,
     string? DecidedBy,
     DateTimeOffset UpdatedAt,
-    Guid? RequestId);
+    Guid? RequestId,
+    DateTimeOffset? RiskAcceptedUntil = null);
 
 /// <summary>One row of a package's audit log.</summary>
 public sealed record HistoryEntry(
@@ -34,14 +35,20 @@ public interface IPackagesService
     Task<IReadOnlyList<HistoryEntry>> HistoryAsync(string ecosystem, string name, CancellationToken cancellationToken);
 }
 
-internal sealed class PackagesService(IPackageVersionRepository repository) : IPackagesService
+internal sealed class PackagesService(IPackageVersionRepository repository, TimeProvider clock) : IPackagesService
 {
     public const int Limit = 500;
 
-    public async Task<IReadOnlyList<PackageVersionView>> SearchAsync(string? ecosystem, string? text, PackageState? state, CancellationToken cancellationToken) =>
-        (await repository.SearchAsync(ecosystem?.ToLowerInvariant(), text, state, Limit, cancellationToken))
-            .Select(r => new PackageVersionView(r.Ecosystem, r.Name, r.Version, r.State, r.Reason, r.Alternative, r.DecidedByName, r.UpdatedAt, r.RequestId))
+    public async Task<IReadOnlyList<PackageVersionView>> SearchAsync(string? ecosystem, string? text, PackageState? state, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        return (await repository.SearchAsync(ecosystem?.ToLowerInvariant(), text, state, Limit, cancellationToken))
+            .Where(r => state is null || r.StateAt(now) == state)
+            .Select(r => new PackageVersionView(
+                r.Ecosystem, r.Name, r.Version, r.StateAt(now), r.ReasonAt(now), r.Alternative, r.DecidedByName, r.UpdatedAt, r.RequestId,
+                r.StateAt(now) == PackageState.Approved ? r.RiskAcceptedUntil : null))
             .ToList();
+    }
 
     public async Task<IReadOnlyList<HistoryEntry>> HistoryAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
         (await repository.ListHistoryAsync(ecosystem.ToLowerInvariant(), name, cancellationToken))

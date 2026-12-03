@@ -9,7 +9,7 @@ public sealed class PackageStatusServiceTests : CatalogueDatabase
 {
     private readonly FakeSender _sender = new();
 
-    private PackageStatusService Service() => new(new PackageVersionRepository(Db), _sender);
+    private PackageStatusService Service() => new(new PackageVersionRepository(Db), _sender, Clock.At());
 
     [Fact]
     public async Task Unknown_versions_are_reported_as_unknown()

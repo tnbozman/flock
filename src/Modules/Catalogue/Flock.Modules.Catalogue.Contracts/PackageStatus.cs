@@ -40,6 +40,12 @@ public sealed record PackageStatus(string Purl, PackageState State, string? Reas
 
     /// <summary>Who last decided this version's state, and when. Null for versions nobody has decided.</summary>
     public DecisionInfo? Decision { get; init; }
+
+    /// <summary>
+    /// When a cyber lead's risk assessment lets this version in despite an advisory, the date it
+    /// runs out. After it, the version is quarantined again until someone assesses it afresh.
+    /// </summary>
+    public DateTimeOffset? RiskAcceptedUntil { get; init; }
 }
 
 /// <summary>A newer version that can't be installed, and why.</summary>
@@ -76,8 +82,11 @@ public enum DecisionOutcome
     Rejected,
 }
 
-/// <summary>A version being decided, and the hash it is approved at (Subresource Integrity form).</summary>
-public sealed record DecidedVersion(string Name, string Version, string? Integrity);
+/// <summary>
+/// A version being decided, and the hash it is approved at (Subresource Integrity form). When a
+/// risk assessment let it through, <paramref name="RiskAcceptedUntil"/> is when that runs out.
+/// </summary>
+public sealed record DecidedVersion(string Name, string Version, string? Integrity, DateTimeOffset? RiskAcceptedUntil = null);
 
 /// <summary>
 /// Records a person's decision on a set of versions of one ecosystem: the whole tree of a request.
@@ -94,6 +103,27 @@ public sealed record RecordDecision(
     string Reason,
     string? Alternative,
     Guid? RequestId) : IRequest<Result<int>>;
+
+/// <summary>Every version in the flock right now (approved, with a hash, risk not expired), optionally of one ecosystem.</summary>
+public sealed record ListApprovedPackages(string? Ecosystem) : IRequest<IReadOnlyList<PackageKey>>;
+
+/// <summary>A version to take out of the flock at once, and why.</summary>
+public sealed record VersionToQuarantine(string Name, string Version, string Reason);
+
+/// <summary>
+/// Moves approved versions into quarantine at once. Tightening needs no review: only approved
+/// versions move, everything else is left alone. Raised by the Advisories module.
+/// </summary>
+/// <returns>How many versions moved.</returns>
+public sealed record QuarantineVersions(string Ecosystem, IReadOnlyList<VersionToQuarantine> Versions, string ActorId, string ActorName) : IRequest<int>;
+
+/// <summary>
+/// Records that a cyber lead accepted a version's risk until <paramref name="Until"/>. A quarantined
+/// version goes back into the flock at its approved hash; an approved one keeps its place with the
+/// new date. Versions not yet in the flock are left alone (their request carries the assessment).
+/// </summary>
+/// <returns>The version's state afterwards.</returns>
+public sealed record AcceptRisk(PackageKey Package, DateTimeOffset Until, string ActorId, string ActorName, string Reason) : IRequest<Result<PackageState>>;
 
 /// <summary>Stable error codes the Catalogue returns. Documented in <c>docs/errors.md</c>.</summary>
 public static class CatalogueErrors
