@@ -10,7 +10,7 @@ RUN npm run build
 # 0.69.6 were a supply-chain compromise (GHSA-69fq-xp46-6x23), so a tag alone is never trusted here.
 FROM aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb AS trivy
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY Directory.Build.props .editorconfig Flock.slnx ./
 COPY src/ src/
