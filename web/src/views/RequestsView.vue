@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import SelectButton from 'primevue/selectbutton'
+import Tag from 'primevue/tag'
+import Textarea from 'primevue/textarea'
+import { describeError } from '../api/client'
+import type { RequestDetail, RequestSummary } from '../api/types'
+import { api, useAuth } from '../auth/useAuth'
+import { ago, describeRequest, requestStatuses } from '../requests'
+
+const auth = useAuth()
+const router = useRouter()
+const canRequest = computed(() => auth.roles.value.includes('flock.requester'))
+
+const project = ref('')
+const justification = ref('')
+const lockfile = ref('')
+const lockfileName = ref<string | null>(null)
+const submitting = ref(false)
+const problem = ref<string | null>(null)
+
+const scope = ref<'mine' | 'all'>('mine')
+const requests = ref<RequestSummary[]>([])
+const listProblem = ref<string | null>(null)
+
+async function pickFile(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  lockfile.value = await file.text()
+  lockfileName.value = file.name
+}
+
+async function submit() {
+  if (!project.value.trim() || !justification.value.trim() || !lockfile.value.trim()) {
+    problem.value = 'Name the project, say why it needs these packages, and add its package-lock.json.'
+    return
+  }
+  submitting.value = true
+  problem.value = null
+  try {
+    const created = await api.post<RequestDetail>('/api/v1/requests', {
+      ecosystem: 'npm',
+      project: project.value.trim(),
+      justification: justification.value.trim(),
+      lockfile: lockfile.value,
+    })
+    await router.push(`/requests/${created.summary.id}`)
+  } catch (error) {
+    problem.value = describeError(error)
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function load() {
+  listProblem.value = null
+  try {
+    requests.value = await api.get<RequestSummary[]>(`/api/v1/requests${scope.value === 'mine' ? '?mine=true' : ''}`)
+  } catch (error) {
+    listProblem.value = describeError(error)
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="space-y-8">
+    <header class="space-y-1">
+      <h1 class="text-2xl font-semibold">Requests</h1>
+      <p class="text-surface-600 dark:text-surface-300">
+        New arrivals. Hand flock a lockfile and it works out what's already in the flock, what needs a reviewer, and what can't come in.
+      </p>
+    </header>
+
+    <section
+      v-if="canRequest"
+      class="space-y-4 rounded-xl border border-surface-200 bg-surface-0 p-5 dark:border-surface-800 dark:bg-surface-900"
+      aria-labelledby="new-heading"
+    >
+      <div>
+        <h2 id="new-heading" class="font-semibold">Ask for a project's packages</h2>
+        <p class="text-sm text-surface-500">
+          npm for now. Make the lockfile against the public registry with
+          <code class="text-xs">npm install --package-lock-only --registry=https://registry.npmjs.org</code>.
+        </p>
+      </div>
+      <form class="space-y-3" @submit.prevent="submit">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1">
+            <label for="project" class="text-sm font-medium">Project</label>
+            <InputText id="project" v-model="project" placeholder="payments-web" class="w-full" autocomplete="off" />
+          </div>
+          <div class="space-y-1">
+            <label for="lockfile" class="text-sm font-medium">package-lock.json</label>
+            <input
+              id="lockfile"
+              type="file"
+              accept=".json,application/json"
+              class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-primary-800"
+              @change="pickFile"
+            />
+            <span v-if="lockfileName" class="text-xs text-surface-500">{{ lockfileName }}</span>
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label for="justification" class="text-sm font-medium">Why does it need them?</label>
+          <Textarea id="justification" v-model="justification" rows="2" class="w-full" auto-resize />
+        </div>
+        <details class="text-sm">
+          <summary class="cursor-pointer text-surface-500">Or paste the lockfile</summary>
+          <label for="lockfile-text" class="sr-only">Lockfile contents</label>
+          <Textarea id="lockfile-text" v-model="lockfile" rows="6" class="mt-2 w-full font-mono text-xs" />
+        </details>
+        <Message v-if="problem" severity="error" :closable="false" data-test="problem">{{ problem }}</Message>
+        <Button type="submit" label="Send for review" icon="pi pi-send" :loading="submitting" />
+      </form>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="list-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="list-heading" class="font-semibold">{{ scope === 'mine' ? 'Your requests' : 'All requests' }}</h2>
+        <SelectButton
+          v-model="scope"
+          :options="[{ label: 'Mine', value: 'mine' }, { label: 'Everyone', value: 'all' }]"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+          aria-label="Whose requests"
+          @change="load"
+        />
+      </div>
+      <Message v-if="listProblem" severity="error" :closable="false">{{ listProblem }}</Message>
+      <p v-else-if="!requests.length" class="text-sm text-surface-500" data-test="none">No requests yet.</p>
+      <ul class="divide-y divide-surface-100 rounded-xl border border-surface-200 dark:divide-surface-800 dark:border-surface-800" data-test="requests">
+        <li v-for="request in requests" :key="request.id">
+          <RouterLink :to="`/requests/${request.id}`" class="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-surface-50 dark:hover:bg-surface-800">
+            <span class="flex-1">
+              <span class="block font-medium">{{ request.project }}</span>
+              <span class="block text-xs text-surface-500">{{ request.requestedByName }} · {{ ago(request.submittedAt) }} · {{ describeRequest(request) }}</span>
+            </span>
+            <Tag :severity="requestStatuses[request.status].severity" :icon="requestStatuses[request.status].icon" :value="requestStatuses[request.status].label" />
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>

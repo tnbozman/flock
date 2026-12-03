@@ -16,19 +16,36 @@ export type TokenSource = () => Promise<string | null>
 
 export interface Api {
   get<T>(path: string): Promise<T>
+  post<T>(path: string, body?: unknown): Promise<T>
+  delete(path: string): Promise<void>
 }
 
 /** Calls the flock API, sending the signed-in person's token and turning problems into {@link ApiError}. */
 export function createApi(token: TokenSource, fetchImpl: typeof fetch = (...args) => fetch(...args)): Api {
+  async function send(method: string, path: string, body?: unknown): Promise<Response> {
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    const accessToken = await token()
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+    const init: RequestInit = { method, headers }
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      init.body = JSON.stringify(body)
+    }
+
+    const response = await fetchImpl(path, init)
+    if (!response.ok) throw await toApiError(response)
+    return response
+  }
+
   return {
     async get<T>(path: string): Promise<T> {
-      const headers: Record<string, string> = { Accept: 'application/json' }
-      const accessToken = await token()
-      if (accessToken) headers.Authorization = `Bearer ${accessToken}`
-
-      const response = await fetchImpl(path, { headers })
-      if (response.ok) return (await response.json()) as T
-      throw await toApiError(response)
+      return (await (await send('GET', path)).json()) as T
+    },
+    async post<T>(path: string, body?: unknown): Promise<T> {
+      return (await (await send('POST', path, body ?? {})).json()) as T
+    },
+    async delete(path: string): Promise<void> {
+      await send('DELETE', path)
     },
   }
 }
@@ -41,4 +58,10 @@ async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     return new ApiError(response.status, fallback)
   }
+}
+
+/** A one-line explanation of a failed call, with the trace id to quote. */
+export function describeError(error: unknown): string {
+  if (error instanceof ApiError) return `${error.message}${error.traceId ? ` (trace ${error.traceId})` : ''}`
+  return 'flock could not be reached.'
 }
