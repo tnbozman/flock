@@ -9,8 +9,10 @@ import { PackagesPage } from '../pages/PackagesPage'
 import { RequestDetailPage } from '../pages/RequestDetailPage'
 import { RequestsPage } from '../pages/RequestsPage'
 import { ReviewPage } from '../pages/ReviewPage'
+import { SettingsPage } from '../pages/SettingsPage'
 import { SignInPage } from '../pages/SignInPage'
 import { TokensPage } from '../pages/TokensPage'
+import { VaultPage } from '../pages/VaultPage'
 import { env } from './env'
 import { FlockApi } from './flock-api'
 import { people, type Person } from './people'
@@ -27,6 +29,8 @@ export class Flock {
   readonly advisories: AdvisoriesPage
   readonly tokens: TokensPage
   readonly notifications: NotificationsPage
+  readonly settings: SettingsPage
+  readonly vault: VaultPage
   readonly denied: DeniedPage
   readonly comingSoon: ComingSoonPage
 
@@ -43,6 +47,8 @@ export class Flock {
     this.advisories = new AdvisoriesPage(page)
     this.tokens = new TokensPage(page)
     this.notifications = new NotificationsPage(page)
+    this.settings = new SettingsPage(page)
+    this.vault = new VaultPage(page)
     this.denied = new DeniedPage(page)
     this.comingSoon = new ComingSoonPage(page)
   }

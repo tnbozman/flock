@@ -75,6 +75,11 @@ export class FlockApi {
     return this.send('POST', '/api/v1/tokens', { name, days })
   }
 
+  /** A token for a team, such as one for its CI. Team members and admins may make one. */
+  createTeamToken(teamId: string, name: string, days = 1): Promise<CreatedAccessToken> {
+    return this.send('POST', `/api/v1/teams/${teamId}/tokens`, { name, days })
+  }
+
   /** The HTTP status this person gets for a call, for checking refusals. */
   async statusOf(method: 'GET' | 'POST', path: string, data?: unknown): Promise<number> {
     return (await this.request.fetch(`${env.flock}${path}`, { method, headers: this.headers(), data })).status()

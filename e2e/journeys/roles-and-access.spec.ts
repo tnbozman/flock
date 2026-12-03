@@ -58,11 +58,11 @@ test.describe('settings, keys and vaults', () => {
   test('an admin runs settings but holds no keys and decides no packages', async ({ signIn }) => {
     const ari = await signIn(people.admin)
 
-    await expect(ari.shell.navItem('Settings').getByTestId('nav-arrives')).toHaveText('S7')
+    await expect(ari.shell.navItem('Settings').getByTestId('nav-arrives')).toHaveCount(0)
     await ari.shell.open('Settings')
     await expect(ari.page).toHaveURL(/\/settings$/)
-    await expect(ari.comingSoon.panel).toContainText('Tending the gate')
-    await expect(ari.comingSoon.panel).toContainText('arrives in sprint 7')
+    await expect(ari.settings.autoApproveGreen).toBeVisible()
+    await expect(ari.settings.provisioning).toBeVisible()
     await expect(ari.shell.navItem('Keys and vaults')).toHaveCount(0)
     await expect(ari.shell.navItem('Review')).toHaveCount(0)
   })
@@ -72,11 +72,20 @@ test.describe('settings, keys and vaults', () => {
 
     await kai.shell.open('Keys and vaults')
     await expect(kai.page).toHaveURL(/\/vault$/)
-    await expect(kai.comingSoon.panel).toContainText('The shepherd’s keys')
+    await expect(kai.page.getByRole('heading', { name: 'Provisioning tokens' })).toBeVisible()
     await kai.shell.open('Settings')
-    await expect(kai.comingSoon.panel).toContainText('Tending the gate')
+    await expect(kai.settings.autoApproveGreen).toBeVisible()
     await expect(kai.shell.navItem('Review')).toHaveCount(0)
     await expect(kai.shell.navItem('Requests')).toHaveCount(0)
+  })
+
+  test('the API keeps the review policy for admins and provisioning tokens for super admins', async ({ seed }) => {
+    for (const person of [people.teamLead, people.cyberLead, people.developer]) {
+      expect(await (await seed.api(person)).statusOf('GET', '/api/v1/settings/review'), person.username).toBe(403)
+    }
+    expect(await (await seed.api(people.admin)).statusOf('GET', '/api/v1/settings/review')).toBe(200)
+    expect(await (await seed.api(people.admin)).statusOf('GET', '/api/v1/provisioning/tokens')).toBe(403)
+    expect(await (await seed.api(people.superAdmin)).statusOf('GET', '/api/v1/provisioning/tokens')).toBe(200)
   })
 })
 
