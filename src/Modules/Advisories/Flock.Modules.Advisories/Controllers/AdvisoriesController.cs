@@ -11,8 +11,20 @@ namespace Flock.Modules.Advisories.Controllers;
 /// <summary>The sick pen: advisories on package versions, scanning the flock, and cyber leads' risk assessments.</summary>
 [ApiController]
 [Route("api/v1")]
-public sealed class AdvisoriesController(IAdvisoryService advisories, IAssessmentService assessments, IFlockWatch watch) : ControllerBase
+public sealed class AdvisoriesController(IAdvisoryService advisories, IAssessmentService assessments, IFixPathService fixPaths, IFlockWatch watch) : ControllerBase
 {
+    /// <summary>
+    /// How a version gets out of the sick pen: the version or rebuild that fixes its open advisories,
+    /// where that stands in the flock, the command to run, and how the projects using it are exposed.
+    /// </summary>
+    [HttpGet("advisories/fix-path")]
+    [Authorize(Policy = FlockPolicies.ReadFlock)]
+    [ProducesResponseType<FixPath>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> FixPath([FromQuery] string purl, CancellationToken cancellationToken) =>
+        Answer(await fixPaths.GetAsync(purl, cancellationToken), Ok);
+
     /// <summary>The advisories affecting one version, with KEV, EPSS and any accepted risk.</summary>
     [HttpGet("advisories")]
     [Authorize(Policy = FlockPolicies.ReadFlock)]
@@ -30,11 +42,11 @@ public sealed class AdvisoriesController(IAdvisoryService advisories, IAssessmen
     public async Task<IActionResult> Scan(CancellationToken cancellationToken) =>
         Answer(await advisories.ScanAsync(PersonRef.From(User), cancellationToken), Ok);
 
-    /// <summary>How the hourly watch is doing: when it last scanned the flock, what it found, and whether a feed is failing.</summary>
+    /// <summary>How the hourly watch is doing, the same on every replica: when it last scanned the flock, what it found, and whether a feed is failing.</summary>
     [HttpGet("advisories/watch")]
     [Authorize(Policy = FlockPolicies.ReadFlock)]
     [ProducesResponseType<WatchStatus>(StatusCodes.Status200OK)]
-    public IActionResult Watch() => Ok(watch.Status);
+    public async Task<IActionResult> Watch(CancellationToken cancellationToken) => Ok(await watch.GetStatusAsync(cancellationToken));
 
     /// <summary>Risk assessments, newest first; <c>purl</c> narrows them to one package or version.</summary>
     [HttpGet("assessments")]

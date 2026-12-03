@@ -40,6 +40,9 @@ public interface IRequestService
 
     Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>How the projects that asked for a version use it.</summary>
+    Task<IReadOnlyList<PackageUsage>> FindUsageAsync(FindUsage request, CancellationToken cancellationToken);
+
     /// <summary>Checks pending requests holding a version again, after a cyber lead accepted its risk.</summary>
     Task<int> ReassessAsync(RiskAccepted accepted, CancellationToken cancellationToken);
 }
@@ -286,6 +289,9 @@ internal sealed partial class RequestService(
     }
 
     public Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken) => repository.ReopenAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<PackageUsage>> FindUsageAsync(FindUsage request, CancellationToken cancellationToken) =>
+        repository.ListUsageAsync(request.Ecosystem.ToLowerInvariant(), request.Name, request.Version, cancellationToken);
 
     /// <summary>The team a request is for: the one named, which must be the requester's, or their only team.</summary>
     private async Task<Result<TeamRef?>> TeamAsync(Guid? teamId, PersonRef requester, CancellationToken cancellationToken)

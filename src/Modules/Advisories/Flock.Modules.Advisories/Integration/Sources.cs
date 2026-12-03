@@ -36,6 +36,35 @@ public sealed class AdvisoriesOptions
 
     /// <summary>The longest a cyber lead's risk assessment may last, in days.</summary>
     public int MaxAssessmentDays { get; set; } = 180;
+
+    /// <summary>How container images are scanned: with Trivy, as OSV has no records for images.</summary>
+    public TrivyOptions Trivy { get; } = new();
+}
+
+/// <summary>
+/// Settings under <c>Advisories:Trivy</c>. flock runs the <c>trivy</c> command against the image upstream
+/// (its layers are read straight from the registry and never kept), or, with <see cref="ReportServer"/>,
+/// asks a service that has already scanned the image for its Trivy report.
+/// </summary>
+public sealed class TrivyOptions
+{
+    /// <summary>The Trivy command. flock's container image ships Trivy 0.76.2 at <c>/usr/local/bin/trivy</c>.</summary>
+    public string Command { get; set; } = "trivy";
+
+    /// <summary>A Trivy server (<c>trivy server</c>) to scan with, so the vulnerability database is kept in one place.</summary>
+    public Uri? Server { get; set; }
+
+    /// <summary>
+    /// Instead of running Trivy, fetch its JSON report from <c>{ReportServer}{name}@{digest}</c>, for teams
+    /// that already scan images elsewhere. The journey tests use it to serve made-up reports.
+    /// </summary>
+    public Uri? ReportServer { get; set; }
+
+    /// <summary>How long one image's scan may take before the check fails closed.</summary>
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>How many images are scanned at once.</summary>
+    public int Concurrency { get; set; } = 2;
 }
 
 /// <summary>A feed couldn't give a usable answer. Checks fail closed on it.</summary>
@@ -65,6 +94,12 @@ public sealed record Vulnerability(
     AdvisorySeverity Severity,
     IReadOnlyList<string> FixedIn)
 {
+    /// <summary>Where to read it in full, when the source says; otherwise its OSV page.</summary>
+    public string? Url { get; init; }
+
+    /// <summary>For an image, the packages inside it that it affects.</summary>
+    public IReadOnlyList<AffectedComponent> Components { get; init; } = [];
+
     public bool Malicious => Id.StartsWith("MAL-", StringComparison.Ordinal);
 
     public IEnumerable<string> Cves =>

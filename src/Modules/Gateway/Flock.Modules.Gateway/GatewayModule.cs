@@ -23,7 +23,11 @@ public sealed class GatewayModule : IModule
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<GatewayOptions>().Bind(configuration.GetSection(GatewayOptions.Section));
-        services.Configure<RouteOptions>(o => o.SetParameterPolicy<EcosystemRouteConstraint>(EcosystemRouteConstraint.Name));
+        services.Configure<RouteOptions>(o =>
+        {
+            o.SetParameterPolicy<EcosystemRouteConstraint>(EcosystemRouteConstraint.Name);
+            o.SetParameterPolicy<RegistryRouteConstraint>(RegistryRouteConstraint.Name);
+        });
         services.AddSingleton<GatewayMetrics>();
         services.AddScoped<IGatewayService, GatewayService>();
         services.AddOptions<HeadCountOptions>().Bind(configuration.GetSection(HeadCountOptions.Section));

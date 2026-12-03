@@ -23,6 +23,25 @@ namespace Flock.Migrations.SqlServer.Notifications
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Flock.BuildingBlocks.Data.JobLeaseRecord", b =>
+                {
+                    b.Property<string>("Job")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("ExpiresAtMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Holder")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Job");
+
+                    b.ToTable("webhook_leases", "notifications");
+                });
+
             modelBuilder.Entity("Flock.Modules.Notifications.Data.NotificationReadRecord", b =>
                 {
                     b.Property<Guid>("NotificationId")

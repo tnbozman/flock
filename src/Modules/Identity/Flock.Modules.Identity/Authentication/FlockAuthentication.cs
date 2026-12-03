@@ -117,6 +117,9 @@ internal static partial class FlockAuthentication
         return provider.Scheme;
     }
 
+    /// <summary>The OCI Distribution API's paths (<c>/v2/...</c>), where container clients sign in.</summary>
+    internal static bool IsRegistry(PathString path) => path.StartsWithSegments("/v2", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// The password of a Basic authorization header, or null when the header isn't Basic. Only a
     /// personal access token is ever accepted this way; the user name is ignored.
@@ -159,9 +162,13 @@ internal sealed class UnauthenticatedHandler(
         Response.StatusCode = StatusCodes.Status401Unauthorized;
 
         // Package managers (NuGet, pip) only send stored credentials after a Basic challenge. The API never
-        // offers Basic: a browser would answer it with its own sign-in prompt.
+        // offers Basic: a browser would answer it with its own sign-in prompt. Container clients (the OCI
+        // Distribution API under /v2) are offered Basic alone: a Bearer challenge to them means "fetch a
+        // token from this realm", which flock doesn't run.
         var api = Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || Request.Path.StartsWithSegments("/scim", StringComparison.OrdinalIgnoreCase);
-        Response.Headers.WWWAuthenticate = api ? "Bearer" : new Microsoft.Extensions.Primitives.StringValues(["Bearer", "Basic realm=\"flock\""]);
+        Response.Headers.WWWAuthenticate = FlockAuthentication.IsRegistry(Request.Path)
+            ? "Basic realm=\"flock\""
+            : api ? "Bearer" : new Microsoft.Extensions.Primitives.StringValues(["Bearer", "Basic realm=\"flock\""]);
         return Task.CompletedTask;
     }
 }
@@ -198,7 +205,7 @@ internal sealed class AccessTokenHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
+        Response.Headers.WWWAuthenticate = FlockAuthentication.IsRegistry(Request.Path) ? "Basic realm=\"flock\"" : "Bearer error=\"invalid_token\"";
         return Task.CompletedTask;
     }
 }

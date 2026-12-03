@@ -33,6 +33,23 @@ public interface IEcosystemProvider
     /// </summary>
     ProviderDocument? GetDocument(DocumentRequest request, GatewayContext context) => null;
 
+    /// <summary>
+    /// True when package managers reach this ecosystem through the OCI Distribution API, as container
+    /// clients do: they always ask for <c>/v2/...</c> at the registry's root, so the gate also serves the
+    /// provider at <c>/v2/{Ecosystem}/</c> and answers in the registry's error format. The default is false.
+    /// </summary>
+    bool UsesDistributionApi => false;
+
+    /// <summary>
+    /// Opens content that is addressed within a package rather than by version, such as an OCI manifest
+    /// or layer, but only when it belongs to one of the <paramref name="approved"/> versions. Where the
+    /// request names a tag, the provider resolves it upstream and serves it only if it points at approved
+    /// content. The default serves nothing: providers whose ecosystem has no such content never get here.
+    /// </summary>
+    /// <exception cref="UpstreamException">The upstream registry failed or doesn't have the content.</exception>
+    Task<ContentAnswer> OpenApprovedContentAsync(ContentRequest request, IReadOnlyCollection<ApprovedVersion> approved, CancellationToken cancellationToken) =>
+        Task.FromResult<ContentAnswer>(new ContentRefused($"{Ecosystem} has no content addressed by reference."));
+
     /// <summary>Opens the artifact upstream, streaming. The gate verifies its hash while copying.</summary>
     /// <exception cref="UpstreamException">The upstream registry failed or doesn't have the artifact.</exception>
     Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken);
@@ -127,6 +144,43 @@ public sealed record MetadataRequest(string Name, string? Version = null) : Pack
 /// <summary>A downloadable artifact (tarball, wheel, nupkg, blob) of one version.</summary>
 public sealed record ArtifactRequest(string Name, string Version, string FileName) : PackageRequest;
 
+/// <summary>What a <see cref="ContentRequest"/> asks for.</summary>
+public enum ContentKind
+{
+    /// <summary>A document describing an artifact or a set of them, such as an OCI image manifest or index.</summary>
+    Manifest,
+
+    /// <summary>Opaque bytes addressed by their own digest, such as an image layer or config.</summary>
+    Blob,
+}
+
+/// <summary>
+/// Content addressed within a package rather than by version: an OCI manifest or blob, by its own
+/// digest or (for a manifest) by a tag. Whether it may be served depends on which approved version it
+/// belongs to, which only the provider can work out.
+/// </summary>
+/// <param name="Name">The package, such as <c>docker.io/library/alpine</c>.</param>
+/// <param name="Reference">A digest such as <c>sha256:...</c>, or a tag.</param>
+/// <param name="Kind">Manifest or blob.</param>
+public sealed record ContentRequest(string Name, string Reference, ContentKind Kind) : PackageRequest;
+
+/// <summary>What a provider found for a <see cref="ContentRequest"/>.</summary>
+public abstract record ContentAnswer;
+
+/// <summary>
+/// Content that belongs to an approved version, being streamed from upstream, and the hash its bytes
+/// must match (for content addressed by digest, the digest itself).
+/// </summary>
+/// <param name="Artifact">The upstream bytes.</param>
+/// <param name="Expected">What they must hash to.</param>
+/// <param name="Version">The approved version it belongs to.</param>
+public sealed record ApprovedContent(UpstreamArtifact Artifact, Integrity Expected, string Version) : ContentAnswer;
+
+/// <summary>Content that belongs to no approved version. Nothing is served.</summary>
+/// <param name="Reason">Why, in a sentence a developer can act on.</param>
+/// <param name="Version">The version the request resolved to, when the provider knows (a tag's digest), so the gate can say where it stands.</param>
+public sealed record ContentRefused(string Reason, string? Version = null) : ContentAnswer;
+
 /// <summary>
 /// A document about the gate itself (NuGet's <c>v3/index.json</c>), answered by the provider
 /// without asking upstream and without naming any package.
@@ -164,6 +218,9 @@ public sealed class UpstreamArtifact(Stream content, long? length, string conten
     public long? Length { get; } = length;
 
     public string ContentType { get; } = contentType;
+
+    /// <summary>Response headers the ecosystem's clients rely on, such as OCI's <c>Docker-Content-Digest</c>.</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
 
     public async ValueTask DisposeAsync()
     {

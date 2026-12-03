@@ -22,6 +22,10 @@ public static class HostingExtensions
         builder.AddFlockObservability();
 
         services.AddSingleton(TimeProvider.System);
+
+        // Stateless: any number of replicas can serve one database. Each gets its own id for job leases.
+        services.AddSingleton(Replica.New());
+        services.Configure<HostOptions>(o => o.ShutdownTimeout = builder.Configuration.GetValue("Host:ShutdownTimeout", TimeSpan.FromSeconds(25)));
         services.AddHttpContextAccessor();
         services.AddScoped<ICorrelationContext, HttpCorrelationContext>();
         services.AddFlockMediator();
@@ -46,7 +50,9 @@ public static class HostingExtensions
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-        services.AddHealthChecks();
+        services.AddHealthChecks()
+            .AddCheck<ShutdownReadiness>("shutdown", tags: ["ready"])
+            .AddCheck<DatabaseReadiness>("database", tags: ["ready"]);
         return builder;
     }
 
@@ -62,7 +68,7 @@ public static class HostingExtensions
         app.UseAuthorization();
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
-        app.MapHealthChecks("/health/ready").AllowAnonymous();
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
         app.MapControllers();
         app.MapFlockWebAppFallback();
         foreach (var module in modules)

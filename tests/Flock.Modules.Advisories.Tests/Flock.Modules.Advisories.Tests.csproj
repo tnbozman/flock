@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <None Include="..\fixtures\osv\**\*" LinkBase="fixtures\osv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\oci\**\*" LinkBase="fixtures\oci" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\fixtures\RecordedUpstream.cs" Link="RecordedUpstream.cs" />
   </ItemGroup>
 

@@ -1,3 +1,4 @@
+using Flock.BuildingBlocks.Data;
 using Flock.Modules.Catalogue.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -128,5 +129,6 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
             e.HasIndex(x => new { x.Ecosystem, x.Name });
             e.HasIndex(x => x.RequestId);
         });
+        modelBuilder.HasJobLeases("job_leases");
     }
 }

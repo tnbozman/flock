@@ -23,6 +23,25 @@ namespace Flock.Migrations.Postgres.Notifications
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Flock.BuildingBlocks.Data.JobLeaseRecord", b =>
+                {
+                    b.Property<string>("Job")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("ExpiresAtMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Holder")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Job");
+
+                    b.ToTable("webhook_leases", "notifications");
+                });
+
             modelBuilder.Entity("Flock.Modules.Notifications.Data.NotificationReadRecord", b =>
                 {
                     b.Property<Guid>("NotificationId")

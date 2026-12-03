@@ -29,6 +29,9 @@ public interface IRequestRepository
 
     Task<IReadOnlyList<RequestRecord>> ListPendingWithAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
 
+    /// <summary>How each request that isn't rejected uses a version: its project, team, and the lockfile's direct and development flags.</summary>
+    Task<IReadOnlyList<PackageUsage>> ListUsageAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
+
     /// <summary>Saves changes to tracked requests.</summary>
     Task SaveAsync(CancellationToken cancellationToken);
 }
@@ -97,6 +100,16 @@ internal sealed class RequestRepository(IntakeDbContext db) : IRequestRepository
             .ToListAsync(cancellationToken))
             .DistinctBy(r => (r.RequestedById, r.Project, r.TeamId))
             .Select(r => (r.RequestedById, r.RequestedByName, r.Project, r.TeamId))
+            .ToList();
+
+    public async Task<IReadOnlyList<PackageUsage>> ListUsageAsync(string ecosystem, string name, string version, CancellationToken cancellationToken) =>
+        (await db.Requests.AsNoTracking()
+            .Where(r => r.Ecosystem == ecosystem && r.Status != RequestStatus.Rejected)
+            .SelectMany(r => r.Items.Where(i => i.Name == name && i.Version == version), (r, i) => new { r.Project, r.TeamName, i.Direct, i.Development })
+            .ToListAsync(cancellationToken))
+            .Select(u => new PackageUsage(u.Project, u.TeamName, u.Direct, u.Development))
+            .Distinct()
+            .OrderBy(u => u.Project, StringComparer.Ordinal)
             .ToList();
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);

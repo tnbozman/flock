@@ -49,3 +49,9 @@ internal sealed class FindRequestersHandler(IRequestService service) : IRequestH
     public Task<IReadOnlyList<Requester>> HandleAsync(FindRequesters request, CancellationToken cancellationToken) =>
         service.FindRequestersAsync(request, cancellationToken);
 }
+
+internal sealed class FindUsageHandler(IRequestService service) : IRequestHandler<FindUsage, IReadOnlyList<PackageUsage>>
+{
+    public Task<IReadOnlyList<PackageUsage>> HandleAsync(FindUsage request, CancellationToken cancellationToken) =>
+        service.FindUsageAsync(request, cancellationToken);
+}

@@ -83,7 +83,10 @@ internal sealed partial class AdvisoryService(
                 cves.Any(exploited.Contains),
                 cves.Select(c => scores.TryGetValue(c, out var s) ? s : (double?)null).Max(),
                 vuln.FixedIn,
-                $"https://osv.dev/vulnerability/{Uri.EscapeDataString(vuln.Id)}");
+                vuln.Url ?? $"https://osv.dev/vulnerability/{Uri.EscapeDataString(vuln.Id)}")
+            {
+                Components = vuln.Components,
+            };
             var acceptance = live
                 .Where(a => a.Name == v.Name && a.Version == v.Version && a.Advisories.Contains(vuln.Id, StringComparer.Ordinal))
                 .MaxBy(a => a.ExpiresAt);

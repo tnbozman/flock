@@ -27,14 +27,22 @@ public sealed class AdvisoriesModule : IModule
         AddFeed(services, OsvDatabase.HttpClientName, o => o.Osv);
         AddFeed(services, KnownExploitedCatalog.HttpClientName, o => o.KnownExploited);
         AddFeed(services, EpssScores.HttpClientName, o => o.Epss);
-        services.AddSingleton<IVulnerabilityDatabase, OsvDatabase>();
+        services.AddHttpClient(TrivyScanner.HttpClientName, (sp, client) => client.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddSingleton<OsvDatabase>();
+        services.AddSingleton<ITrivyRunner, TrivyProcessRunner>();
+        services.AddSingleton<TrivyScanner>();
+        services.AddSingleton<IVulnerabilityDatabase, VulnerabilitySources>();
         services.AddSingleton<IKnownExploitedCatalog, KnownExploitedCatalog>();
         services.AddSingleton<IExploitPrediction, EpssScores>();
 
         services.AddModuleDbContext<AdvisoriesDbContext>(AdvisoriesDbContext.Schema);
         services.AddScoped<IAssessmentRepository, AssessmentRepository>();
+        services.AddScoped<IWatchStateRepository, WatchStateRepository>();
+        services.AddJobLeases<AdvisoriesDbContext>(AdvisoriesDbContext.Schema);
         services.AddScoped<IAdvisoryService, AdvisoryService>();
         services.AddScoped<IAssessmentService, AssessmentService>();
+        services.AddScoped<IFixPathService, FixPathService>();
+        services.AddRequestHandler<GetFixPath, Result<FixPath>, GetFixPathHandler>();
         services.AddSingleton<IFlockWatch, FlockWatch>();
         services.AddHostedService<FlockWatchWorker>();
         services.AddRequestHandler<FindAdvisories, Result<IReadOnlyList<VersionAdvisories>>, FindAdvisoriesHandler>();

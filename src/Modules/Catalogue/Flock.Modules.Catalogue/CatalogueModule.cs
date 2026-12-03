@@ -21,6 +21,8 @@ public sealed class CatalogueModule : IModule
     {
         services.AddModuleDbContext<CatalogueDbContext>(CatalogueDbContext.Schema);
         services.AddScoped<IPackageVersionRepository, PackageVersionRepository>();
+        services.AddJobLeases<CatalogueDbContext>(CatalogueDbContext.Schema);
+        services.AddRequestHandler<ClaimJob, bool, ClaimJobHandler>();
         services.AddScoped<IPackageStatusService, PackageStatusService>();
         services.AddScoped<IDecisionService, DecisionService>();
         services.AddScoped<IPackagesService, PackagesService>();

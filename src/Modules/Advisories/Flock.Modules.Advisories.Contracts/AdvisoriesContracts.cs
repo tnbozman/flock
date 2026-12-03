@@ -46,10 +46,27 @@ public sealed record Advisory(
     public RiskAcceptance? Accepted { get; init; }
 
     /// <summary>
+    /// What inside the version it affects, when the version is a bundle of other packages: for a container
+    /// image, the OS or language packages in its layers that Trivy found vulnerable. Empty for a plain package.
+    /// </summary>
+    public IReadOnlyList<AffectedComponent> Components { get; init; } = [];
+
+    /// <summary>
     /// Severe enough that the version can't join the flock, or stay in it, without a cyber lead's
     /// risk assessment: malware, known exploited, high or critical, or likely to be exploited.
     /// </summary>
     public bool Severe => Malicious || KnownExploited || Severity >= AdvisorySeverity.High || Epss >= EpssThreshold;
+}
+
+/// <summary>A package inside a version (such as <c>libssl3</c> in an image) that an advisory affects.</summary>
+/// <param name="Name">The package's name, as its own package manager writes it.</param>
+/// <param name="InstalledVersion">The version in the image.</param>
+/// <param name="FixedVersion">The version that fixes it, when there is one.</param>
+/// <param name="Type">Its package manager or OS family, such as <c>alpine</c>, <c>debian</c>, <c>ubuntu</c> or <c>npm</c>.</param>
+public sealed record AffectedComponent(string Name, string InstalledVersion, string? FixedVersion, string Type)
+{
+    public override string ToString() =>
+        FixedVersion is null ? $"{Name} {InstalledVersion} (no fix yet)" : $"{Name} {InstalledVersion} (fixed in {FixedVersion})";
 }
 
 /// <summary>A cyber lead accepted an advisory's risk for one version until <see cref="Until"/>.</summary>
@@ -66,6 +83,100 @@ public sealed record VersionAdvisories(string Name, string Version, IReadOnlyLis
 /// <see cref="AdvisoryErrors.Unavailable"/> when a source can't answer: no answer is never "no advisories".
 /// </summary>
 public sealed record FindAdvisories(string Ecosystem, IReadOnlyList<AdvisoryQuery> Versions) : IRequest<Result<IReadOnlyList<VersionAdvisories>>>;
+
+/// <summary>
+/// How a version is reached in the projects that asked for it, from least to most exposed. It is a
+/// level, not a proof: flock knows how a project depends on a package, not whether its code calls the
+/// vulnerable function.
+/// </summary>
+public enum Reachability
+{
+    /// <summary>No request says how it's used, such as a version approved before requests recorded it.</summary>
+    Unknown,
+
+    /// <summary>Only development or build tooling needs it, so it doesn't ship.</summary>
+    DevelopmentOnly,
+
+    /// <summary>It ships, but only because another package depends on it.</summary>
+    Transitive,
+
+    /// <summary>A project depends on it itself, and ships it.</summary>
+    Direct,
+}
+
+/// <summary>What the way out of the sick pen looks like.</summary>
+public enum FixKind
+{
+    /// <summary>No open advisory affects it.</summary>
+    NothingToFix,
+
+    /// <summary>A newer version fixes every advisory: move to it.</summary>
+    Upgrade,
+
+    /// <summary>An image: rebuild it with fixed packages, or move to a newer digest.</summary>
+    Rebuild,
+
+    /// <summary>Malware: no version is safe; take it out.</summary>
+    Remove,
+
+    /// <summary>Nothing fixes at least one advisory yet. A cyber lead can assess the risk, or the package can be replaced.</summary>
+    NoFixYet,
+}
+
+/// <summary>Where the version that fixes things stands in the flock.</summary>
+public enum FixStanding
+{
+    /// <summary>Approved: install it now.</summary>
+    InFlock,
+
+    /// <summary>Someone has asked for it; it is waiting for review.</summary>
+    Requested,
+
+    /// <summary>Nobody has asked for it yet.</summary>
+    NotRequested,
+
+    /// <summary>Quarantined, rejected or gone upstream itself.</summary>
+    Blocked,
+}
+
+/// <summary>One open advisory on the version, and what fixes it.</summary>
+/// <param name="Id">The advisory's id.</param>
+/// <param name="Severe">Severe enough to quarantine.</param>
+/// <param name="FixedIn">The lowest version above this one that fixes it, if any.</param>
+/// <param name="In">For an image, the packages inside it that it affects, such as <c>libssl3 3.0.2 (fixed in 3.0.15)</c>.</param>
+public sealed record FixedAdvisory(string Id, bool Severe, string? FixedIn, IReadOnlyList<string> In);
+
+/// <summary>
+/// How to get a version out of the sick pen: the change to make, where the fix stands in the flock, and
+/// how the version is reached in the projects that use it, so a team knows how urgent it is.
+/// </summary>
+/// <param name="Purl">The version.</param>
+/// <param name="Kind">What kind of fix.</param>
+/// <param name="Summary">The next action, in one or two plain sentences.</param>
+/// <param name="Command">A command that makes the change, where there is one, such as <c>npm install lodash@4.17.21</c>.</param>
+/// <param name="Target">The version to move to, as a package URL, for an upgrade.</param>
+/// <param name="Standing">Where <paramref name="Target"/> stands in the flock.</param>
+/// <param name="Reachability">How the version is reached in the projects that asked for it.</param>
+/// <param name="ReachabilityNote">The same, in a sentence that names the projects.</param>
+/// <param name="Projects">The projects that asked for it.</param>
+/// <param name="Advisories">The open advisories on it, and what fixes each.</param>
+public sealed record FixPath(
+    string Purl,
+    FixKind Kind,
+    string Summary,
+    string? Command,
+    string? Target,
+    FixStanding? Standing,
+    Reachability Reachability,
+    string ReachabilityNote,
+    IReadOnlyList<string> Projects,
+    IReadOnlyList<FixedAdvisory> Advisories);
+
+/// <summary>
+/// Works out a version's fix path. Fails with <see cref="AdvisoryErrors.Unavailable"/> when the
+/// advisories can't be checked, and <see cref="AdvisoryErrors.InvalidPurl"/> for a bad package URL.
+/// </summary>
+public sealed record GetFixPath(string Purl) : IRequest<Result<FixPath>>;
 
 /// <summary>Stable error codes the Advisories module returns. Documented in <c>docs/errors.md</c>.</summary>
 public static class AdvisoryErrors
