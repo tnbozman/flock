@@ -19,6 +19,23 @@ export class AdvisoriesPage {
   get scanResult() {
     return this.page.getByTestId('scan-result')
   }
+  get watchStatus() {
+    return this.page.getByTestId('watch-status')
+  }
+  get headCount() {
+    return this.page.getByTestId('head-count')
+  }
+  get countButton() {
+    return this.page.getByTestId('count')
+  }
+
+  /** Counts the flock now (cyber leads and admins), and waits for the result. */
+  async countTheFlock() {
+    const counted = this.page.waitForResponse((r) => r.url().endsWith('/api/v1/head-count') && r.request().method() === 'POST')
+    await this.countButton.click()
+    expect((await counted).status()).toBe(200)
+  }
+
   get pen() {
     return this.page.getByTestId('pen')
   }

@@ -1,5 +1,5 @@
 # Journey tests (docs/e2e.md): the compose stack, with a double standing in for everything flock
-# reads from the internet (the npm registry, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
+# reads from the internet (the npm registry, the Python Package Index, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
 # and tests seed exactly the packages and advisories they need.
 #   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
 #   (cd e2e && npm ci && npx playwright install chromium && npx playwright test)
@@ -25,6 +25,8 @@ services:
         condition: service_healthy
     environment:
       Providers__npm__Upstream: http://upstream:4873/npm/
+      # The double's index serves its files from the same host, so no extra file host is needed.
+      Providers__pypi__Upstream: http://upstream:4873/pypi/simple/
       Advisories__Osv: http://upstream:4873/osv/
       Advisories__KnownExploited: http://upstream:4873/kev.json
       Advisories__Epss: http://upstream:4873/epss/
@@ -32,3 +34,7 @@ services:
       Advisories__KnownExploitedRefresh: "00:00:01"
       # Clean versions in this scope are green and auto-approve (the vet-check journeys).
       Intake__TrustedScopes__0: "@flock-e2e-trusted"
+      # Journeys scan and count when they need to. The hourly watch and the nightly head count would
+      # otherwise act on other tests' packages mid-run, so the watch is slowed and the nightly count is off.
+      Advisories__WatchInterval: "06:00:00"
+      Gateway__HeadCount__Enabled: "false"

@@ -40,6 +40,10 @@ test.describe('access denied for the wrong role', () => {
     { person: people.admin, method: 'GET', path: '/api/v1/review/queue' },
     { person: people.superAdmin, method: 'GET', path: '/api/v1/review/queue' },
     { person: people.newcomer, method: 'GET', path: '/api/v1/packages' },
+    { person: people.newcomer, method: 'GET', path: '/api/v1/notifications' },
+    { person: people.developer, method: 'POST', path: '/api/v1/head-count' },
+    { person: people.teamLead, method: 'POST', path: '/api/v1/head-count' },
+    { person: people.reader, method: 'POST', path: '/api/v1/head-count' },
   ]
 
   test('the API refuses the same people (403)', async ({ seed }) => {

@@ -10,6 +10,14 @@ export class AppShell {
   get userName() {
     return this.page.getByTestId('user-name')
   }
+  /** The bell in the header, which leads to the notifications. */
+  get bell() {
+    return this.page.getByTestId('notifications-bell')
+  }
+  get unreadCount() {
+    return this.page.getByTestId('unread-count')
+  }
+
   get signOutButton() {
     return this.page.getByTestId('sign-out')
   }

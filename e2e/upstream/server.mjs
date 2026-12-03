@@ -2,6 +2,8 @@
 // the journey tests are deterministic and need no network. It answers as:
 //
 //   /npm/...            the npm registry (packuments and tarballs)
+//   /pypi/simple/...    the Python Package Index's simple API, as PEP 691 JSON
+//   /pypi/files/...     its files (wheels)
 //   /osv/v1/...         the OSV API (querybatch, query, vulns)
 //   /kev.json           CISA's Known Exploited Vulnerabilities catalog
 //   /epss/data/v1/epss  FIRST's EPSS API
@@ -11,6 +13,8 @@
 //
 //   POST   /_e2e/packages     { name, versions: [{ version, publisher?, scripts?, dependencies? }] }
 //   DELETE /_e2e/packages/:name/:version   upstream deletes a version (a lost sheep)
+//   POST   /_e2e/pypi         { name, versions: [{ version }] }: a project with one wheel per version
+//   POST   /_e2e/pypi/:name/:version/yank   the index yanks a release (a lost sheep)
 //   POST   /_e2e/advisories   { id, package, versions, severity, summary?, aliases?, fixed?, knownExploited?, epss? }
 //
 // No dependencies: plain Node, so CI runs it straight from the node image.
@@ -69,6 +73,55 @@ function tarball(manifest) {
   put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8)
   const padding = Buffer.alloc((512 - (content.length % 512)) % 512)
   return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]))
+}
+
+/** PyPI projects by normalized name (PEP 503) -> { name, versions: Map<version, { files }> } */
+const projects = new Map()
+const normalize = (name) => name.toLowerCase().replace(/[-_.]+/g, '-')
+
+function addProject({ name, versions }) {
+  if (typeof name !== 'string' || !Array.isArray(versions) || !versions.length) throw new Error('name and versions are required')
+  const key = normalize(name)
+  const entry = projects.get(key) ?? { name, versions: new Map() }
+  for (const v of versions) {
+    const filename = `${name.replace(/[-.]+/g, '_')}-${v.version}-py3-none-any.whl`
+    // Made-up bytes: flock never unpacks a wheel, it only checks the hash.
+    const bytes = Buffer.from(`${filename}, made up for flock's journey tests at ${new Date().toISOString()}\n`)
+    const file = {
+      filename,
+      bytes,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      uploadTime: new Date().toISOString(),
+      yanked: false,
+    }
+    entry.versions.set(v.version, { files: [file] })
+  }
+  projects.set(key, entry)
+  return {
+    name,
+    versions: Object.fromEntries([...entry.versions].map(([version, v]) => [version, { files: v.files.map((f) => ({ filename: f.filename, sha256: f.sha256 })) }])),
+  }
+}
+
+function simplePage(key) {
+  const entry = projects.get(key)
+  if (!entry) return null
+  const files = []
+  for (const v of entry.versions.values()) {
+    for (const f of v.files) {
+      files.push({
+        filename: f.filename,
+        url: `${publicBase}/pypi/files/${key}/${f.filename}`,
+        hashes: { sha256: f.sha256 },
+        'requires-python': '>=3.9',
+        'core-metadata': false,
+        size: f.bytes.length,
+        'upload-time': f.uploadTime,
+        yanked: f.yanked ? 'Yanked in a journey test' : false,
+      })
+    }
+  }
+  return { meta: { 'api-version': '1.1' }, name: key, versions: [...entry.versions.keys()], files }
 }
 
 const fileName = (name, version) => `${name.split('/').pop()}-${version}.tgz`
@@ -167,6 +220,12 @@ async function route(req, res) {
     const removed = packages.get(name)?.versions.delete(version) ?? false
     return json(res, removed ? 200 : 404, { removed })
   }
+  if (path === '/_e2e/pypi' && req.method === 'POST') return json(res, 201, addProject(await readBody(req)))
+  if (segments[0] === '_e2e' && segments[1] === 'pypi' && segments[4] === 'yank' && req.method === 'POST') {
+    const release = projects.get(normalize(segments[2]))?.versions.get(segments[3])
+    for (const f of release?.files ?? []) f.yanked = true
+    return json(res, release ? 200 : 404, { yanked: Boolean(release) })
+  }
   if (path === '/_e2e/advisories' && req.method === 'POST') return json(res, 201, addAdvisory(await readBody(req)))
 
   // The npm registry.
@@ -183,6 +242,21 @@ async function route(req, res) {
     }
     const doc = packument(segments.slice(1).join('/'))
     return doc ? json(res, 200, doc) : json(res, 404, { error: 'Not found' })
+  }
+
+  // The Python Package Index: PEP 691 JSON only, which is what flock asks for.
+  if (segments[0] === 'pypi' && segments[1] === 'simple' && req.method === 'GET') {
+    const page = simplePage(normalize(segments[2] ?? ''))
+    if (!page) return json(res, 404, { error: 'Not found' })
+    const text = JSON.stringify(page)
+    res.writeHead(200, { 'content-type': 'application/vnd.pypi.simple.v1+json', 'content-length': Buffer.byteLength(text) })
+    return res.end(text)
+  }
+  if (segments[0] === 'pypi' && segments[1] === 'files' && req.method === 'GET') {
+    const file = [...(projects.get(segments[2])?.versions.values() ?? [])].flatMap((v) => v.files).find((f) => f.filename === segments[3])
+    if (!file) return json(res, 404, { error: 'Not found' })
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': file.bytes.length })
+    return res.end(file.bytes)
   }
 
   // OSV.
