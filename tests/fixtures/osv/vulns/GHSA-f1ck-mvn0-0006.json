@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.6.0",
+  "id": "GHSA-f1ck-mvn0-0006",
+  "modified": "2026-12-01T12:00:00Z",
+  "published": "2026-12-01T09:00:00Z",
+  "aliases": ["CVE-2099-0006"],
+  "summary": "slf4j-api formats a crafted message slowly",
+  "details": "SYNTHETIC TEST FIXTURE. Fixed in 2.0.16.",
+  "affected": [
+    {
+      "package": { "ecosystem": "Maven", "name": "org.slf4j:slf4j-api", "purl": "pkg:maven/org.slf4j/slf4j-api" },
+      "ranges": [{ "type": "ECOSYSTEM", "events": [{ "introduced": "2.0.0" }, { "fixed": "2.0.16" }] }]
+    }
+  ],
+  "database_specific": { "severity": "MODERATE", "github_reviewed": true }
+}

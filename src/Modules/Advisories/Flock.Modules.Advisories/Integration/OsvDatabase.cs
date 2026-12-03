@@ -74,7 +74,7 @@ internal sealed class OsvDatabase(IHttpClientFactory clients, IOptions<Advisorie
 
         return ids.ToDictionary(
             i => i.Key,
-            i => (IReadOnlyList<Vulnerability>)[.. i.Value.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(id => Read(details[id], i.Key.Name))]);
+            i => (IReadOnlyList<Vulnerability>)[.. i.Value.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(id => Read(details[id], OsvName(osvEcosystem, i.Key.Name)))]);
     }
 
     private async Task<List<string>> MoreAsync(string osvEcosystem, AdvisoryQuery version, string pageToken, CancellationToken cancellationToken)
@@ -95,9 +95,16 @@ internal sealed class OsvDatabase(IHttpClientFactory clients, IOptions<Advisorie
 
     private static JsonObject Query(string osvEcosystem, AdvisoryQuery version) => new()
     {
-        ["package"] = new JsonObject { ["name"] = version.Name, ["ecosystem"] = osvEcosystem },
+        ["package"] = new JsonObject { ["name"] = OsvName(osvEcosystem, version.Name), ["ecosystem"] = osvEcosystem },
         ["version"] = version.Version,
     };
+
+    /// <summary>
+    /// The package's name as OSV writes it. flock names Maven artifacts as their package URL does,
+    /// <c>group/artifact</c>; OSV writes <c>group:artifact</c>.
+    /// </summary>
+    internal static string OsvName(string osvEcosystem, string name) =>
+        osvEcosystem == "Maven" ? name.Replace('/', ':') : name;
 
     private static List<string> IdsIn(JsonNode? result) =>
         (result?["vulns"] as JsonArray ?? [])

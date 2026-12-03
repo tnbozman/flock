@@ -7,6 +7,17 @@ import { useAuth } from '../auth/useAuth'
 
 const { can } = useAuth()
 
+/** The file names in a version's manifest (Maven), as flock hashed them. */
+function filesOf(manifest: string | null | undefined): { name: string; sha256: string }[] {
+  return (manifest ?? '')
+    .split('\n')
+    .filter((line) => line.trim().length > 0)
+    .map((line) => {
+      const [name = '', sha256 = ''] = line.split(' ')
+      return { name, sha256: sha256.replace('sha256:', '') }
+    })
+}
+
 function percent(epss: number): string {
   return `${Math.round(epss * 100)}%`
 }
@@ -57,6 +68,16 @@ const groups = computed(() =>
             >Assess the risk</RouterLink>
           </template>
           <span v-if="item.note" class="w-full text-surface-600 dark:text-surface-300">{{ item.note }}</span>
+          <details v-if="item.files" class="w-full text-xs" :data-test="`files-${item.name}`">
+            <summary class="cursor-pointer text-surface-500">
+              {{ filesOf(item.files).length }} {{ filesOf(item.files).length === 1 ? 'file' : 'files' }}, each hashed by flock and checked against upstream's checksums
+            </summary>
+            <ul class="mt-1 space-y-0.5 pl-3">
+              <li v-for="file in filesOf(item.files)" :key="file.name" class="font-mono">
+                {{ file.name }} <span class="text-surface-500" :title="`sha256 ${file.sha256}`">sha256 {{ file.sha256.slice(0, 12) }}…</span>
+              </li>
+            </ul>
+          </details>
           <ul v-if="item.evidence?.signals.length" class="w-full space-y-0.5 text-xs" :data-test="`signals-${item.name}`">
             <li v-for="signal in item.evidence.signals" :key="signal.code + signal.message" class="flex items-baseline gap-1.5">
               <i :class="[tiers[signal.level].icon, signal.level === 'Red' ? 'text-red-600' : signal.level === 'Amber' ? 'text-amber-600' : 'text-green-600']" aria-hidden="true" />

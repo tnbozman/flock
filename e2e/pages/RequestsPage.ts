@@ -17,10 +17,11 @@ export class RequestsPage {
   }
 
   /** Fills the form, uploading the lockfile as a file the way a person would, and sends it. */
-  async ask(project: string, justification: string, lockfile: string, ecosystem: 'npm' | 'PyPI' | 'Images' = 'npm') {
+  async ask(project: string, justification: string, lockfile: string, ecosystem: 'npm' | 'PyPI' | 'Maven' | 'Images' = 'npm') {
     const files = {
       npm: { name: 'package-lock.json', label: 'package-lock.json', mimeType: 'application/json' },
       PyPI: { name: 'requirements.txt', label: 'requirements.txt', mimeType: 'text/plain' },
+      Maven: { name: 'maven-inventory.txt', label: 'verification-metadata.xml, gradle.lockfile or pom list', mimeType: 'text/plain' },
       Images: { name: 'Dockerfile', label: 'Image list', mimeType: 'text/plain' },
     }
     const file = files[ecosystem]

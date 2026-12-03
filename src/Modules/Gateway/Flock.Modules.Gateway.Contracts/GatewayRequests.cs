@@ -22,7 +22,11 @@ public sealed record ReadLockfile(string Ecosystem, string Content) : IRequest<R
 public sealed record GetUpstreamIntegrities(string Ecosystem, string Name, IReadOnlyList<string> Versions)
     : IRequest<Result<IReadOnlyDictionary<string, string?>>>;
 
-/// <summary>What upstream says about one published version, for the vet check. See <c>VersionFacts</c> in the provider SDK.</summary>
+/// <summary>
+/// What upstream says about one published version, for the vet check. See <c>VersionFacts</c> in the provider SDK.
+/// <paramref name="Files"/> is the file manifest flock hashed for a version of several files (Maven), whose sha256 is
+/// <paramref name="Integrity"/>; it is kept with the approval so each file can be verified.
+/// </summary>
 public sealed record UpstreamVersion(
     string Integrity,
     string? Publisher,
@@ -32,7 +36,8 @@ public sealed record UpstreamVersion(
     DateTimeOffset? PublishedAt,
     IReadOnlyList<string> InstallScripts,
     bool HasProvenance,
-    string? ResemblesPopular);
+    string? ResemblesPopular,
+    string? Files = null);
 
 /// <summary>
 /// Asks upstream, through the gate's provider, to describe versions of one package: the hash it

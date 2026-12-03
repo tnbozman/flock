@@ -140,6 +140,22 @@ describe('requests', () => {
     wrapper.unmount()
   })
 
+  it('asks Maven and Gradle builds for what they downloaded', async () => {
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': detail() })
+    const { wrapper } = await render(RequestsView)
+
+    await wrapper.findAll('[data-test=ecosystem] button').find((b) => b.text() === 'Maven')!.trigger('click')
+    expect(wrapper.find('[data-test=how]').text()).toContain('--write-verification-metadata sha256')
+    expect(wrapper.find('[data-test=how]').text()).toContain('-Dmaven.repo.local=.flock-m2')
+
+    await fillIn(wrapper)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect((calls.find((c) => c.method === 'POST')?.body as { ecosystem: string }).ecosystem).toBe('maven')
+    wrapper.unmount()
+  })
+
   it('sends a list of images pinned by digest', async () => {
     const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': detail() })
     const { wrapper } = await render(RequestsView)

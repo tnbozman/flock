@@ -16,6 +16,8 @@ flock keeps the KEV catalog in memory for `Advisories:KnownExploitedRefresh` (1 
 can't be reached, uses its last copy for up to `Advisories:KnownExploitedMaxAge` (48 hours). Past
 that, checks fail. OSV and EPSS are asked on every check; nothing about packages is cached.
 `Advisories:Timeout` (30 seconds) bounds each call. Point the URLs at mirrors in an air-gapped site.
+OSV names Maven artifacts `group:artifact` where flock writes `group/artifact` (their package URL's
+form); flock asks OSV in its form.
 
 ## Severe advisories
 

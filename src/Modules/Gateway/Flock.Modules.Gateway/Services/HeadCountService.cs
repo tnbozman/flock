@@ -174,7 +174,7 @@ internal sealed partial class HeadCountService(
 
     private async Task<IReadOnlyList<SdkApprovedVersion>> ApprovedAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
         [.. (await sender.SendAsync(new GetApprovedVersions(ecosystem, name), cancellationToken))
-            .Select(v => Integrity.TryParse(v.Integrity, out var integrity) ? new SdkApprovedVersion(v.Version, integrity) : null)
+            .Select(v => Integrity.TryParse(v.Integrity, out var integrity) ? new SdkApprovedVersion(v.Version, integrity) { Files = v.Files } : null)
             .OfType<SdkApprovedVersion>()];
 
     [LoggerMessage(EventId = 3010, Level = LogLevel.Information, Message = "Head count by {By}: {Checked} versions checked, {Lost} lost, {Changed} changed, {Unreachable} packages unreachable")]

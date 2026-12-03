@@ -4,7 +4,7 @@
     <IsPackable>true</IsPackable>
     <PackageId>Flock.Providers.Sdk</PackageId>
     <Description>Build a package ecosystem provider for flock, the cache-less dependency gate.</Description>
-    <PackageTags>flock;supply-chain;package-registry;npm;pypi;nuget;oci</PackageTags>
+    <PackageTags>flock;supply-chain;package-registry;npm;pypi;nuget;oci;maven</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 

@@ -7,6 +7,7 @@
 //   /osv/v1/...         the OSV API (querybatch, query, vulns)
 //   /kev.json           CISA's Known Exploited Vulnerabilities catalog
 //   /epss/data/v1/epss  FIRST's EPSS API
+//   /maven2/...         a Maven repository in the Maven 2 layout (metadata, poms, jars, .sha1 files)
 //   /v2/...             a container registry (the OCI Distribution API), flock's registry.test
 //   /trivy/<image>      Trivy's JSON report for an image, as a report server would keep it
 //
@@ -17,6 +18,8 @@
 //   DELETE /_e2e/packages/:name/:version   upstream deletes a version (a lost sheep)
 //   POST   /_e2e/pypi         { name, versions: [{ version }] }: a project with one wheel per version
 //   POST   /_e2e/pypi/:name/:version/yank   the index yanks a release (a lost sheep)
+//   POST   /_e2e/maven        { group, artifact, versions: [{ version, packaging? }] }: a pom (and a jar unless packaging is pom) per version
+//   DELETE /_e2e/maven/:group/:artifact/:version   the repository loses a version (a lost sheep)
 //   POST   /_e2e/advisories   { id, package, versions, severity, summary?, aliases?, fixed?, knownExploited?, epss? }
 //   POST   /_e2e/images       { name, images: [{ tags? }] }: a repository with one small image per entry
 //   POST   /_e2e/trivy        { image: name@digest, vulnerabilities: [{ id, pkg, installed, fixed?, severity, title? }] }
@@ -130,6 +133,66 @@ function simplePage(key) {
     }
   }
   return { meta: { 'api-version': '1.1' }, name: key, versions: [...entry.versions.keys()], files }
+}
+
+/** Maven artifacts by group:artifact -> { group, artifact, versions: Map<version, Map<file, Buffer>> } */
+const maven = new Map()
+const sha = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex')
+
+function addMaven({ group, artifact, versions }) {
+  if (typeof group !== 'string' || typeof artifact !== 'string' || !Array.isArray(versions) || !versions.length) {
+    throw new Error('group, artifact and versions are required')
+  }
+  const key = `${group}:${artifact}`
+  const entry = maven.get(key) ?? { group, artifact, versions: new Map() }
+  for (const { version, packaging = 'jar' } of versions) {
+    const stem = `${artifact}-${version}`
+    const files = new Map()
+    files.set(
+      `${stem}.pom`,
+      Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<project xmlns="http://maven.apache.org/POM/4.0.0">\n  <modelVersion>4.0.0</modelVersion>\n` +
+          `  <groupId>${group}</groupId>\n  <artifactId>${artifact}</artifactId>\n  <version>${version}</version>\n  <packaging>${packaging}</packaging>\n` +
+          `  <description>Made up for flock's journey tests at ${new Date().toISOString()}</description>\n</project>\n`,
+      ),
+    )
+    // Made-up bytes: flock never opens a jar, it only hashes it.
+    if (packaging !== 'pom') files.set(`${stem}.jar`, Buffer.from(`PK ${stem}.jar, made up for flock's journey tests at ${new Date().toISOString()}\n`))
+    entry.versions.set(version, files)
+  }
+  maven.set(key, entry)
+  return {
+    group,
+    artifact,
+    versions: Object.fromEntries([...entry.versions].map(([version, files]) => [version, Object.fromEntries([...files].map(([file, bytes]) => [file, sha('sha256', bytes)]))])),
+  }
+}
+
+function mavenMetadata(entry) {
+  const versions = [...entry.versions.keys()]
+  return Buffer.from(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<metadata>\n  <groupId>${entry.group}</groupId>\n  <artifactId>${entry.artifact}</artifactId>\n  <versioning>\n` +
+      `    <latest>${versions.at(-1)}</latest>\n    <release>${versions.at(-1)}</release>\n    <versions>\n` +
+      versions.map((v) => `      <version>${v}</version>\n`).join('') +
+      `    </versions>\n    <lastUpdated>20261203000000</lastUpdated>\n  </versioning>\n</metadata>\n`,
+  )
+}
+
+/** /maven2/{group path}/{artifact}/maven-metadata.xml and /maven2/{group path}/{artifact}/{version}/{file}, with .sha1 files. */
+function mavenFile(segments) {
+  const path = segments.slice(1)
+  let file = path.at(-1) ?? ''
+  const checksum = file.endsWith('.sha1') ? 'sha1' : null
+  if (checksum) file = file.slice(0, -5)
+  let bytes = null
+  if (file === 'maven-metadata.xml' && path.length >= 3) {
+    const entry = maven.get(`${path.slice(0, -2).join('.')}:${path.at(-2)}`)
+    bytes = entry ? mavenMetadata(entry) : null
+  } else if (path.length >= 4) {
+    bytes = maven.get(`${path.slice(0, -3).join('.')}:${path.at(-3)}`)?.versions.get(path.at(-2))?.get(file) ?? null
+  }
+  if (!bytes) return null
+  return checksum ? Buffer.from(sha('sha1', bytes)) : bytes
 }
 
 const fileName = (name, version) => `${name.split('/').pop()}-${version}.tgz`
@@ -330,6 +393,11 @@ async function route(req, res) {
     for (const f of release?.files ?? []) f.yanked = true
     return json(res, release ? 200 : 404, { yanked: Boolean(release) })
   }
+  if (path === '/_e2e/maven' && req.method === 'POST') return json(res, 201, addMaven(await readBody(req)))
+  if (segments[0] === '_e2e' && segments[1] === 'maven' && segments.length === 5 && req.method === 'DELETE') {
+    const removed = maven.get(`${segments[2]}:${segments[3]}`)?.versions.delete(segments[4]) ?? false
+    return json(res, removed ? 200 : 404, { removed })
+  }
   if (path === '/_e2e/advisories' && req.method === 'POST') return json(res, 201, addAdvisory(await readBody(req)))
   if (path === '/_e2e/images' && req.method === 'POST') return json(res, 201, addImages(await readBody(req)))
   if (path === '/_e2e/trivy' && req.method === 'POST') return json(res, 201, addTrivyReport(await readBody(req)))
@@ -373,6 +441,14 @@ async function route(req, res) {
     if (!file) return json(res, 404, { error: 'Not found' })
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': file.bytes.length })
     return res.end(file.bytes)
+  }
+
+  // A Maven repository.
+  if (segments[0] === 'maven2' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const bytes = mavenFile(segments)
+    if (!bytes) return json(res, 404, { error: 'Not found' })
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'last-modified': new Date().toUTCString() })
+    return res.end(req.method === 'HEAD' ? undefined : bytes)
   }
 
   // OSV.

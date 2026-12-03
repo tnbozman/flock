@@ -58,6 +58,36 @@ public sealed class RecordedUpstream : HttpMessageHandler
     }
 
     /// <summary>
+    /// Recorded Maven Central (<c>https://repo1.maven.org/maven2/</c>), played back from <c>fixtures/maven</c> in its
+    /// own layout: org.slf4j:slf4j-api 2.0.9 (pom and jar), its parent org.slf4j:slf4j-parent 2.0.9 (pom only) and
+    /// org.jspecify:jspecify 1.0.0 (pom, Gradle module, jar, sources and javadoc), each with its .sha1 file.
+    /// </summary>
+    public static RecordedUpstream Maven()
+    {
+        var upstream = new RecordedUpstream();
+        var root = Fixture("maven");
+        foreach (var file in Directory.GetFiles(root, "*", SearchOption.AllDirectories).Where(f => Path.GetFileName(f) != "README.md"))
+        {
+            var bytes = File.ReadAllBytes(file);
+            upstream.Route(MavenPath + Path.GetRelativePath(root, file).Replace('\\', '/'), () => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(bytes) { Headers = { LastModified = MavenPublished } },
+            });
+        }
+
+        return upstream;
+    }
+
+    /// <summary>Where the recorded Maven repository lives on its host.</summary>
+    public const string MavenPath = "/maven2/";
+
+    /// <summary>When every recorded Maven file says it was last modified.</summary>
+    public static readonly DateTimeOffset MavenPublished = new(2023, 8, 30, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The sha256 of a recorded Maven file, lower-case hex, computed from the fixture.</summary>
+    public static string MavenSha256(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Fixture(["maven", .. path.Split('/')]))));
+
+    /// <summary>
     /// A recorded registry serving docker.io/library/hello-world: its multi-platform index, its linux/amd64
     /// manifest, and that manifest's config and layer, as the Distribution API serves them. Like Docker Hub,
     /// it answers 401 with a token challenge until asked with the token its token service hands out.

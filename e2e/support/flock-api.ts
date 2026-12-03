@@ -39,7 +39,7 @@ export class FlockApi {
     return response.status() === 204 ? (undefined as T) : ((await response.json()) as T)
   }
 
-  submit(project: string, lockfile: string, justification = 'Journey test: set the scene.', ecosystem: 'npm' | 'pypi' | 'nuget' | 'oci' = 'npm'): Promise<RequestDetail> {
+  submit(project: string, lockfile: string, justification = 'Journey test: set the scene.', ecosystem: 'npm' | 'pypi' | 'nuget' | 'oci' | 'maven' = 'npm'): Promise<RequestDetail> {
     return this.send('POST', '/api/v1/requests', { ecosystem, project, justification, lockfile })
   }
 

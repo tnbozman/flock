@@ -60,6 +60,7 @@ internal sealed partial class DecisionService(
 
             record.State = target;
             record.Reason = decision.Reason;
+            record.Files = approving || record.Integrity is null ? version.Files : record.Files;
             record.Integrity = approving ? version.Integrity : record.Integrity ?? version.Integrity;
             record.Alternative = approving ? null : decision.Alternative;
             record.RiskAcceptedUntil = approving ? version.RiskAcceptedUntil : null;

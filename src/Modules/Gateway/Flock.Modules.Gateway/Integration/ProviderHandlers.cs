@@ -85,7 +85,7 @@ internal sealed class DescribeUpstreamVersionsHandler(IGatewayService gateway)
     }
 
     private static UpstreamVersion ToContract(VersionFacts v) =>
-        new(v.Integrity.ToString(), v.Publisher, v.PreviousVersion, v.PreviousPublisher, v.PublisherChanged, v.PublishedAt, v.InstallScripts, v.HasProvenance, v.ResemblesPopular);
+        new(v.Integrity.ToString(), v.Publisher, v.PreviousVersion, v.PreviousPublisher, v.PublisherChanged, v.PublishedAt, v.InstallScripts, v.HasProvenance, v.ResemblesPopular, v.Files?.Text);
 }
 
 /// <summary>Lists the ecosystems the gate serves.</summary>

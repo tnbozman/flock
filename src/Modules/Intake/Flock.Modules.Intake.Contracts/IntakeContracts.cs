@@ -129,7 +129,10 @@ public sealed record RequestSummary(
     Guid? TeamId = null,
     string? TeamName = null);
 
-/// <summary>One version in a requested tree. <c>Evidence</c> is what the vet check found, for versions waiting for a decision.</summary>
+/// <summary>
+/// One version in a requested tree. <c>Evidence</c> is what the vet check found, for versions waiting for a decision.
+/// <c>Files</c> lists the files flock hashed for a version of several files (Maven): the files it is approved with.
+/// </summary>
 public sealed record RequestItem(
     string Name,
     string Version,
@@ -139,7 +142,8 @@ public sealed record RequestItem(
     bool Development,
     ItemVerdict Verdict,
     string? Note,
-    ItemEvidence? Evidence = null);
+    ItemEvidence? Evidence = null,
+    string? Files = null);
 
 /// <summary>A request with its whole tree and, once decided, the decision.</summary>
 public sealed record RequestDetail(

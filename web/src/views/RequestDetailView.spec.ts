@@ -54,4 +54,22 @@ describe('a request', () => {
     useAuth().profile.value = null
     wrapper.unmount()
   })
+
+  it('lists the files flock hashed for a Maven version', async () => {
+    const jar = 'a'.repeat(64)
+    const request = detail({ summary: summary({ ecosystem: 'maven' }) }, [
+      item('org.slf4j/slf4j-api', '2.0.9', 'New', {
+        purl: 'pkg:maven/org.slf4j/slf4j-api@2.0.9',
+        files: `slf4j-api-2.0.9.jar sha256:${jar} sha1:${'b'.repeat(40)}\nslf4j-api-2.0.9.pom sha256:${'c'.repeat(64)} sha1:${'d'.repeat(40)}\n`,
+      }),
+    ])
+    fakeFetch({ [`GET /api/v1/requests/${request.summary.id}`]: request })
+    const { wrapper } = await render(RequestDetailView, { id: request.summary.id })
+
+    const files = wrapper.find('[data-test="files-org.slf4j/slf4j-api"]')
+    expect(files.find('summary').text()).toContain('2 files, each hashed by flock')
+    expect(files.text()).toContain('slf4j-api-2.0.9.jar')
+    expect(files.find('[title]').attributes('title')).toBe(`sha256 ${jar}`)
+    wrapper.unmount()
+  })
 })

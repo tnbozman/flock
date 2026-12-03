@@ -231,7 +231,7 @@ internal sealed partial class GatewayService(
             // A hash flock can't use is treated as no approval at all.
             if (Integrity.TryParse(version.Integrity, out var integrity))
             {
-                usable.Add(new SdkApprovedVersion(version.Version, integrity));
+                usable.Add(new SdkApprovedVersion(version.Version, integrity) { Files = version.Files });
             }
             else
             {

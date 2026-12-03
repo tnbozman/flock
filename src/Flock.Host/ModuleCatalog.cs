@@ -6,6 +6,7 @@ using Flock.Modules.Identity;
 using Flock.Modules.Intake;
 using Flock.Modules.Notifications;
 using Flock.Modules.Review;
+using Flock.Providers.Maven;
 using Flock.Providers.Npm;
 using Flock.Providers.NuGet;
 using Flock.Providers.Oci;
@@ -42,6 +43,7 @@ public static class ProviderCatalog
         services.AddNpmProvider(configuration);
         services.AddPyPIProvider(configuration);
         services.AddNuGetProvider(configuration);
+        services.AddMavenProvider(configuration);
         services.AddOciProvider(configuration);
     }
 }

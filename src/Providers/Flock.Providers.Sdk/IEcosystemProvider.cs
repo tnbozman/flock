@@ -133,15 +133,30 @@ public sealed record VersionFacts(Integrity Integrity)
 
     /// <summary>A popular package whose name this one is a slip away from, a sign of typosquatting.</summary>
     public string? ResemblesPopular { get; init; }
+
+    /// <summary>
+    /// For a version that is several files and has no strong hash upstream (Maven), the files flock hashed
+    /// itself. <see cref="Integrity"/> is then this manifest's <see cref="FileManifest.Digest"/>, and the
+    /// manifest is kept with the approval so each file's download can be verified on its own.
+    /// </summary>
+    public FileManifest? Files { get; init; }
 }
 
 /// <summary>What a request to the gate is for.</summary>
 public abstract record PackageRequest;
 
 /// <summary>Metadata for a package, or for one version when <see cref="Version"/> is set.</summary>
-public sealed record MetadataRequest(string Name, string? Version = null) : PackageRequest;
+public sealed record MetadataRequest(string Name, string? Version = null) : PackageRequest
+{
+    /// <summary>
+    /// Set when the client asks for a checksum of the metadata rather than the metadata itself, such as
+    /// <c>sha1</c> for Maven's <c>maven-metadata.xml.sha1</c>. The provider answers the checksum of the
+    /// filtered metadata it would serve.
+    /// </summary>
+    public string? Checksum { get; init; }
+}
 
-/// <summary>A downloadable artifact (tarball, wheel, nupkg, blob) of one version.</summary>
+/// <summary>A downloadable artifact (tarball, wheel, nupkg, jar, blob) of one version, or a checksum file the provider writes for one.</summary>
 public sealed record ArtifactRequest(string Name, string Version, string FileName) : PackageRequest;
 
 /// <summary>What a <see cref="ContentRequest"/> asks for.</summary>
@@ -194,7 +209,15 @@ public sealed record ProviderDocument(byte[] Content, string ContentType);
 public sealed record UnsupportedRequest(string Reason) : PackageRequest;
 
 /// <summary>A version approved for the flock, and the hash recorded when it was approved.</summary>
-public sealed record ApprovedVersion(string Version, Integrity Integrity);
+public sealed record ApprovedVersion(string Version, Integrity Integrity)
+{
+    /// <summary>
+    /// The stored <see cref="FileManifest.Text"/> for a version approved file by file (Maven), or null.
+    /// Read it with <see cref="FileManifest.TryRead"/>, which refuses a manifest that doesn't hash to
+    /// <see cref="Integrity"/>.
+    /// </summary>
+    public string? Files { get; init; }
+}
 
 /// <summary>Where the gate serves this ecosystem, for rewriting artifact links, such as <c>https://flock.example.com/npm/</c>.</summary>
 public sealed record GatewayContext(Uri BaseUrl, string? Accept = null);

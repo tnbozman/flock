@@ -42,6 +42,11 @@ export class RequestDetailPage {
     return this.page.getByTestId(`advisories-${name}`)
   }
 
+  /** The files flock hashed for a version of several files (Maven), folded away until opened. */
+  files(name: string) {
+    return this.page.getByTestId(`files-${name}`)
+  }
+
   /** The cyber lead's way from a red version to its risk assessment. */
   assessLink(name: string) {
     return this.page.getByTestId(`assess-${name}`)

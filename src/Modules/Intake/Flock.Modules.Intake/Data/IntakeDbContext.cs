@@ -67,6 +67,9 @@ public sealed class RequestItemRecord
     /// <summary>The hash a reviewer approves it at: upstream's, once it matched the lockfile's.</summary>
     public string? Integrity { get; set; }
 
+    /// <summary>For a version of several files (Maven), the file manifest <see cref="Integrity"/> is the sha256 of.</summary>
+    public string? Files { get; set; }
+
     public bool Direct { get; set; }
 
     public bool Development { get; set; }

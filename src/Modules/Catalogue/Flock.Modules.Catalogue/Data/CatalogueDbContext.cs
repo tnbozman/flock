@@ -22,6 +22,12 @@ public sealed class PackageVersionRecord
     /// <summary>The hash recorded at approval, in Subresource Integrity form. Downloads must match it.</summary>
     public string? Integrity { get; set; }
 
+    /// <summary>
+    /// For a version approved file by file (Maven), the manifest of each file's hashes. <see cref="Integrity"/> is its
+    /// sha256, so the gate refuses a manifest that has been changed.
+    /// </summary>
+    public string? Files { get; set; }
+
     /// <summary>What to use instead, as a package URL, when a reviewer rejected this version.</summary>
     public string? Alternative { get; set; }
 

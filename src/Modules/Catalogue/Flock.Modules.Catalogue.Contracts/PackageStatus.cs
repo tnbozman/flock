@@ -57,8 +57,11 @@ public sealed record DecisionInfo(string By, DateTimeOffset At, Guid? RequestId)
 /// <summary>Asks the Catalogue for a package version's status. Handled inside the Catalogue module.</summary>
 public sealed record GetPackageStatus(string Purl) : IRequest<PackageStatus>;
 
-/// <summary>An approved version and the hash (Subresource Integrity form) recorded when it was approved.</summary>
-public sealed record ApprovedVersion(string Version, string Integrity);
+/// <summary>
+/// An approved version and the hash (Subresource Integrity form) recorded when it was approved, with the file
+/// manifest it is the hash of for versions approved file by file (Maven).
+/// </summary>
+public sealed record ApprovedVersion(string Version, string Integrity, string? Files = null);
 
 /// <summary>
 /// Asks the Catalogue which versions of a package are in the flock right now. Only approved
@@ -84,9 +87,10 @@ public enum DecisionOutcome
 
 /// <summary>
 /// A version being decided, and the hash it is approved at (Subresource Integrity form). When a
-/// risk assessment let it through, <paramref name="RiskAcceptedUntil"/> is when that runs out.
+/// risk assessment let it through, <paramref name="RiskAcceptedUntil"/> is when that runs out. For a version of several
+/// files (Maven), <paramref name="Files"/> is the manifest <paramref name="Integrity"/> is the sha256 of.
 /// </summary>
-public sealed record DecidedVersion(string Name, string Version, string? Integrity, DateTimeOffset? RiskAcceptedUntil = null);
+public sealed record DecidedVersion(string Name, string Version, string? Integrity, DateTimeOffset? RiskAcceptedUntil = null, string? Files = null);
 
 /// <summary>
 /// Records a person's decision on a set of versions of one ecosystem: the whole tree of a request.

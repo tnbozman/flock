@@ -39,6 +39,7 @@
     <Project Path="src/Modules/Review/Flock.Modules.Review/Flock.Modules.Review.csproj" />
   </Folder>
   <Folder Name="/src/Providers/">
+    <Project Path="src/Providers/Flock.Providers.Maven/Flock.Providers.Maven.csproj" />
     <Project Path="src/Providers/Flock.Providers.Npm/Flock.Providers.Npm.csproj" />
     <Project Path="src/Providers/Flock.Providers.NuGet/Flock.Providers.NuGet.csproj" />
     <Project Path="src/Providers/Flock.Providers.Oci/Flock.Providers.Oci.csproj" />
@@ -56,6 +57,7 @@
     <Project Path="tests/Flock.Modules.Intake.Tests/Flock.Modules.Intake.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Notifications.Tests/Flock.Modules.Notifications.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Review.Tests/Flock.Modules.Review.Tests.csproj" />
+    <Project Path="tests/Flock.Providers.Maven.Tests/Flock.Providers.Maven.Tests.csproj" />
     <Project Path="tests/Flock.Providers.Npm.Tests/Flock.Providers.Npm.Tests.csproj" />
     <Project Path="tests/Flock.Providers.NuGet.Tests/Flock.Providers.NuGet.Tests.csproj" />
     <Project Path="tests/Flock.Providers.Oci.Tests/Flock.Providers.Oci.Tests.csproj" />
