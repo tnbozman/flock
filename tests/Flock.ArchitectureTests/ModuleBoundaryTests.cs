@@ -126,4 +126,36 @@ public sealed class ModuleBoundaryTests
             member.IsDefined(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), inherit: true) ||
             member.IsDefined(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), inherit: true);
     }
+
+    private static string[] ProviderAssemblies()
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        ProviderCatalog.Register(services, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        return [.. services
+            .Where(d => d.ServiceType == typeof(Flock.Providers.Sdk.IEcosystemProvider))
+            .Select(d => d.ImplementationType!.Assembly.GetName().Name!)];
+    }
+
+    public static TheoryData<string> Providers() => new(ProviderAssemblies());
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void Providers_stand_alone_on_the_sdk(string provider)
+    {
+        AssertPasses(
+            Types.InAssembly(Assembly.Load(provider)).ShouldNot()
+                .HaveDependencyOnAny("Flock.Modules", "Flock.BuildingBlocks", "Flock.Host").GetResult(),
+            "providers are packages built only on Flock.Providers.Sdk");
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Modules_never_depend_on_a_particular_provider(string module)
+    {
+        var concrete = ProviderAssemblies();
+
+        AssertPasses(
+            Types.InAssembly(AssemblyOf(module)).ShouldNot().HaveDependencyOnAny(concrete).GetResult(),
+            "modules see providers only through Flock.Providers.Sdk");
+    }
 }

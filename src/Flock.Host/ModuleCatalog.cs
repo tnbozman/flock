@@ -1,6 +1,8 @@
 using Flock.BuildingBlocks.Modules;
 using Flock.Modules.Catalogue;
+using Flock.Modules.Gateway;
 using Flock.Modules.Identity;
+using Flock.Providers.Npm;
 
 namespace Flock.Host;
 
@@ -14,5 +16,18 @@ public static class ModuleCatalog
     [
         new IdentityModule(),
         new CatalogueModule(),
+        new GatewayModule(),
     ];
+}
+
+/// <summary>
+/// The package ecosystems the gate serves. Each provider is a package built on
+/// <c>Flock.Providers.Sdk</c>; adding one here gives it a route at <c>/{ecosystem}/</c>.
+/// </summary>
+public static class ProviderCatalog
+{
+    public static void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddNpmProvider(configuration);
+    }
 }

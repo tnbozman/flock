@@ -22,9 +22,10 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 1 of the [roadmap](#roadmap). Sign-in through Keycloak, Microsoft
-> Entra ID or any OpenID Connect provider, flock roles, and the web app shell are in place,
-> on top of the sprint 0 host, Catalogue module and test and security pipeline.
+> **Status:** sprint 2 of the [roadmap](#roadmap). The gate serves **npm**: only approved
+> versions are visible, every tarball streams from upstream and is verified against its approved
+> hash, and upstream failures are 502, never an allow. Sign-in (Keycloak, Microsoft Entra ID, any
+> OpenID Connect provider) and the web app shell arrived in sprint 1.
 
 ## The flock, in plain terms
 
@@ -70,8 +71,9 @@ flock is a .NET 10 **modular monolith**.
   `.Contracts`, via the mediator or events. Architecture tests enforce this.
 - `web/` is the Vue 3 web app (TypeScript, Tailwind CSS, PrimeVue). The container image
   builds it and the host serves it.
-- Package ecosystems (npm, PyPI, NuGet, OCI) plug into the Gateway as providers
-  built on the `Flock.Providers.Sdk` package, from sprint 2.
+- Package ecosystems plug into the Gateway as providers (`src/Providers`), packages built only
+  on `Flock.Providers.Sdk`. npm is the first; PyPI, NuGet and OCI follow. The host lists them in
+  `ProviderCatalog`, and each gets a route at `/{ecosystem}/`.
 
 The database is EF Core with Postgres by default and SQL Server supported
 (`Database:Provider` = `postgres` or `sqlserver`).
@@ -85,6 +87,13 @@ docker compose up --build              # flock, Postgres, and Keycloak with test
 Open <http://localhost:8080> and sign in as `shepherd`, `dev` or `newcomer` (each person's
 password is the same as their username). [docs/identity.md](docs/identity.md) explains roles and
 how to connect Keycloak, Microsoft Entra ID or another OpenID Connect provider.
+
+Point npm at the gate ([docs/npm.md](docs/npm.md) has the details, including CI):
+
+```sh
+npm config set registry http://localhost:8080/npm/
+npm config set //localhost:8080/npm/:_authToken "$token"
+```
 
 From the command line:
 
@@ -123,7 +132,11 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.ArchitectureTests` | Module isolation and layering, for every module in the catalog |
 | `Flock.Host.Tests` `SignInTests` | Sign-in with Keycloak- and Entra ID-shaped tokens, and the tokens that must be refused |
 | `web` (Vitest) | Navigation by role, the API client, OIDC settings, the sign-in page |
+| `Flock.Providers.Npm.Tests` | The npm provider against recorded registry answers (`tests/fixtures/npm`) |
+| `Flock.Modules.Gateway.Tests` | Hash verification that holds back the last bytes, integrity parsing |
+| `Flock.Host.Tests` `GatewayTests` | The provider contract through the real host: approved, unapproved, quarantined, tampered, lost and upstream-down |
 | `deploy/e2e/sign-in.sh` | Real sign-in against Keycloak and Postgres in containers, run by CI |
+| `deploy/e2e/npm-install.sh` | The real npm client installing through the gate, run by CI |
 
 Each sprint's demo is added as a regression test and stays in the suite.
 

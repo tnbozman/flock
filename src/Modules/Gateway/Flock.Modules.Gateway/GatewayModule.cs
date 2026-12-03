@@ -1,0 +1,26 @@
+using Flock.BuildingBlocks.Modules;
+using Flock.Modules.Gateway.Controllers;
+using Flock.Modules.Gateway.Services;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Flock.Modules.Gateway;
+
+/// <summary>
+/// The gate: the only way in or out of the field. Package managers talk to it; it serves only
+/// approved versions, streams them from upstream without keeping a copy, and verifies every
+/// download against the hash recorded at approval. Ecosystems plug in as providers.
+/// </summary>
+public sealed class GatewayModule : IModule
+{
+    public string Name => "gateway";
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<GatewayOptions>().Bind(configuration.GetSection(GatewayOptions.Section));
+        services.Configure<RouteOptions>(o => o.SetParameterPolicy<EcosystemRouteConstraint>(EcosystemRouteConstraint.Name));
+        services.AddSingleton<GatewayMetrics>();
+        services.AddScoped<IGatewayService, GatewayService>();
+    }
+}

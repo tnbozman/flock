@@ -4,6 +4,8 @@
     <ProjectReference Include="..\BuildingBlocks\Flock.BuildingBlocks\Flock.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Modules\Catalogue\Flock.Modules.Catalogue\Flock.Modules.Catalogue.csproj" />
     <ProjectReference Include="..\Modules\Identity\Flock.Modules.Identity\Flock.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Gateway\Flock.Modules.Gateway\Flock.Modules.Gateway.csproj" />
+    <ProjectReference Include="..\Providers\Flock.Providers.Npm\Flock.Providers.Npm.csproj" />
   </ItemGroup>
 
   <ItemGroup>

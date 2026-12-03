@@ -40,3 +40,25 @@ jobs:
           subject-name: ghcr.io/${{ github.repository_owner }}/flock-host
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: pack the provider SDK and providers
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for project in src/Providers/*/*.csproj; do
+            dotnet pack "$project" -c Release -o packages -p:Version="$version" -p:ContinuousIntegrationBuild=true
+          done
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: packages/*.nupkg
+      - name: publish to GitHub Packages
+        run: |
+          dotnet nuget push "packages/*.nupkg" \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate

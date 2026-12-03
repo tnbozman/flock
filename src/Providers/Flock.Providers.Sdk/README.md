@@ -1,0 +1,19 @@
+# Flock.Providers.Sdk
+
+Build a package ecosystem provider for [flock](https://github.com/tnbozman/flock), the
+cache-less dependency gate.
+
+A provider implements `IEcosystemProvider`: it parses the ecosystem's requests, fetches upstream
+metadata and shows only approved versions whose upstream hash still matches, rewrites artifact
+links to go through the gate, and opens upstream artifacts for streaming. It never decides what is
+approved and never stores package bytes. flock's gate decides, and verifies every download against
+the hash recorded at approval before the last byte leaves.
+
+Upstream failures are `UpstreamException`s. The gate turns them into 502 (or 404 for a package
+deleted upstream), never into an allow.
+
+A provider must prove, with recorded upstream fixtures, that:
+
+- an approved version is visible and downloads with a verified hash;
+- an unapproved version is absent from metadata, and a direct download is denied with a reason;
+- upstream errors surface as 502, never as an allow.

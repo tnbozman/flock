@@ -26,7 +26,7 @@ public static class ObservabilityExtensions
         var otel = builder.Services.AddOpenTelemetry()
             .ConfigureResource(r => r.AddService("flock-host", serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString()))
             .WithTracing(t => t.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation())
-            .WithMetrics(m => m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentationIfAvailable());
+            .WithMetrics(m => m.AddMeter("Flock.*").AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentationIfAvailable());
 
         builder.Logging.AddOpenTelemetry(o =>
         {

@@ -18,6 +18,9 @@ public sealed class PackageVersionRecord
 
     public string? Reason { get; set; }
 
+    /// <summary>The hash recorded at approval, in Subresource Integrity form. Downloads must match it.</summary>
+    public string? Integrity { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
@@ -40,6 +43,7 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
             e.Property(x => x.Version).HasMaxLength(128);
             e.Property(x => x.State).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Reason).HasMaxLength(1024);
+            e.Property(x => x.Integrity).HasMaxLength(256);
             e.HasIndex(x => new { x.Ecosystem, x.Name, x.Version }).IsUnique();
         });
     }

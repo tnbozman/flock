@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\fixtures\**\*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\fixtures\RecordedUpstream.cs" Link="RecordedUpstream.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Flock.Host\Flock.Host.csproj" />
   </ItemGroup>
 

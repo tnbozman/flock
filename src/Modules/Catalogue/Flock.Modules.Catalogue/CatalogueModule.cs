@@ -21,5 +21,6 @@ public sealed class CatalogueModule : IModule
         services.AddScoped<IPackageVersionRepository, PackageVersionRepository>();
         services.AddScoped<IPackageStatusService, PackageStatusService>();
         services.AddRequestHandler<GetPackageStatus, PackageStatus, GetPackageStatusHandler>();
+        services.AddRequestHandler<GetApprovedVersions, IReadOnlyList<ApprovedVersion>, GetApprovedVersionsHandler>();
     }
 }
