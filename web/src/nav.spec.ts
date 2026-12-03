@@ -34,4 +34,9 @@ describe('navigation', () => {
     expect(labels(['flock.read', 'flock.administer'])).not.toContain('Keys and vaults')
     expect(labels(['flock.read', 'flock.administer', 'flock.manage-secrets'])).toContain('Keys and vaults')
   })
+
+  it('brings settings and keys and vaults to life in sprint 7', () => {
+    const live = visibleNavigation(['flock.read', 'flock.administer', 'flock.manage-secrets']).filter((item) => item.arrives === undefined)
+    expect(live.map((item) => item.label)).toEqual(expect.arrayContaining(['Settings', 'Keys and vaults']))
+  })
 })

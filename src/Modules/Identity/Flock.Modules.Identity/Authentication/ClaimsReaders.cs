@@ -17,6 +17,9 @@ public static class IdentityWarnings
 {
     /// <summary>Entra ID left the groups out of the token because the person is in too many.</summary>
     public const string GroupsOverage = "identity.groups-overage";
+
+    /// <summary>Provisioning deactivated the person, so flock grants them no role until they're active again.</summary>
+    public const string Deprovisioned = "identity.deprovisioned";
 }
 
 /// <summary>Reads one kind of provider's claims. One implementation per <see cref="IdentityProviderKind"/>.</summary>

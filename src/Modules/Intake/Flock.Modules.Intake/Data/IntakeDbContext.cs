@@ -18,6 +18,11 @@ public sealed class RequestRecord
 
     public required string RequestedByName { get; set; }
 
+    /// <summary>The team the request is for. Its team leads decide it, and its people hear about what happens to it.</summary>
+    public Guid? TeamId { get; set; }
+
+    public string? TeamName { get; set; }
+
     public DateTimeOffset SubmittedAt { get; set; }
 
     public RequestStatus Status { get; set; }
@@ -99,6 +104,8 @@ public sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options) :
             e.Property(x => x.Justification).HasMaxLength(2000);
             e.Property(x => x.RequestedById).HasMaxLength(330);
             e.Property(x => x.RequestedByName).HasMaxLength(256);
+            e.Property(x => x.TeamName).HasMaxLength(256);
+            e.HasIndex(x => x.TeamId);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.DecidedById).HasMaxLength(330);
             e.Property(x => x.DecidedByName).HasMaxLength(256);

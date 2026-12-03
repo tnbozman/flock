@@ -22,6 +22,7 @@ internal static partial class FlockAuthentication
     public const string Scheme = "flock";
     public const string Unauthenticated = "flock-none";
     public const string AccessToken = "flock-token";
+    public const string Provisioning = "flock-scim";
 
     public static void AddFlockAuthentication(this IServiceCollection services, IdentityProviderRegistry registry)
     {
@@ -29,6 +30,7 @@ internal static partial class FlockAuthentication
         auth.AddPolicyScheme(Scheme, "flock", o => o.ForwardDefaultSelector = context => SelectScheme(context, registry));
         auth.AddScheme<AuthenticationSchemeOptions, UnauthenticatedHandler>(Unauthenticated, null);
         auth.AddScheme<AuthenticationSchemeOptions, AccessTokenHandler>(AccessToken, null);
+        auth.AddScheme<AuthenticationSchemeOptions, ProvisioningTokenHandler>(Provisioning, null);
 
         foreach (var provider in registry.All)
         {
@@ -64,6 +66,9 @@ internal static partial class FlockAuthentication
         {
             authorization.AddPolicy(policy, p => p.RequireClaim(FlockClaimTypes.Role, roles));
         }
+
+        // No role satisfies it: only the provisioning token handler issues this claim.
+        authorization.AddPolicy(FlockPolicies.Provision, p => p.RequireClaim(FlockClaimTypes.ProvisioningToken));
     }
 
     internal static string SelectScheme(HttpContext context, IdentityProviderRegistry registry)
@@ -85,6 +90,12 @@ internal static partial class FlockAuthentication
         if (token.StartsWith(Services.AccessTokenService.TokenPrefix, StringComparison.Ordinal))
         {
             return AccessToken;
+        }
+
+        // A provisioning token is only ever accepted on the SCIM endpoints; anywhere else it is no one.
+        if (token.StartsWith(Services.ProvisioningTokenService.TokenPrefix, StringComparison.Ordinal))
+        {
+            return context.Request.Path.StartsWithSegments(Services.ProvisioningTokenService.ScimPath, StringComparison.OrdinalIgnoreCase) ? Provisioning : Unauthenticated;
         }
 
         var handler = new JsonWebTokenHandler();
@@ -146,7 +157,11 @@ internal sealed class UnauthenticatedHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer";
+
+        // Package managers (NuGet, pip) only send stored credentials after a Basic challenge. The API never
+        // offers Basic: a browser would answer it with its own sign-in prompt.
+        var api = Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || Request.Path.StartsWithSegments("/scim", StringComparison.OrdinalIgnoreCase);
+        Response.Headers.WWWAuthenticate = api ? "Bearer" : new Microsoft.Extensions.Primitives.StringValues(["Bearer", "Basic realm=\"flock\""]);
         return Task.CompletedTask;
     }
 }
@@ -188,35 +203,79 @@ internal sealed class AccessTokenHandler(
     }
 }
 
+/// <summary>
+/// Signs in a SCIM client with a provisioning token. The principal holds no flock role at all, only the
+/// provisioning claim, so it can provision people and teams and do nothing else.
+/// </summary>
+internal sealed class ProvisioningTokenHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    Services.IProvisioningTokenService tokens) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : string.Empty;
+        if (await tokens.ValidateAsync(token, Context.RequestAborted) is not { } id)
+        {
+            return AuthenticateResult.Fail("The provisioning token is unknown, revoked or expired.");
+        }
+
+        var identity = new ClaimsIdentity(Scheme.Name, "name", FlockClaimTypes.Role);
+        identity.AddClaim(new Claim("name", "SCIM provisioning"));
+        identity.AddClaim(new Claim(FlockClaimTypes.ProvisioningToken, id.ToString()));
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Adds flock's own claims (provider, subject, roles, warnings) to a validated principal.</summary>
 internal sealed partial class FlockClaimsTransformation(
     IdentityProviderRegistry registry,
     IEnumerable<IProviderClaimsReader> readers,
+    Data.IUserRepository users,
     ILogger<FlockClaimsTransformation> logger) : IClaimsTransformation
 {
-    public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
+    public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
     {
         if (principal.Identity?.IsAuthenticated != true || principal.HasClaim(c => c.Type == FlockClaimTypes.Provider))
         {
-            return Task.FromResult(principal);
+            return principal;
         }
 
         var provider = registry.FindByIssuer(principal.FindFirst("iss")?.Value);
         if (provider is null)
         {
-            return Task.FromResult(principal);
+            return principal;
         }
 
         var identity = readers.Single(r => r.Kind == provider.Kind).Read(principal, provider);
         var flock = new ClaimsIdentity("flock", "name", FlockClaimTypes.Role);
         flock.AddClaim(new Claim(FlockClaimTypes.Provider, provider.Name));
         flock.AddClaim(new Claim(FlockClaimTypes.Subject, identity.Subject));
-        foreach (var role in RoleMapper.Map(provider, identity.RoleValues))
+
+        // Someone provisioning deactivated keeps a valid token until it expires; flock grants them nothing.
+        var warnings = identity.Warnings.ToList();
+        if (await users.IsDeactivatedAsync(provider.Name, identity.Subject, CancellationToken.None))
         {
-            flock.AddClaim(new Claim(FlockClaimTypes.Role, role));
+            warnings.Add(IdentityWarnings.Deprovisioned);
+        }
+        else
+        {
+            foreach (var role in RoleMapper.Map(provider, identity.RoleValues))
+            {
+                flock.AddClaim(new Claim(FlockClaimTypes.Role, role));
+            }
         }
 
-        foreach (var warning in identity.Warnings)
+        foreach (var warning in warnings)
         {
             flock.AddClaim(new Claim(FlockClaimTypes.Warning, warning));
             LogWarning(logger, provider.Name, identity.Subject, warning);
@@ -224,7 +283,7 @@ internal sealed partial class FlockClaimsTransformation(
 
         var transformed = principal.Clone();
         transformed.AddIdentity(flock);
-        return Task.FromResult(transformed);
+        return transformed;
     }
 
     [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Sign-in by {Subject} from {Provider} raised {Warning}")]

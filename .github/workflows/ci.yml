@@ -79,6 +79,11 @@ jobs:
         run: deploy/e2e/npm-install.sh
       - name: request, review and pip download through the gate
         run: deploy/e2e/pip-install.sh
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: request, review and dotnet restore through the gate
+        run: deploy/e2e/dotnet-restore.sh
       - name: logs
         if: always()
         run: docker compose logs flock keycloak --tail 200

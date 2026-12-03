@@ -1,3 +1,4 @@
+using Flock.BuildingBlocks.Mediator;
 using Flock.Modules.Identity.Contracts;
 using Flock.Modules.Notifications.Contracts;
 using Flock.Modules.Notifications.Data;
@@ -52,6 +53,15 @@ public sealed record RoleAudience(string Role) : Audience
     public override string Key => $"role:{Role}";
 }
 
+/// <summary>
+/// Everyone in a team, or only those in it who hold <see cref="Role"/> (such as the team's leads).
+/// Membership is looked up when people read their notifications, so it follows provisioning.
+/// </summary>
+public sealed record TeamAudience(Guid TeamId, string? Role = null) : Audience
+{
+    public override string Key => Role is null ? $"team:{TeamId}" : $"team:{TeamId}:{Role}";
+}
+
 /// <summary>A notification to raise.</summary>
 public sealed record NotificationDraft(string Kind, string Subject, string Title, string Body, string? Link);
 
@@ -76,6 +86,7 @@ public interface INotificationService
 
 internal sealed partial class NotificationService(
     INotificationRepository repository,
+    ISender sender,
     IOptions<NotificationsOptions> options,
     TimeProvider clock,
     ILogger<NotificationService> logger) : INotificationService
@@ -131,20 +142,30 @@ internal sealed partial class NotificationService(
 
     public async Task<Inbox> InboxAsync(PersonRef person, IReadOnlyCollection<string> roles, CancellationToken cancellationToken)
     {
-        var audiences = Audiences(person, roles);
+        var audiences = await AudiencesAsync(person, roles, cancellationToken);
         var items = await repository.ListAsync(audiences, person.Id, InboxSize, cancellationToken);
         var unread = await repository.CountUnreadAsync(audiences, person.Id, cancellationToken);
         return new Inbox(
             [.. items.Select(i => new NotificationView(i.Notification.Id, i.Notification.Kind, i.Notification.Title, i.Notification.Body, i.Notification.Link,
-                i.Notification.Subject, i.Notification.CreatedAt, i.Read, i.Notification.Audience.StartsWith("role:", StringComparison.Ordinal)))],
+                i.Notification.Subject, i.Notification.CreatedAt, i.Read, !i.Notification.Audience.StartsWith("person:", StringComparison.Ordinal)))],
             unread);
     }
 
-    public Task<int> MarkReadAsync(PersonRef person, IReadOnlyCollection<string> roles, IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken) =>
-        repository.MarkReadAsync(Audiences(person, roles), person.Id, ids, clock.GetUtcNow(), cancellationToken);
+    public async Task<int> MarkReadAsync(PersonRef person, IReadOnlyCollection<string> roles, IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken) =>
+        await repository.MarkReadAsync(await AudiencesAsync(person, roles, cancellationToken), person.Id, ids, clock.GetUtcNow(), cancellationToken);
 
-    private static string[] Audiences(PersonRef person, IReadOnlyCollection<string> roles) =>
-        [new PersonAudience(person.Id).Key, .. roles.Select(r => new RoleAudience(r).Key)];
+    /// <summary>Everything addressed to the person: them, their roles, their teams, and their roles within their teams.</summary>
+    private async Task<string[]> AudiencesAsync(PersonRef person, IReadOnlyCollection<string> roles, CancellationToken cancellationToken)
+    {
+        var teams = await sender.SendAsync(new GetTeamsOf(person.Id), cancellationToken);
+        return
+        [
+            new PersonAudience(person.Id).Key,
+            .. roles.Select(r => new RoleAudience(r).Key),
+            .. teams.Select(t => new TeamAudience(t.Id).Key),
+            .. teams.SelectMany(t => roles.Select(r => new TeamAudience(t.Id, r).Key)),
+        ];
+    }
 
     private static string Clip(string text, int length) => text.Length <= length ? text : text[..(length - 3)] + "...";
 

@@ -7,6 +7,7 @@ using Flock.Modules.Intake;
 using Flock.Modules.Notifications;
 using Flock.Modules.Review;
 using Flock.Providers.Npm;
+using Flock.Providers.NuGet;
 using Flock.Providers.PyPI;
 
 namespace Flock.Host;
@@ -39,5 +40,6 @@ public static class ProviderCatalog
     {
         services.AddNpmProvider(configuration);
         services.AddPyPIProvider(configuration);
+        services.AddNuGetProvider(configuration);
     }
 }

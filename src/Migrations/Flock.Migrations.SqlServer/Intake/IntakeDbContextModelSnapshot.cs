@@ -145,6 +145,13 @@ namespace Flock.Migrations.SqlServer.Intake
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TeamName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("Tier")
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
@@ -158,6 +165,8 @@ namespace Flock.Migrations.SqlServer.Intake
                     b.HasKey("Id");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("TeamId");
 
                     b.ToTable("requests", "intake");
                 });

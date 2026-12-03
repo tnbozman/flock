@@ -17,7 +17,8 @@ public sealed record UserProfile(
     string? Email,
     string Provider,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> Warnings)
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<TeamRef> Teams)
 {
     /// <summary>The policies the person's roles satisfy (see <see cref="FlockPolicies"/>). The web app shows what these allow.</summary>
     public IReadOnlyList<string> Permissions => FlockPolicies.For(Roles);
@@ -65,6 +66,7 @@ internal sealed partial class SignInService(
     IdentityProviderRegistry registry,
     IUserRepository users,
     IAccessTokenRepository tokens,
+    ITeamRepository teams,
     IEventPublisher events,
     TimeProvider clock,
     ILogger<SignInService> logger) : ISignInService
@@ -94,7 +96,8 @@ internal sealed partial class SignInService(
             LogTokensRevoked(logger, revoked, person.Provider, person.Subject);
         }
 
-        return new UserProfile(user.Id, user.DisplayName, user.Email, user.Provider, person.Roles, person.Warnings);
+        var memberOf = user.Active ? await teams.TeamsOfAsync(user.Id, cancellationToken) : [];
+        return new UserProfile(user.Id, user.DisplayName, user.Email, user.Provider, person.Roles, person.Warnings, [.. memberOf.Select(t => new TeamRef(t.Id, t.DisplayName))]);
     }
 
     [LoggerMessage(EventId = 4001, Level = LogLevel.Information, Message = "Registered user {UserId} on first sign-in from {Provider}")]

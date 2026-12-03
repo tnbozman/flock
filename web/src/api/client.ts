@@ -17,6 +17,7 @@ export type TokenSource = () => Promise<string | null>
 export interface Api {
   get<T>(path: string): Promise<T>
   post<T>(path: string, body?: unknown): Promise<T>
+  put<T>(path: string, body: unknown): Promise<T>
   delete(path: string): Promise<void>
 }
 
@@ -45,6 +46,9 @@ export function createApi(token: TokenSource, fetchImpl: typeof fetch = (...args
     },
     async post<T>(path: string, body?: unknown): Promise<T> {
       return (await (await send('POST', path, body ?? {})).json()) as T
+    },
+    async put<T>(path: string, body: unknown): Promise<T> {
+      return (await (await send('PUT', path, body)).json()) as T
     },
     async delete(path: string): Promise<void> {
       await send('DELETE', path)

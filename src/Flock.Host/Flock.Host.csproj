@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Modules\Notifications\Flock.Modules.Notifications\Flock.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Review\Flock.Modules.Review\Flock.Modules.Review.csproj" />
     <ProjectReference Include="..\Providers\Flock.Providers.Npm\Flock.Providers.Npm.csproj" />
+    <ProjectReference Include="..\Providers\Flock.Providers.NuGet\Flock.Providers.NuGet.csproj" />
     <ProjectReference Include="..\Providers\Flock.Providers.PyPI\Flock.Providers.PyPI.csproj" />
     <ProjectReference Include="..\Migrations\Flock.Migrations.Postgres\Flock.Migrations.Postgres.csproj" />
     <ProjectReference Include="..\Migrations\Flock.Migrations.SqlServer\Flock.Migrations.SqlServer.csproj" />

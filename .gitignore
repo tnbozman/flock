@@ -202,6 +202,8 @@ PublishScripts/
 
 # NuGet Packages
 *.nupkg
+# Recorded upstream packages for the NuGet provider tests (tests/fixtures/nuget/README.md).
+!tests/fixtures/nuget/*.nupkg
 # NuGet Symbol Packages
 *.snupkg
 # The packages folder can be ignored because of Package Restore

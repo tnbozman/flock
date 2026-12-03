@@ -33,6 +33,13 @@ public sealed class IdentityModule : IModule
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IAccessTokenRepository, AccessTokenRepository>();
         services.AddScoped<IAccessTokenService, AccessTokenService>();
+        services.AddScoped<ITeamRepository, TeamRepository>();
+        services.AddScoped<IProvisioningTokenRepository, ProvisioningTokenRepository>();
+        services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IProvisioningTokenService, ProvisioningTokenService>();
+        services.AddScoped<IScimService, ScimService>();
         services.AddRequestHandler<GetSignInOrigins, IReadOnlyList<string>, GetSignInOriginsHandler>();
+        services.AddRequestHandler<GetTeamsOf, IReadOnlyList<TeamRef>, GetTeamsOfHandler>();
+        services.AddRequestHandler<GetTeamMembers, IReadOnlyList<PersonRef>, GetTeamMembersHandler>();
     }
 }

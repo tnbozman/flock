@@ -26,6 +26,13 @@ public interface IEcosystemProvider
         GatewayContext context,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A document that describes the gate itself to package managers, such as NuGet's service index.
+    /// It never names or lists a package, so serving it decides nothing. Null when the provider has
+    /// no such document; the default has none.
+    /// </summary>
+    ProviderDocument? GetDocument(DocumentRequest request, GatewayContext context) => null;
+
     /// <summary>Opens the artifact upstream, streaming. The gate verifies its hash while copying.</summary>
     /// <exception cref="UpstreamException">The upstream registry failed or doesn't have the artifact.</exception>
     Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken);
@@ -119,6 +126,15 @@ public sealed record MetadataRequest(string Name, string? Version = null) : Pack
 
 /// <summary>A downloadable artifact (tarball, wheel, nupkg, blob) of one version.</summary>
 public sealed record ArtifactRequest(string Name, string Version, string FileName) : PackageRequest;
+
+/// <summary>
+/// A document about the gate itself (NuGet's <c>v3/index.json</c>), answered by the provider
+/// without asking upstream and without naming any package.
+/// </summary>
+public sealed record DocumentRequest(string Name) : PackageRequest;
+
+/// <summary>A document the provider wrote about the gate, and its media type.</summary>
+public sealed record ProviderDocument(byte[] Content, string ContentType);
 
 /// <summary>Something the gate doesn't serve, such as search or publishing.</summary>
 public sealed record UnsupportedRequest(string Reason) : PackageRequest;

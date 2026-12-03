@@ -55,7 +55,7 @@ public sealed class ReviewController(IReviewService service) : ControllerBase
         var status = result.Error!.Code switch
         {
             ReviewErrors.NotFound => StatusCodes.Status404NotFound,
-            ReviewErrors.OwnRequest => StatusCodes.Status403Forbidden,
+            ReviewErrors.OwnRequest or ReviewErrors.NotYourTeam => StatusCodes.Status403Forbidden,
             ReviewErrors.ReasonRequired or ReviewErrors.InvalidAlternative => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status409Conflict,
         };

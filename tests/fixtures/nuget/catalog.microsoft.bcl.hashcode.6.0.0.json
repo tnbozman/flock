@@ -1,0 +1,101 @@
+{
+ "@id": "https://api.nuget.org/v3/catalog0/data/2026.04.10.00.25.46/microsoft.bcl.hashcode.6.0.0.json",
+ "@type": [
+  "PackageDetails",
+  "catalog:Permalink"
+ ],
+ "authors": "Microsoft",
+ "catalog:commitId": "d8c4a282-af3c-4e26-835a-77753c9f97a0",
+ "catalog:commitTimeStamp": "2026-04-10T00:25:46.4563313Z",
+ "copyright": "\u00a9 Microsoft Corporation. All rights reserved.",
+ "created": "2024-11-12T23:06:59.327Z",
+ "iconFile": "Icon.png",
+ "id": "Microsoft.Bcl.HashCode",
+ "isPrerelease": false,
+ "lastEdited": "2026-04-10T00:18:13.907Z",
+ "licenseExpression": "MIT",
+ "licenseUrl": "https://licenses.nuget.org/MIT",
+ "listed": true,
+ "packageHash": "k0mXL9QMC7IN4nRuAHuLWykH8H/ng04IWmGSj72aqlaHztvyA6NNc90Nipuavy1iqByVwiJVoIDkNH/IlcnfLQ==",
+ "packageHashAlgorithm": "SHA512",
+ "packageSize": 91879,
+ "projectUrl": "https://github.com/dotnet/maintenance-packages",
+ "published": "2024-11-12T23:06:59.327Z",
+ "readmeFile": "PACKAGE.md",
+ "repository": {
+  "@id": "https://api.nuget.org/v3/catalog0/data/2026.04.10.00.25.46/microsoft.bcl.hashcode.6.0.0.json#repository",
+  "commit": "d0c2a5a83211e271826172a6b0510c25a52dbd53",
+  "type": "git",
+  "url": "https://github.com/dotnet/maintenance-packages"
+ },
+ "requireLicenseAcceptance": true,
+ "serviceable": true,
+ "verbatimVersion": "6.0.0",
+ "version": "6.0.0",
+ "packageEntries": [
+  {
+   "fullName": "Microsoft.Bcl.HashCode.nuspec",
+   "name": "Microsoft.Bcl.HashCode.nuspec"
+  },
+  {
+   "fullName": "lib/net462/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/net462/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "lib/net6.0/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/net6.0/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "lib/netstandard2.0/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/netstandard2.0/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "lib/netstandard2.1/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/netstandard2.1/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "Icon.png",
+   "name": "Icon.png"
+  },
+  {
+   "fullName": "PACKAGE.md",
+   "name": "PACKAGE.md"
+  },
+  {
+   "fullName": "buildTransitive/netcoreapp2.0/Microsoft.Bcl.HashCode.targets",
+   "name": "Microsoft.Bcl.HashCode.targets"
+  },
+  {
+   "fullName": "buildTransitive/net6.0/_._",
+   "name": "_._"
+  },
+  {
+   "fullName": "buildTransitive/net462/_._",
+   "name": "_._"
+  },
+  {
+   "fullName": "buildTransitive/net461/Microsoft.Bcl.HashCode.targets",
+   "name": "Microsoft.Bcl.HashCode.targets"
+  },
+  {
+   "fullName": ".signature.p7s",
+   "name": ".signature.p7s"
+  }
+ ]
+}

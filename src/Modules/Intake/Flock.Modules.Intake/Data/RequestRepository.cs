@@ -25,7 +25,7 @@ public interface IRequestRepository
 
     /// <summary>Pending requests holding this version, tracked so <see cref="SaveAsync"/> writes changes to them.</summary>
     /// <summary>Who asked for a version on a request that isn't rejected, with the project each asked for.</summary>
-    Task<IReadOnlyList<(string Id, string Name, string Project)>> ListRequestersAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
+    Task<IReadOnlyList<(string Id, string Name, string Project, Guid? TeamId)>> ListRequestersAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<RequestRecord>> ListPendingWithAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
 
@@ -90,13 +90,13 @@ internal sealed class RequestRepository(IntakeDbContext db) : IRequestRepository
             .Where(r => r.Ecosystem == ecosystem && r.Status == RequestStatus.Pending && r.Items.Any(i => i.Name == name && i.Version == version))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<(string Id, string Name, string Project)>> ListRequestersAsync(string ecosystem, string name, string version, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<(string Id, string Name, string Project, Guid? TeamId)>> ListRequestersAsync(string ecosystem, string name, string version, CancellationToken cancellationToken) =>
         (await db.Requests.AsNoTracking()
             .Where(r => r.Ecosystem == ecosystem && r.Status != RequestStatus.Rejected && r.Items.Any(i => i.Name == name && i.Version == version))
-            .Select(r => new { r.RequestedById, r.RequestedByName, r.Project })
+            .Select(r => new { r.RequestedById, r.RequestedByName, r.Project, r.TeamId })
             .ToListAsync(cancellationToken))
-            .DistinctBy(r => (r.RequestedById, r.Project))
-            .Select(r => (r.RequestedById, r.RequestedByName, r.Project))
+            .DistinctBy(r => (r.RequestedById, r.Project, r.TeamId))
+            .Select(r => (r.RequestedById, r.RequestedByName, r.Project, r.TeamId))
             .ToList();
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);

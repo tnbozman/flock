@@ -20,7 +20,8 @@ namespace Flock.Modules.Intake.Services;
 /// <param name="Project">The project or service that needs it, so reviewers know who is waiting.</param>
 /// <param name="Justification">Why it's needed.</param>
 /// <param name="Lockfile">The lockfile's content, such as <c>package-lock.json</c>.</param>
-public sealed record SubmitRequest(string Ecosystem, string Project, string Justification, string Lockfile);
+/// <param name="TeamId">The team it's for. Needed when the person is in more than one team; taken as theirs when they're in one.</param>
+public sealed record SubmitRequest(string Ecosystem, string Project, string Justification, string Lockfile, Guid? TeamId = null);
 
 /// <summary>Requests to bring package versions into the flock.</summary>
 public interface IRequestService
@@ -65,6 +66,12 @@ internal sealed partial class RequestService(
             return invalid;
         }
 
+        var team = await TeamAsync(request.TeamId, requester, cancellationToken);
+        if (!team.IsSuccess)
+        {
+            return team.Error!;
+        }
+
         var ecosystem = request.Ecosystem.Trim().ToLowerInvariant();
         var read = await sender.SendAsync(new ReadLockfile(ecosystem, request.Lockfile), cancellationToken);
         if (!read.IsSuccess)
@@ -102,6 +109,8 @@ internal sealed partial class RequestService(
             Justification = request.Justification.Trim(),
             RequestedById = requester.Id,
             RequestedByName = requester.Name,
+            TeamId = team.Value?.Id,
+            TeamName = team.Value?.Name,
             SubmittedAt = clock.GetUtcNow(),
             Skipped = string.Join('\n', tree.Skipped),
         };
@@ -137,7 +146,7 @@ internal sealed partial class RequestService(
         if (record.Status == RequestStatus.Pending)
         {
             await events.PublishAsync(EventSource,
-                new RequestSubmitted(record.Id, ecosystem, record.Project, requester.Name, record.ToReviewCount, record.Tier, record.BlockedCount), cancellationToken);
+                new RequestSubmitted(record.Id, ecosystem, record.Project, requester.Name, record.ToReviewCount, record.Tier, record.BlockedCount, record.TeamId), cancellationToken);
 
             // A green tree may have been approved by policy while the event was handled.
             return ToDetail((await repository.GetAsync(record.Id, cancellationToken))!);
@@ -257,7 +266,7 @@ internal sealed partial class RequestService(
 
     public async Task<IReadOnlyList<Requester>> FindRequestersAsync(FindRequesters request, CancellationToken cancellationToken) =>
         [.. (await repository.ListRequestersAsync(request.Ecosystem.ToLowerInvariant(), request.Name, request.Version, cancellationToken))
-            .Select(r => new Requester(r.Id, r.Name, r.Project))];
+            .Select(r => new Requester(r.Id, r.Name, r.Project, r.TeamId))];
 
     public async Task<Result<RequestDetail>> CloseAsync(CloseRequest request, CancellationToken cancellationToken)
     {
@@ -277,6 +286,25 @@ internal sealed partial class RequestService(
     }
 
     public Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken) => repository.ReopenAsync(id, cancellationToken);
+
+    /// <summary>The team a request is for: the one named, which must be the requester's, or their only team.</summary>
+    private async Task<Result<TeamRef?>> TeamAsync(Guid? teamId, PersonRef requester, CancellationToken cancellationToken)
+    {
+        var teams = await sender.SendAsync(new GetTeamsOf(requester.Id), cancellationToken);
+        if (teamId is { } id)
+        {
+            return teams.FirstOrDefault(t => t.Id == id) is { } named
+                ? named
+                : new Error(IntakeErrors.NotInTeam, "You can only ask for packages for a team you're in.");
+        }
+
+        if (teams.Count > 1)
+        {
+            return new Error(IntakeErrors.TeamRequired, $"You're in {teams.Count} teams; say which one this is for ({string.Join(", ", teams.Select(t => t.Name))}).");
+        }
+
+        return Result<TeamRef?>.Success(teams.Count == 1 ? teams[0] : null);
+    }
 
     private static Error? Validate(SubmitRequest request)
     {
@@ -363,7 +391,7 @@ internal sealed partial class RequestService(
 
     private static RequestSummary ToSummary(RequestRecord r) =>
         new(r.Id, r.Ecosystem, r.Project, r.Justification, r.RequestedById, r.RequestedByName, r.SubmittedAt, r.Status, r.TotalCount, r.ToReviewCount, r.BlockedCount,
-            r.Tier, r.NeedsAssessmentCount);
+            r.Tier, r.NeedsAssessmentCount, r.TeamId, r.TeamName);
 
     private static RequestDetail ToDetail(RequestRecord r) =>
         new(

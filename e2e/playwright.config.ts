@@ -33,5 +33,10 @@ export default defineConfig({
     video: process.env.E2E_VIDEO === 'off' ? 'off' : 'retain-on-failure',
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /settings\.spec\.ts/ },
+    // Journeys that change a flock-wide setting run alone, once every other journey has finished,
+    // so no journey sees a policy another one set.
+    { name: 'flock-wide settings', use: { ...devices['Desktop Chrome'] }, testMatch: /settings\.spec\.ts/, dependencies: ['chromium'] },
+  ],
 })

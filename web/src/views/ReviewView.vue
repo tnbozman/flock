@@ -114,7 +114,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               @click="select(request.id)"
             >
               <span class="block font-medium">{{ request.project }}</span>
-              <span class="block text-xs text-surface-500">{{ request.requestedByName }} · {{ ago(request.submittedAt) }}</span>
+              <span class="block text-xs text-surface-500"><template v-if="request.teamName">{{ request.teamName }} · </template>{{ request.requestedByName }} · {{ ago(request.submittedAt) }}</span>
               <span class="mt-1 block text-xs">{{ describeRequest(request) }}</span>
               <Tag v-if="request.blockedCount" severity="danger" value="Blocked" class="mt-1" />
               <Tag v-else-if="request.needsAssessmentCount" severity="danger" value="Needs assessment" class="mt-1" data-test="needs-assessment" />
@@ -129,7 +129,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div class="space-y-1">
           <h2 class="text-lg font-semibold">{{ selected.summary.project }}</h2>
           <p class="text-sm text-surface-500">
-            {{ selected.summary.ecosystem }} · asked by {{ selected.summary.requestedByName }} {{ ago(selected.summary.submittedAt) }} · {{ describeRequest(selected.summary) }}
+            {{ selected.summary.ecosystem }}<template v-if="selected.summary.teamName"> · for {{ selected.summary.teamName }}</template> · asked by {{ selected.summary.requestedByName }} {{ ago(selected.summary.submittedAt) }} · {{ describeRequest(selected.summary) }}
           </p>
           <blockquote class="border-l-4 border-surface-300 pl-3 text-surface-700 dark:border-surface-600 dark:text-surface-200">{{ selected.summary.justification }}</blockquote>
         </div>

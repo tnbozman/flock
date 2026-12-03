@@ -127,7 +127,7 @@ tells the person why, and logs event 4004.
 
 **Licensing.** Signing in and assigning people directly to app roles works on the free tier.
 [Assigning groups to app roles](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal)
-needs Microsoft Entra ID P1 or P2. Provisioning users to flock with SCIM (sprint 7) also needs P1
+needs Microsoft Entra ID P1 or P2. Provisioning people and teams to flock with SCIM ([provisioning.md](provisioning.md)) also needs P1
 or P2.
 
 ### Testing without an Entra ID tenant

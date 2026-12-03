@@ -20,8 +20,8 @@ export const navigation: NavItem[] = [
   { label: 'Advisories', story: 'The sick pen', to: '/advisories', icon: 'pi pi-shield', needs: 'flock.read' },
   { label: 'Insights', story: 'The health of the herd', to: '/insights', icon: 'pi pi-chart-line', needs: 'flock.read', arrives: 9 },
   { label: 'Access tokens', story: 'Keys to the gate', to: '/tokens', icon: 'pi pi-key', needs: 'flock.read' },
-  { label: 'Settings', story: 'Tending the gate', to: '/settings', icon: 'pi pi-cog', needs: 'flock.administer', arrives: 7 },
-  { label: 'Keys and vaults', story: 'The shepherd’s keys', to: '/vault', icon: 'pi pi-lock', needs: 'flock.manage-secrets', arrives: 7 },
+  { label: 'Settings', story: 'Tending the gate', to: '/settings', icon: 'pi pi-cog', needs: 'flock.administer' },
+  { label: 'Keys and vaults', story: 'The shepherd’s keys', to: '/vault', icon: 'pi pi-lock', needs: 'flock.manage-secrets' },
 ]
 
 /** The navigation a person with these permissions can use. No role, no navigation. */

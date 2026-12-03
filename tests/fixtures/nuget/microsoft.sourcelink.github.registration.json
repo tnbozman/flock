@@ -1,0 +1,37 @@
+{
+ "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.sourcelink.github/index.json",
+ "@type": [
+  "catalog:CatalogRoot",
+  "PackageRegistration",
+  "catalog:Permalink"
+ ],
+ "count": 1,
+ "items": [
+  {
+   "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.sourcelink.github/index.json#page/1.0.0-beta-62905-03/11.0.100",
+   "@type": "catalog:CatalogPage",
+   "parent": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.sourcelink.github/index.json",
+   "count": 1,
+   "lower": "11.0.100",
+   "upper": "11.0.100",
+   "items": [
+    {
+     "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.sourcelink.github/11.0.100.json",
+     "@type": "Package",
+     "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.sourcelink.github/11.0.100/microsoft.sourcelink.github.11.0.100.nupkg",
+     "registration": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.sourcelink.github/index.json",
+     "catalogEntry": {
+      "@id": "https://api.nuget.org/v3/catalog0/data/2026.11.10.14.23.55/microsoft.sourcelink.github.11.0.100.json",
+      "@type": "PackageDetails",
+      "authors": "Microsoft",
+      "id": "Microsoft.SourceLink.GitHub",
+      "listed": true,
+      "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.sourcelink.github/11.0.100/microsoft.sourcelink.github.11.0.100.nupkg",
+      "published": "2026-11-10T13:09:09.323+00:00",
+      "version": "11.0.100"
+     }
+    }
+   ]
+  }
+ ]
+}

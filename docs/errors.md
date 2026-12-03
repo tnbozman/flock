@@ -95,6 +95,29 @@ There's no request with that id. Returned as 404.
 
 The request has already been decided. Internal: Review reports it as `review.not-pending`.
 
+## identity.team-not-found
+
+There's no team with that id. Teams come from your identity provider ([provisioning.md](provisioning.md)).
+Returned as 404.
+
+## identity.not-in-team
+
+Only the team's own people (and admins) can see or manage its tokens. Returned as 403.
+
+## intake.team-required
+
+You're in more than one team, so say which one the request is for (`teamId`). Its team leads decide
+it. Returned as 400.
+
+## intake.not-in-team
+
+A request can only be for a team you're in. Returned as 400.
+
+## review.not-your-team
+
+The request is for a team you're not in; that team's leads decide it. Requests with no team can be
+decided by any team lead. Returned as 403.
+
 ## review.not-found
 
 There's no request with that id. Returned as 404.

@@ -1,0 +1,228 @@
+{
+ "@id": "https://api.nuget.org/v3/catalog0/data/2026.11.10.14.23.55/microsoft.sourcelink.github.11.0.100.json",
+ "@type": [
+  "PackageDetails",
+  "catalog:Permalink"
+ ],
+ "authors": "Microsoft",
+ "catalog:commitId": "cf2da737-e016-4e76-a025-1c43f0b82001",
+ "catalog:commitTimeStamp": "2026-11-10T14:23:55.2710079Z",
+ "copyright": "\u00a9 Microsoft Corporation. All rights reserved.",
+ "created": "2026-11-10T13:09:09.323Z",
+ "developmentDependency": true,
+ "iconFile": "Icon.png",
+ "id": "Microsoft.SourceLink.GitHub",
+ "isPrerelease": false,
+ "lastEdited": "2026-11-10T14:23:22.92Z",
+ "licenseExpression": "MIT",
+ "licenseUrl": "https://licenses.nuget.org/MIT",
+ "listed": true,
+ "packageHash": "sfYO2UBL4+g3iN+0szIV8+95XEKuxh3+rzlNeWJe7ljXBe7rxxjI6eAYCFSj1RtYRQrpZJy4J+z69ofyFv7aKw==",
+ "packageHashAlgorithm": "SHA512",
+ "packageSize": 549125,
+ "projectUrl": "https://github.com/dotnet/dotnet",
+ "published": "2026-11-10T13:09:09.323Z",
+ "repository": {
+  "@id": "https://api.nuget.org/v3/catalog0/data/2026.11.10.14.23.55/microsoft.sourcelink.github.11.0.100.json#repository",
+  "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f",
+  "type": "git",
+  "url": "https://github.com/dotnet/dotnet"
+ },
+ "requireLicenseAcceptance": true,
+ "serviceable": true,
+ "verbatimVersion": "11.0.100",
+ "version": "11.0.100",
+ "packageEntries": [
+  {
+   "fullName": "Microsoft.SourceLink.GitHub.nuspec",
+   "name": "Microsoft.SourceLink.GitHub.nuspec"
+  },
+  {
+   "fullName": "Icon.png",
+   "name": "Icon.png"
+  },
+  {
+   "fullName": "LICENSE.txt",
+   "name": "LICENSE.txt"
+  },
+  {
+   "fullName": "build/Microsoft.SourceLink.GitHub.props",
+   "name": "Microsoft.SourceLink.GitHub.props"
+  },
+  {
+   "fullName": "build/Microsoft.SourceLink.GitHub.targets",
+   "name": "Microsoft.SourceLink.GitHub.targets"
+  },
+  {
+   "fullName": "buildMultiTargeting/Microsoft.SourceLink.GitHub.props",
+   "name": "Microsoft.SourceLink.GitHub.props"
+  },
+  {
+   "fullName": "buildMultiTargeting/Microsoft.SourceLink.GitHub.targets",
+   "name": "Microsoft.SourceLink.GitHub.targets"
+  },
+  {
+   "fullName": "tools/net/Microsoft.SourceLink.GitHub.deps.json",
+   "name": "Microsoft.SourceLink.GitHub.deps.json"
+  },
+  {
+   "fullName": "tools/net/Microsoft.SourceLink.GitHub.dll",
+   "name": "Microsoft.SourceLink.GitHub.dll"
+  },
+  {
+   "fullName": "tools/net/Microsoft.SourceLink.GitHub.pdb",
+   "name": "Microsoft.SourceLink.GitHub.pdb"
+  },
+  {
+   "fullName": "tools/net/System.IO.Hashing.dll",
+   "name": "System.IO.Hashing.dll"
+  },
+  {
+   "fullName": "tools/net/cs/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/de/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/es/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/fr/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/it/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/ja/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/ko/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/pl/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/pt-BR/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/ru/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/tr/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/zh-Hans/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/net/zh-Hant/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/Microsoft.SourceLink.GitHub.dll",
+   "name": "Microsoft.SourceLink.GitHub.dll"
+  },
+  {
+   "fullName": "tools/netframework/Microsoft.SourceLink.GitHub.dll.config",
+   "name": "Microsoft.SourceLink.GitHub.dll.config"
+  },
+  {
+   "fullName": "tools/netframework/Microsoft.SourceLink.GitHub.pdb",
+   "name": "Microsoft.SourceLink.GitHub.pdb"
+  },
+  {
+   "fullName": "tools/netframework/System.Buffers.dll",
+   "name": "System.Buffers.dll"
+  },
+  {
+   "fullName": "tools/netframework/System.IO.Hashing.dll",
+   "name": "System.IO.Hashing.dll"
+  },
+  {
+   "fullName": "tools/netframework/System.Memory.dll",
+   "name": "System.Memory.dll"
+  },
+  {
+   "fullName": "tools/netframework/System.Numerics.Vectors.dll",
+   "name": "System.Numerics.Vectors.dll"
+  },
+  {
+   "fullName": "tools/netframework/System.Runtime.CompilerServices.Unsafe.dll",
+   "name": "System.Runtime.CompilerServices.Unsafe.dll"
+  },
+  {
+   "fullName": "tools/netframework/cs/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/de/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/es/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/fr/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/it/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/ja/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/ko/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/pl/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/pt-BR/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/ru/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/tr/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/zh-Hans/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": "tools/netframework/zh-Hant/Microsoft.SourceLink.GitHub.resources.dll",
+   "name": "Microsoft.SourceLink.GitHub.resources.dll"
+  },
+  {
+   "fullName": ".signature.p7s",
+   "name": ".signature.p7s"
+  }
+ ],
+ "tags": [
+  "MSBuild",
+  "Tasks",
+  "GitHub",
+  "source",
+  "link"
+ ]
+}

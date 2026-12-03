@@ -22,8 +22,10 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 6 of the [roadmap](#roadmap). The gate serves **npm** and **PyPI**
-> ([docs/pypi.md](docs/pypi.md)). flock watches its flock on its own: every hour it checks every version
+> **Status:** sprint 7 of the [roadmap](#roadmap). The gate serves **npm**, **PyPI**
+> ([docs/pypi.md](docs/pypi.md)) and **NuGet** ([docs/nuget.md](docs/nuget.md)). Your identity provider sends
+> flock its people and teams over SCIM ([docs/provisioning.md](docs/provisioning.md)); a request belongs to a
+> team, its team leads decide it, and its people hear what happens to what it brought in. flock watches its flock on its own: every hour it checks every version
 > against the malware, known-exploited and critical feeds and quarantines what's severe, and every night
 > its head count finds versions deleted or yanked upstream, the lost sheep. People hear about it in the
 > web app and through webhooks ([docs/notifications.md](docs/notifications.md)). Every requested version
@@ -54,7 +56,7 @@ so nobody has to learn the metaphor to run it.
 
 ## No cache, on purpose
 
-flock never keeps a copy of a package. If npm or PyPI is down, installs wait.
+flock never keeps a copy of a package. If npm, PyPI or nuget.org is down, installs wait.
 If a package is deleted or yanked upstream, it is gone for you too, and that is
 the point: nobody can patch a package that no longer exists, so it doesn't
 belong in your supply chain. flock treats a disappearance as a signal, not
@@ -80,7 +82,7 @@ flock is a .NET 10 **modular monolith**.
 - `web/` is the Vue 3 web app (TypeScript, Tailwind CSS, PrimeVue). The container image
   builds it and the host serves it.
 - Package ecosystems plug into the Gateway as providers (`src/Providers`), packages built only
-  on `Flock.Providers.Sdk`. npm and PyPI are here; NuGet and OCI follow. The host lists them in
+  on `Flock.Providers.Sdk`. npm, PyPI and NuGet are here; OCI follows. The host lists them in
   `ProviderCatalog`, and each gets a route at `/{ecosystem}/`.
 
 The database is EF Core with Postgres by default and SQL Server supported
@@ -109,6 +111,9 @@ Or pip ([docs/pypi.md](docs/pypi.md)), with a personal access token as the passw
 ```sh
 pip config set global.index-url "http://__token__:$token@localhost:8080/pypi/simple/"
 ```
+
+Or dotnet ([docs/nuget.md](docs/nuget.md)): add `http://localhost:8080/nuget/v3/index.json` to
+`nuget.config` with the token as the source's password.
 
 From the command line:
 
@@ -162,6 +167,11 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.Host.Tests` `WatchAndHeadCountTests` | Sprint 6's demo: a new CVE quarantines within the hour and notifies; a yanked version is a lost sheep |
 | `Flock.Modules.Notifications.Tests` | Who hears what, per-person reads, repeats, webhooks and their retries |
 | `deploy/e2e/pip-install.sh` | The real pip: request, review, then `pip download --require-hashes` through the gate with a personal token, run by CI |
+| `Flock.Providers.NuGet.Tests` | The NuGet provider against recorded nuget.org answers (`tests/fixtures/nuget`): flat container, registrations, catalog hashes, build hooks, packages.lock.json |
+| `Flock.Host.Tests` `NuGetGatewayTests` | The provider contract for NuGet through the real host, including the Basic challenge NuGet needs |
+| `Flock.Host.Tests` `ProvisioningTests` | SCIM as Entra ID speaks it: people, groups as teams, deprovisioning, provisioning tokens that open nothing else |
+| `Flock.Host.Tests` `TeamWorkflowTests` | Sprint 7's demo: a request is for a team, its leads decide it and its people hear; the green tier's auto-approval switched off |
+| `deploy/e2e/dotnet-restore.sh` | The real dotnet CLI: request, review, then `dotnet restore` through the gate with a personal token, run by CI |
 | `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh

@@ -7,9 +7,12 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import { describeError } from '../api/client'
 import type { AccessToken, CreatedAccessToken } from '../api/types'
-import { api } from '../auth/useAuth'
+import { api, useAuth } from '../auth/useAuth'
+import TeamTokens from '../components/TeamTokens.vue'
 import { ago } from '../requests'
 
+const auth = useAuth()
+const teams = computed(() => auth.profile.value?.teams ?? [])
 const tokens = ref<AccessToken[]>([])
 const name = ref('')
 const days = ref(30)
@@ -78,7 +81,7 @@ onMounted(load)
     <header class="space-y-1">
       <h1 class="text-2xl font-semibold">Access tokens</h1>
       <p class="text-surface-600 dark:text-surface-300">
-        Keys to the gate for npm on your laptop. A token can only install what's in the flock, lasts at most 90 days, and stops working
+        Keys to the gate for npm, pip and dotnet on your laptop. A token can only install what's in the flock, lasts at most 90 days, and stops working
         if you lose your flock role.
       </p>
     </header>
@@ -134,5 +137,7 @@ npm config set //{{ registry }}:_authToken "{{ created.token }}"</pre>
         </li>
       </ul>
     </section>
+
+    <TeamTokens v-if="teams.length" :teams="teams" />
   </div>
 </template>

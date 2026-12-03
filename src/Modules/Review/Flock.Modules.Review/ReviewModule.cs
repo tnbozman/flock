@@ -23,6 +23,8 @@ public sealed class ReviewModule : IModule
         services.AddOptions<ReviewOptions>().Bind(configuration.GetSection(ReviewOptions.Section));
         services.AddModuleDbContext<ReviewDbContext>(ReviewDbContext.Schema);
         services.AddScoped<IDecisionRepository, DecisionRepository>();
+        services.AddScoped<IReviewSettingsRepository, ReviewSettingsRepository>();
+        services.AddScoped<IReviewSettingsService, ReviewSettingsService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<AutoApproval>();
         services.AddScoped<IIntegrationEventHandler<RequestSubmitted>>(sp => sp.GetRequiredService<AutoApproval>());

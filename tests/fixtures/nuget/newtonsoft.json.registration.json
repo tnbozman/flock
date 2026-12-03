@@ -1,0 +1,18 @@
+{
+ "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/index.json",
+ "@type": [
+  "catalog:CatalogRoot",
+  "PackageRegistration",
+  "catalog:Permalink"
+ ],
+ "count": 1,
+ "items": [
+  {
+   "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/page/10.0.3/13.0.4.json",
+   "@type": "catalog:CatalogPage",
+   "count": 3,
+   "lower": "10.0.3",
+   "upper": "13.0.4"
+  }
+ ]
+}

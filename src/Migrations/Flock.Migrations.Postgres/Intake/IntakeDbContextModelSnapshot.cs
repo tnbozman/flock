@@ -145,6 +145,13 @@ namespace Flock.Migrations.Postgres.Intake
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TeamName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("Tier")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
@@ -158,6 +165,8 @@ namespace Flock.Migrations.Postgres.Intake
                     b.HasKey("Id");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("TeamId");
 
                     b.ToTable("requests", "intake");
                 });

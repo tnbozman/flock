@@ -2,6 +2,7 @@ using Flock.BuildingBlocks.Data;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Providers.Npm;
+using Flock.Providers.NuGet;
 using Flock.Providers.PyPI;
 using Flock.Tests.Fixtures;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -62,6 +63,10 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
                 services.Configure<HttpClientFactoryOptions>(client, o => o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = PyPI));
             }
 
+            // nuget.org's v3 API, played back from recorded answers.
+            services.Configure<HttpClientFactoryOptions>(NuGetProvider.HttpClientName, o =>
+                o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = NuGet));
+
             // OSV, CISA KEV and FIRST EPSS, played back from fixtures/osv.
             foreach (var feed in new[] { "flock-advisories-osv", "flock-advisories-kev", "flock-advisories-epss" })
             {
@@ -78,6 +83,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
 
     /// <summary>What the PyPI provider sees upstream (pypi.org and files.pythonhosted.org). Tests can change its routes.</summary>
     public RecordedUpstream PyPI { get; } = RecordedUpstream.PyPI();
+
+    /// <summary>What the NuGet provider sees upstream (api.nuget.org). Tests can change its routes.</summary>
+    public RecordedUpstream NuGet { get; } = RecordedUpstream.NuGet();
 
     /// <summary>What the Advisories module sees: OSV, KEV and EPSS. Tests can make them fail.</summary>
     public RecordedUpstream Feeds { get; } = RecordedUpstream.Advisories();

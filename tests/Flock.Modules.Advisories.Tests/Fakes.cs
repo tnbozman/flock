@@ -9,6 +9,9 @@ internal sealed class FakeSender : ISender
 {
     private readonly Dictionary<Type, Func<object, object?>> _answers = [];
 
+    // Nobody is in a team unless a test says so.
+    public FakeSender() => Answer<Flock.Modules.Identity.Contracts.GetTeamsOf, IReadOnlyList<Flock.Modules.Identity.Contracts.TeamRef>>(_ => []);
+
     public List<object> Sent { get; } = [];
 
     public FakeSender Answer<TRequest, TResponse>(Func<TRequest, TResponse> answer)

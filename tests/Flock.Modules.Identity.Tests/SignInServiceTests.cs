@@ -31,7 +31,7 @@ public sealed class SignInServiceTests : IAsyncLifetime
     }
 
     private SignInService Service(params IdentityProvider[] providers) =>
-        new(new IdentityProviderRegistry(providers), new UserRepository(_db), new AccessTokenRepository(_db), _events, _clock, NullLogger<SignInService>.Instance);
+        new(new IdentityProviderRegistry(providers), new UserRepository(_db), new AccessTokenRepository(_db), new TeamRepository(_db), _events, _clock, NullLogger<SignInService>.Instance);
 
     private static SignedInPerson Alice(string name = "Alice") =>
         new("keycloak", "kc-123", "alice@example.com", name, [FlockRoles.TeamLead], []);
