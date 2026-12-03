@@ -43,3 +43,9 @@ internal sealed class ReassessOnRiskAccepted(IRequestService service) : IIntegra
     public Task HandleAsync(CloudEvent<RiskAccepted> envelope, CancellationToken cancellationToken) =>
         service.ReassessAsync(envelope.Data, cancellationToken);
 }
+
+internal sealed class FindRequestersHandler(IRequestService service) : IRequestHandler<FindRequesters, IReadOnlyList<Requester>>
+{
+    public Task<IReadOnlyList<Requester>> HandleAsync(FindRequesters request, CancellationToken cancellationToken) =>
+        service.FindRequestersAsync(request, cancellationToken);
+}

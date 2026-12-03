@@ -6,10 +6,10 @@ namespace Flock.Modules.Identity.Tests;
 public sealed class RoleGrantTests
 {
     [Theory]
-    [InlineData(FlockRoles.SuperAdmin, new[] { FlockPolicies.Administer, FlockPolicies.ManageSecrets, FlockPolicies.ReadFlock })]
-    [InlineData(FlockRoles.Admin, new[] { FlockPolicies.Administer, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.SuperAdmin, new[] { FlockPolicies.Administer, FlockPolicies.CountFlock, FlockPolicies.ManageSecrets, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.Admin, new[] { FlockPolicies.Administer, FlockPolicies.CountFlock, FlockPolicies.ReadFlock })]
     [InlineData(FlockRoles.TeamLead, new[] { FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review })]
-    [InlineData(FlockRoles.CyberLead, new[] { FlockPolicies.Assess, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.CyberLead, new[] { FlockPolicies.Assess, FlockPolicies.CountFlock, FlockPolicies.ReadFlock })]
     [InlineData(FlockRoles.Developer, new[] { FlockPolicies.ReadFlock, FlockPolicies.Request })]
     [InlineData(FlockRoles.Reader, new[] { FlockPolicies.ReadFlock })]
     public void Each_role_grants_exactly_its_duties(string role, string[] expected) =>
@@ -31,7 +31,7 @@ public sealed class RoleGrantTests
     public void Roles_combine()
     {
         Assert.Equal(
-            [FlockPolicies.Assess, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review],
+            [FlockPolicies.Assess, FlockPolicies.CountFlock, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review],
             FlockPolicies.For([FlockRoles.TeamLead, FlockRoles.CyberLead]));
     }
 

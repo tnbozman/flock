@@ -18,8 +18,8 @@ public sealed class FlockWatchTests
 
     private FlockWatch Watch(AdvisoriesOptions? options = null)
     {
-        var services = new ServiceCollection().AddScoped<IAdvisoryService>(_ => _scans).BuildServiceProvider();
-        return new FlockWatch(services.GetRequiredService<IServiceScopeFactory>(), _events, Options.Create(options ?? new AdvisoriesOptions()), _clock, NullLogger<FlockWatch>.Instance);
+        var services = new ServiceCollection().AddScoped<IAdvisoryService>(_ => _scans).AddSingleton<Flock.BuildingBlocks.Events.IEventPublisher>(_events).BuildServiceProvider();
+        return new FlockWatch(services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options ?? new AdvisoriesOptions()), _clock, NullLogger<FlockWatch>.Instance);
     }
 
     [Fact]

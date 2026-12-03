@@ -154,6 +154,15 @@ public sealed record ListRequests(RequestStatus? Status) : IRequest<IReadOnlyLis
 /// <summary>Finds the oldest pending request that includes this version for review, if any.</summary>
 public sealed record FindPendingRequest(string Ecosystem, string Name, string Version) : IRequest<Guid?>;
 
+/// <summary>Someone who asked for a version, and on which project.</summary>
+public sealed record Requester(string Id, string Name, string Project);
+
+/// <summary>
+/// Who asked for this version on a request that brought it into the flock (or is still waiting):
+/// the people to tell when it is quarantined or lost. Once teams arrive, their team is told too.
+/// </summary>
+public sealed record FindRequesters(string Ecosystem, string Name, string Version) : IRequest<IReadOnlyList<Requester>>;
+
 /// <summary>
 /// Closes a pending request with a reviewer's outcome. Fails with <see cref="IntakeErrors.NotPending"/>
 /// when someone else decided it first, so a request is decided exactly once.

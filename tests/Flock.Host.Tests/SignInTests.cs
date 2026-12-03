@@ -58,10 +58,10 @@ public sealed class SignInTests(FlockHostFactory factory) : IClassFixture<FlockH
     }
 
     [Theory]
-    [InlineData("flock.super-admin", "flock.administer,flock.manage-secrets,flock.read")]
-    [InlineData("flock.admin", "flock.administer,flock.read")]
+    [InlineData("flock.super-admin", "flock.administer,flock.count,flock.manage-secrets,flock.read")]
+    [InlineData("flock.admin", "flock.administer,flock.count,flock.read")]
     [InlineData("flock.team-lead", "flock.read,flock.request,flock.review")]
-    [InlineData("flock.cyber-lead", "flock.assess,flock.read")]
+    [InlineData("flock.cyber-lead", "flock.assess,flock.count,flock.read")]
     [InlineData("flock.developer", "flock.read,flock.request")]
     public async Task Each_of_the_five_roles_signs_in_from_either_provider_with_its_permissions(string role, string permissions)
     {

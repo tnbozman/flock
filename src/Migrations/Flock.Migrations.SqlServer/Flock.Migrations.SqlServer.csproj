@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\Modules\Catalogue\Flock.Modules.Catalogue\Flock.Modules.Catalogue.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\Flock.Modules.Identity\Flock.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\Modules\Intake\Flock.Modules.Intake\Flock.Modules.Intake.csproj" />
+    <ProjectReference Include="..\..\Modules\Notifications\Flock.Modules.Notifications\Flock.Modules.Notifications.csproj" />
     <ProjectReference Include="..\..\Modules\Review\Flock.Modules.Review\Flock.Modules.Review.csproj" />
   </ItemGroup>
 

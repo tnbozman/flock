@@ -30,6 +30,10 @@
     <Project Path="src/Modules/Intake/Flock.Modules.Intake.Contracts/Flock.Modules.Intake.Contracts.csproj" />
     <Project Path="src/Modules/Intake/Flock.Modules.Intake/Flock.Modules.Intake.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Notifications/">
+    <Project Path="src/Modules/Notifications/Flock.Modules.Notifications.Contracts/Flock.Modules.Notifications.Contracts.csproj" />
+    <Project Path="src/Modules/Notifications/Flock.Modules.Notifications/Flock.Modules.Notifications.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Review/">
     <Project Path="src/Modules/Review/Flock.Modules.Review.Contracts/Flock.Modules.Review.Contracts.csproj" />
     <Project Path="src/Modules/Review/Flock.Modules.Review/Flock.Modules.Review.csproj" />
@@ -48,6 +52,7 @@
     <Project Path="tests/Flock.Modules.Gateway.Tests/Flock.Modules.Gateway.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Identity.Tests/Flock.Modules.Identity.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Intake.Tests/Flock.Modules.Intake.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Notifications.Tests/Flock.Modules.Notifications.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Review.Tests/Flock.Modules.Review.Tests.csproj" />
     <Project Path="tests/Flock.Providers.Npm.Tests/Flock.Providers.Npm.Tests.csproj" />
     <Project Path="tests/Flock.Providers.PyPI.Tests/Flock.Providers.PyPI.Tests.csproj" />

@@ -2,6 +2,7 @@ using Flock.Modules.Advisories.Data;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Identity.Data;
 using Flock.Modules.Intake.Data;
+using Flock.Modules.Notifications.Data;
 using Flock.Modules.Review.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -43,4 +44,9 @@ public sealed class ReviewFactory : IDesignTimeDbContextFactory<ReviewDbContext>
 public sealed class AdvisoriesFactory : IDesignTimeDbContextFactory<AdvisoriesDbContext>
 {
     public AdvisoriesDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<AdvisoriesDbContext>(AdvisoriesDbContext.Schema));
+}
+
+public sealed class NotificationsFactory : IDesignTimeDbContextFactory<NotificationsDbContext>
+{
+    public NotificationsDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<NotificationsDbContext>(NotificationsDbContext.Schema));
 }

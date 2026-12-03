@@ -32,7 +32,6 @@ public interface IFlockWatch
 
 internal sealed partial class FlockWatch(
     IServiceScopeFactory scopes,
-    IEventPublisher events,
     IOptions<AdvisoriesOptions> options,
     TimeProvider clock,
     ILogger<FlockWatch> logger) : IFlockWatch
@@ -83,7 +82,7 @@ internal sealed partial class FlockWatch(
         if (startedFailing)
         {
             LogFailing(logger, scanned.Error!.Message);
-            await events.PublishAsync(AdvisoryService.EventSource, new WatchFailed(scanned.Error.Message, now), cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<IEventPublisher>().PublishAsync(AdvisoryService.EventSource, new WatchFailed(scanned.Error.Message, now), cancellationToken);
         }
     }
 

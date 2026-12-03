@@ -1,0 +1,31 @@
+namespace Flock.Modules.Notifications.Contracts;
+
+/// <summary>
+/// The kinds of notification flock sends. Stable: webhooks filter on them, and each becomes the
+/// CloudEvents type <c>flock.notifications.&lt;kind&gt;.v1</c> when sent to a webhook.
+/// </summary>
+public static class NotificationKinds
+{
+    /// <summary>A version someone asked for was quarantined: a severe advisory affects it.</summary>
+    public const string Quarantined = "quarantined";
+
+    /// <summary>A version someone asked for is a lost sheep: deleted or yanked upstream, so it left the flock.</summary>
+    public const string Lost = "lost";
+
+    /// <summary>A request was approved.</summary>
+    public const string RequestApproved = "request-approved";
+
+    /// <summary>A request was rejected.</summary>
+    public const string RequestRejected = "request-rejected";
+
+    /// <summary>A request is waiting for a team lead, or a red one for a cyber lead's assessment.</summary>
+    public const string RequestWaiting = "request-waiting";
+
+    /// <summary>Upstream now publishes different bytes or hashes for an approved version: possible tampering.</summary>
+    public const string UpstreamChanged = "upstream-changed";
+
+    /// <summary>The hourly watch can't scan the flock because an advisory feed isn't answering.</summary>
+    public const string WatchFailing = "watch-failing";
+
+    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing];
+}

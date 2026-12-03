@@ -7,6 +7,7 @@
     <ProjectReference Include="..\Modules\Identity\Flock.Modules.Identity\Flock.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Gateway\Flock.Modules.Gateway\Flock.Modules.Gateway.csproj" />
     <ProjectReference Include="..\Modules\Intake\Flock.Modules.Intake\Flock.Modules.Intake.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\Flock.Modules.Notifications\Flock.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Review\Flock.Modules.Review\Flock.Modules.Review.csproj" />
     <ProjectReference Include="..\Providers\Flock.Providers.Npm\Flock.Providers.Npm.csproj" />
     <ProjectReference Include="..\Providers\Flock.Providers.PyPI\Flock.Providers.PyPI.csproj" />

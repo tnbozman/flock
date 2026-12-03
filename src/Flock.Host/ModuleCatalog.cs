@@ -4,6 +4,7 @@ using Flock.Modules.Catalogue;
 using Flock.Modules.Gateway;
 using Flock.Modules.Identity;
 using Flock.Modules.Intake;
+using Flock.Modules.Notifications;
 using Flock.Modules.Review;
 using Flock.Providers.Npm;
 using Flock.Providers.PyPI;
@@ -24,6 +25,7 @@ public static class ModuleCatalog
         new IntakeModule(),
         new ReviewModule(),
         new GatewayModule(),
+        new NotificationsModule(),
     ];
 }
 
