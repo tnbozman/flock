@@ -30,6 +30,35 @@ public sealed class RecordedUpstream : HttpMessageHandler
         .Json("/simple/requests/", Fixture("pypi", "requests.json"))
         .Bytes(Six1170WheelPath, File.ReadAllBytes(Fixture("pypi", "six-1.17.0-py2.py3-none-any.whl")));
 
+    /// <summary>
+    /// The recorded nuget.org v3 API: flat container version lists, registrations and catalog leaves
+    /// for Microsoft.Bcl.HashCode (1.1.0, 1.1.1, 6.0.0), Newtonsoft.Json (10.0.3, 13.0.3, 13.0.4; its
+    /// registration page isn't inlined) and Microsoft.SourceLink.GitHub (11.0.100), and HashCode 6.0.0's package.
+    /// </summary>
+    public static RecordedUpstream NuGet()
+    {
+        var upstream = new RecordedUpstream()
+            .Bytes("/v3-flatcontainer/microsoft.bcl.hashcode/6.0.0/microsoft.bcl.hashcode.6.0.0.nupkg", File.ReadAllBytes(Fixture("nuget", "microsoft.bcl.hashcode.6.0.0.nupkg")))
+            .Json("/v3/registration5-gz-semver2/newtonsoft.json/page/10.0.3/13.0.4.json", Fixture("nuget", "newtonsoft.json.registration-page.json"));
+        foreach (var id in new[] { "microsoft.bcl.hashcode", "newtonsoft.json", "microsoft.sourcelink.github" })
+        {
+            upstream
+                .Json($"/v3-flatcontainer/{id}/index.json", Fixture("nuget", $"{id}.versions.json"))
+                .Json($"/v3/registration5-gz-semver2/{id}/index.json", Fixture("nuget", $"{id}.registration.json"));
+        }
+
+        foreach (var leaf in Directory.GetFiles(Fixture("nuget"), "catalog.*.json"))
+        {
+            var id = JsonNode.Parse(File.ReadAllText(leaf))!["@id"]!.GetValue<string>();
+            upstream.Json(new Uri(id).AbsolutePath, leaf);
+        }
+
+        return upstream;
+    }
+
+    /// <summary>The sha512 of Microsoft.Bcl.HashCode 6.0.0's package, as nuget.org's catalog records it.</summary>
+    public const string HashCode600Integrity = "sha512-k0mXL9QMC7IN4nRuAHuLWykH8H/ng04IWmGSj72aqlaHztvyA6NNc90Nipuavy1iqByVwiJVoIDkNH/IlcnfLQ==";
+
     /// <summary>Where files.pythonhosted.org serves six 1.17.0's wheel.</summary>
     public const string Six1170WheelPath = "/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl";
 

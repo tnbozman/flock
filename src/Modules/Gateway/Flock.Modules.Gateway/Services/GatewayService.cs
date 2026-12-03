@@ -52,11 +52,16 @@ internal sealed partial class GatewayService(
         {
             MetadataRequest metadata => await MetadataAsync(provider, metadata, context, cancellationToken),
             ArtifactRequest artifact => await ArtifactAsync(provider, artifact, cancellationToken),
+
+            // A document about the gate itself names no package, so there is nothing to decide.
+            DocumentRequest document => provider.GetDocument(document, context) is { } written
+                ? new ServeMetadata(written.Content, written.ContentType)
+                : new Refused(404, "gateway.unsupported", "Not something flock serves", $"{document.Name} isn't something flock serves for {provider.Ecosystem}."),
             UnsupportedRequest unsupported => new Refused(404, "gateway.unsupported", "Not something flock serves", unsupported.Reason),
             _ => new Refused(404, "gateway.unsupported", "Not something flock serves", "The request wasn't understood."),
         };
 
-        var kind = request switch { MetadataRequest => "metadata", ArtifactRequest => "artifact", _ => "other" };
+        var kind = request switch { MetadataRequest => "metadata", ArtifactRequest => "artifact", DocumentRequest => "document", _ => "other" };
         metrics.Decision(provider.Ecosystem, kind, outcome is Refused refused ? refused.Code : "served");
         return outcome;
     }

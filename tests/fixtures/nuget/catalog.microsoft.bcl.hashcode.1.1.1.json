@@ -1,0 +1,118 @@
+{
+ "@id": "https://api.nuget.org/v3/catalog0/data/2021.01.12.15.12.03/microsoft.bcl.hashcode.1.1.1.json",
+ "@type": [
+  "PackageDetails",
+  "catalog:Permalink"
+ ],
+ "authors": "Microsoft",
+ "catalog:commitId": "e2da6ef6-80fd-4198-8d89-e7caabcd1561",
+ "catalog:commitTimeStamp": "2021-01-12T15:12:03.4825819Z",
+ "copyright": "\u00a9 Microsoft Corporation. All rights reserved.",
+ "created": "2021-01-12T15:08:12.233Z",
+ "frameworkAssemblyGroup": {
+  "@id": "https://api.nuget.org/v3/catalog0/data/2021.01.12.15.12.03/microsoft.bcl.hashcode.1.1.1.json#frameworkassemblygroup/.netframework4.6.1",
+  "assembly": [
+   "mscorlib",
+   "System"
+  ],
+  "targetFramework": ".NETFramework4.6.1"
+ },
+ "iconFile": "Icon.png",
+ "iconUrl": "http://go.microsoft.com/fwlink/?LinkID=288859",
+ "id": "Microsoft.Bcl.HashCode",
+ "isPrerelease": false,
+ "lastEdited": "2021-01-12T15:10:40.503Z",
+ "licenseExpression": "MIT",
+ "licenseUrl": "https://licenses.nuget.org/MIT",
+ "listed": true,
+ "minClientVersion": "2.12",
+ "packageHash": "UMESB/MTHGSZ1lc9M8CVHt7NupRLzQh2K1qRK5pMnNOETUx/4ZaGwhliM2XW93QIGKglIAzkV1sUwHmx9/xvPg==",
+ "packageHashAlgorithm": "SHA512",
+ "packageSize": 104231,
+ "projectUrl": "https://github.com/dotnet/corefx",
+ "published": "2021-01-12T15:08:12.233Z",
+ "releaseNotes": "https://go.microsoft.com/fwlink/?LinkID=799421",
+ "requireLicenseAcceptance": false,
+ "serviceable": "true",
+ "title": "Microsoft.Bcl.HashCode",
+ "verbatimVersion": "1.1.1",
+ "version": "1.1.1",
+ "packageEntries": [
+  {
+   "fullName": "Microsoft.Bcl.HashCode.nuspec",
+   "name": "Microsoft.Bcl.HashCode.nuspec"
+  },
+  {
+   "fullName": "LICENSE.TXT",
+   "name": "LICENSE.TXT"
+  },
+  {
+   "fullName": "THIRD-PARTY-NOTICES.TXT",
+   "name": "THIRD-PARTY-NOTICES.TXT"
+  },
+  {
+   "fullName": "version.txt",
+   "name": "version.txt"
+  },
+  {
+   "fullName": "useSharedDesignerContext.txt",
+   "name": "useSharedDesignerContext.txt"
+  },
+  {
+   "fullName": "Icon.png",
+   "name": "Icon.png"
+  },
+  {
+   "fullName": "lib/net461/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/net461/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "lib/netcoreapp2.1/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/netcoreapp2.1/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "lib/netstandard2.0/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/netstandard2.0/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "lib/netstandard2.1/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "lib/netstandard2.1/Microsoft.Bcl.HashCode.xml",
+   "name": "Microsoft.Bcl.HashCode.xml"
+  },
+  {
+   "fullName": "ref/net461/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "ref/netcoreapp2.1/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "ref/netstandard2.0/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": "ref/netstandard2.1/Microsoft.Bcl.HashCode.dll",
+   "name": "Microsoft.Bcl.HashCode.dll"
+  },
+  {
+   "fullName": ".signature.p7s",
+   "name": ".signature.p7s"
+  }
+ ]
+}

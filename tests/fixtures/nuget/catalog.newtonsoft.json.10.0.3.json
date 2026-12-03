@@ -1,0 +1,122 @@
+{
+ "@id": "https://api.nuget.org/v3/catalog0/data/2022.12.08.16.43.03/newtonsoft.json.10.0.3.json",
+ "@type": [
+  "PackageDetails",
+  "catalog:Permalink"
+ ],
+ "authors": "James Newton-King",
+ "catalog:commitId": "0e847b40-06dc-481b-9dee-fd9e9991bee8",
+ "catalog:commitTimeStamp": "2022-12-08T16:43:03.7673271Z",
+ "copyright": "Copyright \u00a9 James Newton-King 2008",
+ "created": "2017-06-18T02:10:29.603Z",
+ "iconUrl": "https://www.newtonsoft.com/content/images/nugeticon.png",
+ "id": "Newtonsoft.Json",
+ "isPrerelease": false,
+ "lastEdited": "2022-12-08T16:42:44.683Z",
+ "licenseUrl": "https://raw.github.com/JamesNK/Newtonsoft.Json/master/LICENSE.md",
+ "listed": true,
+ "minClientVersion": "2.12",
+ "packageHash": "MoATFm6YJyk5OdqDdxDWfKe5dkY3Cygu0wrpKPH/LbWtMmSuD/3G/JIInt9sIJN7hKQOFYCIb2UjLc2vO5byQQ==",
+ "packageHashAlgorithm": "SHA512",
+ "packageSize": 2076432,
+ "projectUrl": "https://www.newtonsoft.com/json",
+ "published": "2017-06-18T02:10:29.603Z",
+ "repository": "",
+ "requireLicenseAcceptance": false,
+ "title": "Json.NET",
+ "verbatimVersion": "10.0.3",
+ "version": "10.0.3",
+ "packageEntries": [
+  {
+   "fullName": "Newtonsoft.Json.nuspec",
+   "name": "Newtonsoft.Json.nuspec"
+  },
+  {
+   "fullName": "lib/netstandard1.3/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/netstandard1.3/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/netstandard1.0/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/netstandard1.0/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/net45/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/net45/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/net40/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/net40/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/net35/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/net35/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/net20/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/net20/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/portable-net45%2Bwin8%2Bwp8%2Bwpa81/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/portable-net45%2Bwin8%2Bwp8%2Bwpa81/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "lib/portable-net40%2Bsl5%2Bwin8%2Bwp8%2Bwpa81/Newtonsoft.Json.dll",
+   "name": "Newtonsoft.Json.dll"
+  },
+  {
+   "fullName": "lib/portable-net40%2Bsl5%2Bwin8%2Bwp8%2Bwpa81/Newtonsoft.Json.xml",
+   "name": "Newtonsoft.Json.xml"
+  },
+  {
+   "fullName": "LICENSE.md",
+   "name": "LICENSE.md"
+  },
+  {
+   "fullName": "tools/install.ps1",
+   "name": "install.ps1"
+  },
+  {
+   "fullName": ".signature.p7s",
+   "name": ".signature.p7s"
+  }
+ ],
+ "tags": [
+  "json"
+ ],
+ "vulnerabilities": [
+  {
+   "@id": "https://api.nuget.org/v3/catalog0/data/2022.12.08.16.43.03/newtonsoft.json.10.0.3.json#vulnerability/GitHub/183985",
+   "@type": "Vulnerability",
+   "advisoryUrl": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+   "severity": "2"
+  }
+ ]
+}

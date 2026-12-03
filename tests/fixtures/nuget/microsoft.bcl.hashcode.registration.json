@@ -1,0 +1,69 @@
+{
+ "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/index.json",
+ "@type": [
+  "catalog:CatalogRoot",
+  "PackageRegistration",
+  "catalog:Permalink"
+ ],
+ "count": 1,
+ "items": [
+  {
+   "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/index.json#page/1.0.0-preview6.19259.10/6.0.0",
+   "@type": "catalog:CatalogPage",
+   "parent": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/index.json",
+   "count": 3,
+   "lower": "1.1.0",
+   "upper": "6.0.0",
+   "items": [
+    {
+     "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/1.1.0.json",
+     "@type": "Package",
+     "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/1.1.0/microsoft.bcl.hashcode.1.1.0.nupkg",
+     "registration": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/index.json",
+     "catalogEntry": {
+      "@id": "https://api.nuget.org/v3/catalog0/data/2019.12.03.16.41.46/microsoft.bcl.hashcode.1.1.0.json",
+      "@type": "PackageDetails",
+      "authors": "Microsoft",
+      "id": "Microsoft.Bcl.HashCode",
+      "listed": true,
+      "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/1.1.0/microsoft.bcl.hashcode.1.1.0.nupkg",
+      "published": "2019-12-03T16:39:28.84+00:00",
+      "version": "1.1.0"
+     }
+    },
+    {
+     "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/1.1.1.json",
+     "@type": "Package",
+     "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/1.1.1/microsoft.bcl.hashcode.1.1.1.nupkg",
+     "registration": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/index.json",
+     "catalogEntry": {
+      "@id": "https://api.nuget.org/v3/catalog0/data/2021.01.12.15.12.03/microsoft.bcl.hashcode.1.1.1.json",
+      "@type": "PackageDetails",
+      "authors": "Microsoft",
+      "id": "Microsoft.Bcl.HashCode",
+      "listed": true,
+      "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/1.1.1/microsoft.bcl.hashcode.1.1.1.nupkg",
+      "published": "2021-01-12T15:08:12.233+00:00",
+      "version": "1.1.1"
+     }
+    },
+    {
+     "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/6.0.0.json",
+     "@type": "Package",
+     "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/6.0.0/microsoft.bcl.hashcode.6.0.0.nupkg",
+     "registration": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.bcl.hashcode/index.json",
+     "catalogEntry": {
+      "@id": "https://api.nuget.org/v3/catalog0/data/2026.04.10.00.25.46/microsoft.bcl.hashcode.6.0.0.json",
+      "@type": "PackageDetails",
+      "authors": "Microsoft",
+      "id": "Microsoft.Bcl.HashCode",
+      "listed": true,
+      "packageContent": "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/6.0.0/microsoft.bcl.hashcode.6.0.0.nupkg",
+      "published": "2024-11-12T23:06:59.327+00:00",
+      "version": "6.0.0"
+     }
+    }
+   ]
+  }
+ ]
+}

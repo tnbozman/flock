@@ -146,7 +146,11 @@ internal sealed class UnauthenticatedHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer";
+
+        // Package managers (NuGet, pip) only send stored credentials after a Basic challenge. The API never
+        // offers Basic: a browser would answer it with its own sign-in prompt.
+        var api = Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || Request.Path.StartsWithSegments("/scim", StringComparison.OrdinalIgnoreCase);
+        Response.Headers.WWWAuthenticate = api ? "Bearer" : new Microsoft.Extensions.Primitives.StringValues(["Bearer", "Basic realm=\"flock\""]);
         return Task.CompletedTask;
     }
 }
