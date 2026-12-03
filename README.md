@@ -207,6 +207,7 @@ images to GHCR with an SBOM and build provenance.
 | 8 | OCI images, fix paths, and running many replicas |
 | 9 | Java and Maven |
 | 10 | Insights and v1.0 |
+| 11 | Long-term maintenance: nightly live provider tests, upstream change watch, Claude auto-fix PRs, weekly security innovation scan |
 
 ## License
 
