@@ -80,3 +80,45 @@ jobs:
       - name: logs
         if: always()
         run: docker compose logs flock keycloak --tail 200
+
+  journeys:
+    # Sprint 5: every role's main journeys in a real browser, against the whole stack (docs/e2e.md).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: start flock, Postgres, Keycloak and the upstream double
+        run: docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: install the journey suite
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: type check
+        working-directory: e2e
+        run: npm run typecheck
+      - name: journeys
+        working-directory: e2e
+        run: npx playwright test
+      - name: report (open index.html, or `npx playwright show-report` on the unzipped folder)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journeys-report
+          path: e2e/playwright-report
+          retention-days: 14
+      - name: traces, screenshots and video of failed journeys
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journeys-failures
+          path: e2e/test-results
+          retention-days: 14
+      - name: logs
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.e2e.yaml logs flock keycloak upstream --tail 300

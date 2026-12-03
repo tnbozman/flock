@@ -22,6 +22,14 @@ updates:
       vue: {patterns: ["vue", "vue-router", "@vue/*", "vue-tsc", "@vitejs/plugin-vue"]}
       primevue: {patterns: ["primevue", "@primeuix/*", "primeicons"]}
       build: {patterns: ["vite", "vitest", "tailwindcss", "@tailwindcss/*", "typescript", "jsdom"]}
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule: {interval: weekly}
+    cooldown: {default-days: 14}
+    ignore:
+      - {dependency-name: typescript, update-types: ["version-update:semver-major"]}
+    groups:
+      playwright: {patterns: ["@playwright/*", "@types/node", "typescript"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
