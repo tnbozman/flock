@@ -26,6 +26,7 @@ export const grantedBy: Record<Permission, string[]> = {
   'flock.request': ['flock.developer', 'flock.team-lead'],
   'flock.review': ['flock.team-lead'],
   'flock.assess': ['flock.cyber-lead'],
+  'flock.count': ['flock.cyber-lead', 'flock.admin', 'flock.super-admin'],
   'flock.administer': ['flock.admin', 'flock.super-admin'],
   'flock.manage-secrets': ['flock.super-admin'],
 }

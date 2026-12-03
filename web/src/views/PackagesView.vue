@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
@@ -11,8 +12,10 @@ import { api } from '../auth/useAuth'
 import { packageStates } from '../packageStates'
 import { ago } from '../requests'
 
-const text = ref('')
-const state = ref<PackageState | null>(null)
+const route = useRoute()
+const states: PackageState[] = ['Approved', 'Rejected', 'Quarantined', 'MissingUpstream']
+const text = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const state = ref<PackageState | null>(states.find((s) => s === route.query.state) ?? null)
 const versions = ref<PackageVersionView[]>([])
 const problem = ref<string | null>(null)
 const loading = ref(false)
@@ -20,7 +23,7 @@ const loading = ref(false)
 const opened = ref<{ ecosystem: string; name: string } | null>(null)
 const history = ref<HistoryEntry[]>([])
 
-const stateOptions = (['Approved', 'Rejected', 'Quarantined', 'MissingUpstream'] as PackageState[]).map((value) => ({
+const stateOptions = states.map((value) => ({
   value,
   label: packageStates[value].label,
 }))

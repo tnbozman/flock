@@ -3,7 +3,8 @@ import { flushPromises } from '@vue/test-utils'
 import AdvisoriesView from './AdvisoriesView.vue'
 import { fakeFetch, render } from '../testing/fakeFetch'
 import { useAuth } from '../auth/useAuth'
-import type { Advisory, Assessment, Permission, VersionAdvisories } from '../api/types'
+import type { Advisory, Assessment, HeadCountResult, Permission, VersionAdvisories, WatchStatus } from '../api/types'
+import { problem } from '../testing/fakeFetch'
 
 const purl = 'pkg:npm/left-pad@1.1.3'
 
@@ -142,5 +143,84 @@ describe('advisories', () => {
     expect(wrapper.find('[data-test=scan-result]').text()).toContain('1 quarantined')
     expect(wrapper.find('[data-test=assessments]').text()).toContain('not reachable')
     wrapper.unmount()
+  })
+
+  describe('watching the flock', () => {
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const watching: WatchStatus = {
+      enabled: true,
+      interval: '01:00:00',
+      lastRunAt: hourAgo,
+      lastResult: { checked: 12, affected: [], quarantined: 1 },
+    }
+    const counted: HeadCountResult = {
+      startedAt: hourAgo,
+      finishedAt: hourAgo,
+      by: 'the nightly head count',
+      checked: 40,
+      lost: ['pkg:pypi/requests@2.32.3'],
+      changed: [],
+      unreachable: [],
+    }
+
+    it('shows when the watch last looked and what the last head count found', async () => {
+      signIn('flock.read')
+      fakeFetch({ ...answers({ name: 'left-pad', version: '1.1.3', advisories: [] }), 'GET /api/v1/advisories/watch': watching, 'GET /api/v1/head-count': counted })
+      const { wrapper } = await render(AdvisoriesView)
+
+      expect(wrapper.find('[data-test=watch-status]').text()).toContain('Every hour')
+      expect(wrapper.find('[data-test=watch-status]').text()).toContain('12 checked, 1 quarantined')
+      expect(wrapper.find('[data-test=head-count]').text()).toContain('40 checked, 1 lost')
+      expect(wrapper.find('[data-test=lost]').text()).toContain('pkg:pypi/requests@2.32.3')
+      expect(wrapper.find('[data-test=count]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('says when a feed is failing, and when no head count has run', async () => {
+      signIn('flock.read')
+      fakeFetch({
+        ...answers({ name: 'left-pad', version: '1.1.3', advisories: [] }),
+        'GET /api/v1/advisories/watch': { ...watching, failingSince: hourAgo, failure: 'OSV answered 503.' },
+        'GET /api/v1/head-count': undefined,
+      })
+      const { wrapper } = await render(AdvisoriesView)
+
+      expect(wrapper.find('[data-test=watch-failing]').text()).toContain('OSV answered 503.')
+      expect(wrapper.find('[data-test=head-count]').text()).toContain('None since flock started')
+      wrapper.unmount()
+    })
+
+    it('lets someone who may count the flock count it now', async () => {
+      signIn('flock.read', 'flock.count')
+      const calls = fakeFetch({
+        ...answers({ name: 'left-pad', version: '1.1.3', advisories: [] }),
+        'GET /api/v1/advisories/watch': watching,
+        'GET /api/v1/head-count': undefined,
+        'POST /api/v1/head-count': { ...counted, by: 'Ada Admin' },
+      })
+      const { wrapper } = await render(AdvisoriesView)
+
+      await wrapper.find('[data-test=count]').trigger('click')
+      await flushPromises()
+
+      expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v1/head-count')).toBe(true)
+      expect(wrapper.find('[data-test=head-count]').text()).toContain('by Ada Admin')
+      wrapper.unmount()
+    })
+
+    it('shows why a head count was refused', async () => {
+      signIn('flock.read', 'flock.count')
+      fakeFetch({
+        ...answers({ name: 'left-pad', version: '1.1.3', advisories: [] }),
+        'POST /api/v1/head-count': problem(409, 'A head count is already running'),
+      })
+      const { wrapper } = await render(AdvisoriesView)
+
+      await wrapper.find('[data-test=count]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test=count-problem]').text()).toContain('already running')
+      wrapper.unmount()
+    })
   })
 })

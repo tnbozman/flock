@@ -39,7 +39,9 @@ export function createApi(token: TokenSource, fetchImpl: typeof fetch = (...args
 
   return {
     async get<T>(path: string): Promise<T> {
-      return (await (await send('GET', path)).json()) as T
+      const response = await send('GET', path)
+      // 204: there's nothing yet, such as a head count that hasn't run.
+      return (response.status === 204 ? null : await response.json()) as T
     },
     async post<T>(path: string, body?: unknown): Promise<T> {
       return (await (await send('POST', path, body ?? {})).json()) as T

@@ -8,7 +8,7 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import Textarea from 'primevue/textarea'
 import { describeError } from '../api/client'
-import type { Assessment, PackageVersionView, ScanResult, VersionAdvisories } from '../api/types'
+import type { Assessment, HeadCountResult, PackageVersionView, ScanResult, VersionAdvisories, WatchStatus } from '../api/types'
 import { api, useAuth } from '../auth/useAuth'
 import { looksLikePurl } from '../packageStates'
 import { ago } from '../requests'
@@ -16,6 +16,7 @@ import { ago } from '../requests'
 const { can } = useAuth()
 const route = useRoute()
 const canAssess = computed(() => can('flock.assess'))
+const canCount = computed(() => can('flock.count'))
 
 const quarantined = ref<PackageVersionView[]>([])
 const assessments = ref<Assessment[]>([])
@@ -36,11 +37,48 @@ const recorded = ref<Assessment | null>(null)
 const scanning = ref(false)
 const scan = ref<ScanResult | null>(null)
 
+const watch = ref<WatchStatus | null>(null)
+const headCount = ref<HeadCountResult | null>(null)
+const counting = ref(false)
+const countProblem = ref<string | null>(null)
+
 const acceptable = computed(() => checked.value?.result.advisories.filter((a) => !a.malicious) ?? [])
 const malware = computed(() => checked.value?.result.advisories.some((a) => a.malicious) ?? false)
 
 function percent(epss: number): string {
   return `${Math.round(epss * 100)}%`
+}
+
+/** "01:00:00" reads as "hour"; "00:15:00" as "15 minutes". */
+function every(interval: string): string {
+  const [h = '0', m = '0'] = interval.replace(/^\d+\./, '').split(':')
+  const hours = Number(h)
+  const minutes = Number(m)
+  if (hours === 1 && minutes === 0) return 'hour'
+  if (hours > 1 && minutes === 0) return `${hours} hours`
+  return `${hours * 60 + minutes} minutes`
+}
+
+async function loadWatch() {
+  // Both are background facts: if they can't be read, the rest of the page still works.
+  const [status, count] = await Promise.allSettled([
+    api.get<WatchStatus>('/api/v1/advisories/watch'),
+    api.get<HeadCountResult | null>('/api/v1/head-count'),
+  ])
+  if (status.status === 'fulfilled') watch.value = status.value
+  if (count.status === 'fulfilled') headCount.value = count.value
+}
+
+async function countFlock() {
+  counting.value = true
+  countProblem.value = null
+  try {
+    headCount.value = await api.post<HeadCountResult>('/api/v1/head-count')
+  } catch (error) {
+    countProblem.value = describeError(error)
+  } finally {
+    counting.value = false
+  }
 }
 
 function day(iso: string): string {
@@ -126,7 +164,7 @@ async function scanFlock() {
 }
 
 onMounted(async () => {
-  await loadPen()
+  await Promise.all([loadPen(), loadWatch()])
   if (purl.value) await check()
 })
 </script>
@@ -149,6 +187,61 @@ onMounted(async () => {
       Checked {{ scan.checked }} {{ scan.checked === 1 ? 'version' : 'versions' }}: {{ scan.affected.length }} with advisories,
       {{ scan.quarantined }} quarantined just now.
     </Message>
+
+    <section class="space-y-3 rounded-xl border border-surface-200 p-4 dark:border-surface-800" aria-labelledby="watch-heading" data-test="watch">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1">
+          <h2 id="watch-heading" class="text-lg font-semibold">Watching the flock</h2>
+          <p class="text-sm text-surface-600 dark:text-surface-300">
+            The watch checks every version against the malware, known-exploited and critical feeds on its own. Each night the head count looks for every
+            approved version upstream; one that's gone is a lost sheep and leaves the flock.
+          </p>
+        </div>
+        <Button
+          v-if="canCount"
+          label="Count the flock now"
+          icon="pi pi-list-check"
+          severity="secondary"
+          :loading="counting"
+          data-test="count"
+          @click="countFlock"
+        />
+      </div>
+      <div class="grid gap-3 text-sm sm:grid-cols-2">
+        <div data-test="watch-status">
+          <div class="font-medium">The watch</div>
+          <template v-if="watch">
+            <p v-if="!watch.enabled" class="text-surface-500">Off. Advisories are only checked when someone scans.</p>
+            <template v-else>
+              <p v-if="watch.failure" class="text-red-700 dark:text-red-300" data-test="watch-failing">
+                Failing since {{ ago(watch.failingSince ?? '') }}: {{ watch.failure }}
+              </p>
+              <p v-else-if="watch.lastRunAt && watch.lastResult">
+                Every {{ every(watch.interval) }}. Last looked {{ ago(watch.lastRunAt) }}: {{ watch.lastResult.checked }} checked,
+                {{ watch.lastResult.quarantined }} quarantined.
+              </p>
+              <p v-else class="text-surface-500">Every {{ every(watch.interval) }}. Its first round hasn't run yet.</p>
+            </template>
+          </template>
+          <p v-else class="text-surface-500">Not known.</p>
+        </div>
+        <div data-test="head-count">
+          <div class="font-medium">The last head count</div>
+          <template v-if="headCount">
+            <p>
+              {{ ago(headCount.finishedAt) }} by {{ headCount.by }}: {{ headCount.checked }} checked, {{ headCount.lost.length }} lost,
+              {{ headCount.changed.length }} changed, {{ headCount.unreachable.length }} unreachable.
+            </p>
+            <p v-if="headCount.halted" class="text-amber-700 dark:text-amber-300" data-test="head-count-halted">{{ headCount.halted }}</p>
+            <ul v-if="headCount.lost.length" class="mt-1 space-y-0.5" data-test="lost">
+              <li v-for="lost in headCount.lost" :key="lost" class="font-mono text-xs">{{ lost }}</li>
+            </ul>
+          </template>
+          <p v-else class="text-surface-500">None since flock started.</p>
+        </div>
+      </div>
+      <Message v-if="countProblem" severity="error" :closable="false" data-test="count-problem">{{ countProblem }}</Message>
+    </section>
 
     <section class="space-y-3" aria-labelledby="check-heading">
       <h2 id="check-heading" class="text-lg font-semibold">Check a version</h2>

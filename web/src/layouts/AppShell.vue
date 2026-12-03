@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import Drawer from 'primevue/drawer'
 import FlockMark from '../components/FlockMark.vue'
 import NavList from '../components/NavList.vue'
+import NotificationBell from '../components/NotificationBell.vue'
 import { useAuth } from '../auth/useAuth'
 import { visibleNavigation } from '../nav'
 
@@ -41,6 +42,7 @@ const initials = computed(() =>
         <Button icon="pi pi-bars" text rounded aria-label="Open navigation" class="lg:hidden" @click="menuOpen = true" />
         <RouterLink to="/" class="lg:hidden"><FlockMark /></RouterLink>
         <div class="ml-auto flex items-center gap-3">
+          <NotificationBell v-if="auth.permissions.value.includes('flock.read')" />
           <div class="hidden text-right text-sm sm:block">
             <div class="font-medium" data-test="user-name">{{ auth.profile.value?.displayName }}</div>
             <div class="text-surface-500">{{ auth.profile.value?.email }}</div>

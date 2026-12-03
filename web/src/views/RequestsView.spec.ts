@@ -49,6 +49,32 @@ describe('requests', () => {
     wrapper.unmount()
   })
 
+  it('sends a hashed requirements.txt for PyPI', async () => {
+    const created = detail()
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': created })
+    const { wrapper } = await render(RequestsView)
+    const requirements = 'six==1.17.0 \\\n    --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274\n'
+
+    const pypi = wrapper.findAll('[data-test=ecosystem] button').find((b) => b.text() === 'PyPI')!
+    await pypi.trigger('click')
+    expect(wrapper.find('label[for=lockfile]').text()).toBe('requirements.txt')
+    expect(wrapper.find('[data-test=how]').text()).toContain('--generate-hashes')
+
+    await wrapper.find('#project').setValue('data-jobs')
+    await wrapper.find('#justification').setValue('Python 2 and 3 compatibility.')
+    await wrapper.find('#lockfile-text').setValue(requirements)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      ecosystem: 'pypi',
+      project: 'data-jobs',
+      justification: 'Python 2 and 3 compatibility.',
+      lockfile: requirements,
+    })
+    wrapper.unmount()
+  })
+
   it('asks for everything before sending', async () => {
     const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [] })
     const { wrapper } = await render(RequestsView)
