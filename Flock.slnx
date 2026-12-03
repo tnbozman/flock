@@ -18,6 +18,14 @@
     <Project Path="src/Modules/Identity/Flock.Modules.Identity.Contracts/Flock.Modules.Identity.Contracts.csproj" />
     <Project Path="src/Modules/Identity/Flock.Modules.Identity/Flock.Modules.Identity.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Intake/">
+    <Project Path="src/Modules/Intake/Flock.Modules.Intake.Contracts/Flock.Modules.Intake.Contracts.csproj" />
+    <Project Path="src/Modules/Intake/Flock.Modules.Intake/Flock.Modules.Intake.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Review/">
+    <Project Path="src/Modules/Review/Flock.Modules.Review.Contracts/Flock.Modules.Review.Contracts.csproj" />
+    <Project Path="src/Modules/Review/Flock.Modules.Review/Flock.Modules.Review.csproj" />
+  </Folder>
   <Folder Name="/src/Providers/">
     <Project Path="src/Providers/Flock.Providers.Npm/Flock.Providers.Npm.csproj" />
     <Project Path="src/Providers/Flock.Providers.Sdk/Flock.Providers.Sdk.csproj" />
@@ -29,6 +37,8 @@
     <Project Path="tests/Flock.Modules.Catalogue.Tests/Flock.Modules.Catalogue.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Gateway.Tests/Flock.Modules.Gateway.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Identity.Tests/Flock.Modules.Identity.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Intake.Tests/Flock.Modules.Intake.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Review.Tests/Flock.Modules.Review.Tests.csproj" />
     <Project Path="tests/Flock.Providers.Npm.Tests/Flock.Providers.Npm.Tests.csproj" />
   </Folder>
 </Solution>

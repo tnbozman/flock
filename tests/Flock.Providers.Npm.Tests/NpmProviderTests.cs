@@ -135,4 +135,36 @@ public sealed class NpmProviderTests
 
         Assert.Equal(expected, ex.Failure);
     }
+
+    [Fact]
+    public async Task Upstream_integrities_come_from_one_packument_fetch()
+    {
+        var upstream = RecordedUpstream.Npm();
+
+        var hashes = await Provider(upstream).GetUpstreamIntegritiesAsync("left-pad", ["1.3.0", "1.2.0", "9.9.9"], CancellationToken.None);
+
+        Assert.Equal(RecordedUpstream.LeftPad130Integrity, hashes["1.3.0"]!.ToString());
+        Assert.StartsWith("sha512-OQadpCyF", hashes["1.2.0"]!.ToString(), StringComparison.Ordinal);
+        Assert.Null(hashes["9.9.9"]);
+        Assert.Single(upstream.Requests, "/left-pad");
+    }
+
+    [Fact]
+    public async Task Upstream_integrities_for_a_scoped_package()
+    {
+        var hashes = await Provider(RecordedUpstream.Npm()).GetUpstreamIntegritiesAsync("@types/node", ["22.2.0"], CancellationToken.None);
+
+        Assert.StartsWith("sha512-bm6EG6", hashes["22.2.0"]!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Upstream_integrities_never_hide_an_upstream_failure()
+    {
+        var down = new RecordedUpstream().Status("/left-pad", HttpStatusCode.BadGateway);
+
+        var ex = await Assert.ThrowsAsync<UpstreamException>(() =>
+            Provider(down).GetUpstreamIntegritiesAsync("left-pad", ["1.3.0"], CancellationToken.None));
+
+        Assert.Equal(UpstreamFailure.Unavailable, ex.Failure);
+    }
 }

@@ -49,6 +49,18 @@ public sealed record PackageUrl(string Type, string? Namespace, string Name, str
         return true;
     }
 
+    /// <summary>
+    /// Builds a package URL from a name as the ecosystem writes it, splitting off any namespace at
+    /// the last slash (npm's <c>@scope/name</c>).
+    /// </summary>
+    public static PackageUrl Create(string ecosystem, string name, string? version)
+    {
+        ArgumentNullException.ThrowIfNull(ecosystem);
+        ArgumentNullException.ThrowIfNull(name);
+        var slash = name.LastIndexOf('/');
+        return new PackageUrl(ecosystem.ToLowerInvariant(), slash > 0 ? name[..slash] : null, slash > 0 ? name[(slash + 1)..] : name, version);
+    }
+
     /// <summary>Name including any namespace, as the ecosystem writes it (for npm, <c>@scope/name</c>).</summary>
     public string FullName => Namespace is null ? Name : $"{Namespace}/{Name}";
 

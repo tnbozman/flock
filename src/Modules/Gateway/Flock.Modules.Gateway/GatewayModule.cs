@@ -1,4 +1,8 @@
+using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
+using Flock.BuildingBlocks.Results;
+using Flock.Modules.Gateway.Contracts;
+using Flock.Modules.Gateway.Integration;
 using Flock.Modules.Gateway.Controllers;
 using Flock.Modules.Gateway.Services;
 using Microsoft.AspNetCore.Routing;
@@ -22,5 +26,8 @@ public sealed class GatewayModule : IModule
         services.Configure<RouteOptions>(o => o.SetParameterPolicy<EcosystemRouteConstraint>(EcosystemRouteConstraint.Name));
         services.AddSingleton<GatewayMetrics>();
         services.AddScoped<IGatewayService, GatewayService>();
+        services.AddRequestHandler<ReadLockfile, Result<LockfileTree>, ReadLockfileHandler>();
+        services.AddRequestHandler<GetUpstreamIntegrities, Result<IReadOnlyDictionary<string, string?>>, GetUpstreamIntegritiesHandler>();
+        services.AddRequestHandler<GetEcosystems, IReadOnlyList<string>, GetEcosystemsHandler>();
     }
 }

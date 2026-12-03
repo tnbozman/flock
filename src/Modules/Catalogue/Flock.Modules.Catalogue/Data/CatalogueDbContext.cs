@@ -21,7 +21,51 @@ public sealed class PackageVersionRecord
     /// <summary>The hash recorded at approval, in Subresource Integrity form. Downloads must match it.</summary>
     public string? Integrity { get; set; }
 
+    /// <summary>What to use instead, as a package URL, when a reviewer rejected this version.</summary>
+    public string? Alternative { get; set; }
+
+    /// <summary>The stable id of the person who last decided this version's state.</summary>
+    public string? DecidedById { get; set; }
+
+    public string? DecidedByName { get; set; }
+
+    /// <summary>The request the decision was made on, if any.</summary>
+    public Guid? RequestId { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// The audit log: every change to a version's state, who made it, why, and on which request.
+/// Rows are only ever added.
+/// </summary>
+public sealed class VersionHistoryRecord
+{
+    public Guid Id { get; set; }
+
+    public required string Ecosystem { get; set; }
+
+    public required string Name { get; set; }
+
+    public required string Version { get; set; }
+
+    public PackageState FromState { get; set; }
+
+    public PackageState ToState { get; set; }
+
+    public string? Integrity { get; set; }
+
+    public required string Reason { get; set; }
+
+    public string? Alternative { get; set; }
+
+    public required string ActorId { get; set; }
+
+    public required string ActorName { get; set; }
+
+    public Guid? RequestId { get; set; }
+
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>The Catalogue's data layer. Owns the <c>catalogue</c> schema and nothing else.</summary>
@@ -30,6 +74,8 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
     public const string Schema = "catalogue";
 
     public DbSet<PackageVersionRecord> PackageVersions => Set<PackageVersionRecord>();
+
+    public DbSet<VersionHistoryRecord> History => Set<VersionHistoryRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,7 +90,27 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
             e.Property(x => x.State).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Reason).HasMaxLength(1024);
             e.Property(x => x.Integrity).HasMaxLength(256);
+            e.Property(x => x.Alternative).HasMaxLength(640);
+            e.Property(x => x.DecidedById).HasMaxLength(330);
+            e.Property(x => x.DecidedByName).HasMaxLength(256);
             e.HasIndex(x => new { x.Ecosystem, x.Name, x.Version }).IsUnique();
+        });
+        modelBuilder.Entity<VersionHistoryRecord>(e =>
+        {
+            e.ToTable("version_history");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Ecosystem).HasMaxLength(32);
+            e.Property(x => x.Name).HasMaxLength(512);
+            e.Property(x => x.Version).HasMaxLength(128);
+            e.Property(x => x.FromState).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.ToState).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Integrity).HasMaxLength(256);
+            e.Property(x => x.Reason).HasMaxLength(1024);
+            e.Property(x => x.Alternative).HasMaxLength(640);
+            e.Property(x => x.ActorId).HasMaxLength(330);
+            e.Property(x => x.ActorName).HasMaxLength(256);
+            e.HasIndex(x => new { x.Ecosystem, x.Name });
+            e.HasIndex(x => x.RequestId);
         });
     }
 }

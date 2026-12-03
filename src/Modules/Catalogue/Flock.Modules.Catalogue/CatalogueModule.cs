@@ -1,6 +1,7 @@
 using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
+using Flock.BuildingBlocks.Results;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Catalogue.Integration;
@@ -20,6 +21,10 @@ public sealed class CatalogueModule : IModule
         services.AddModuleDbContext<CatalogueDbContext>(CatalogueDbContext.Schema);
         services.AddScoped<IPackageVersionRepository, PackageVersionRepository>();
         services.AddScoped<IPackageStatusService, PackageStatusService>();
+        services.AddScoped<IDecisionService, DecisionService>();
+        services.AddScoped<IPackagesService, PackagesService>();
+        services.AddRequestHandler<GetVersionStates, IReadOnlyList<VersionState>, GetVersionStatesHandler>();
+        services.AddRequestHandler<RecordDecision, Result<int>, RecordDecisionHandler>();
         services.AddRequestHandler<GetPackageStatus, PackageStatus, GetPackageStatusHandler>();
         services.AddRequestHandler<GetApprovedVersions, IReadOnlyList<ApprovedVersion>, GetApprovedVersionsHandler>();
     }
