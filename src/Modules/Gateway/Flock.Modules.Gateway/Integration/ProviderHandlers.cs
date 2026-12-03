@@ -58,6 +58,36 @@ internal sealed class GetUpstreamIntegritiesHandler(IGatewayService gateway)
     }
 }
 
+/// <summary>Describes upstream versions for Intake's vet check. Upstream failures are errors, never a pass.</summary>
+internal sealed class DescribeUpstreamVersionsHandler(IGatewayService gateway)
+    : IRequestHandler<DescribeUpstreamVersions, Result<IReadOnlyDictionary<string, UpstreamVersion?>>>
+{
+    public async Task<Result<IReadOnlyDictionary<string, UpstreamVersion?>>> HandleAsync(DescribeUpstreamVersions request, CancellationToken cancellationToken)
+    {
+        if (gateway.FindProvider(request.Ecosystem) is not { } provider)
+        {
+            return Errors.Unknown(request.Ecosystem);
+        }
+
+        try
+        {
+            var facts = await provider.DescribeVersionsAsync(request.Name, request.Versions, cancellationToken);
+            return facts.ToDictionary(f => f.Key, f => f.Value is { } v ? ToContract(v) : null, StringComparer.Ordinal);
+        }
+        catch (UpstreamException ex) when (ex.Failure == UpstreamFailure.NotFound)
+        {
+            return request.Versions.Distinct(StringComparer.Ordinal).ToDictionary(v => v, _ => (UpstreamVersion?)null, StringComparer.Ordinal);
+        }
+        catch (UpstreamException ex)
+        {
+            return new Error(GatewayErrors.UpstreamUnavailable, $"The upstream {provider.Ecosystem} registry didn't give a usable answer for {request.Name}: {ex.Message}");
+        }
+    }
+
+    private static UpstreamVersion ToContract(VersionFacts v) =>
+        new(v.Integrity.ToString(), v.Publisher, v.PreviousVersion, v.PreviousPublisher, v.PublisherChanged, v.PublishedAt, v.InstallScripts, v.HasProvenance, v.ResemblesPopular);
+}
+
 /// <summary>Lists the ecosystems the gate serves.</summary>
 internal sealed class GetEcosystemsHandler(IEnumerable<IEcosystemProvider> providers) : IRequestHandler<GetEcosystems, IReadOnlyList<string>>
 {

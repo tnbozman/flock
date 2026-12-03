@@ -22,6 +22,26 @@ public sealed record ReadLockfile(string Ecosystem, string Content) : IRequest<R
 public sealed record GetUpstreamIntegrities(string Ecosystem, string Name, IReadOnlyList<string> Versions)
     : IRequest<Result<IReadOnlyDictionary<string, string?>>>;
 
+/// <summary>What upstream says about one published version, for the vet check. See <c>VersionFacts</c> in the provider SDK.</summary>
+public sealed record UpstreamVersion(
+    string Integrity,
+    string? Publisher,
+    string? PreviousVersion,
+    string? PreviousPublisher,
+    bool PublisherChanged,
+    DateTimeOffset? PublishedAt,
+    IReadOnlyList<string> InstallScripts,
+    bool HasProvenance,
+    string? ResemblesPopular);
+
+/// <summary>
+/// Asks upstream, through the gate's provider, to describe versions of one package: the hash it
+/// publishes and how each was published. A version upstream doesn't have (or a package it doesn't
+/// know) maps to null. Upstream failures are errors, never an empty answer.
+/// </summary>
+public sealed record DescribeUpstreamVersions(string Ecosystem, string Name, IReadOnlyList<string> Versions)
+    : IRequest<Result<IReadOnlyDictionary<string, UpstreamVersion?>>>;
+
 /// <summary>The ecosystems the gate has a provider for, such as <c>npm</c>.</summary>
 public sealed record GetEcosystems : IRequest<IReadOnlyList<string>>;
 

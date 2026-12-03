@@ -16,10 +16,11 @@ public sealed class RecordedUpstream : HttpMessageHandler
     public static string Fixture(params string[] path) =>
         Path.Combine([AppContext.BaseDirectory, "fixtures", .. path]);
 
-    /// <summary>The recorded npm registry: left-pad (15 versions) and @types/node (3 versions).</summary>
+    /// <summary>The recorded npm registry: left-pad (15 versions), @types/node (3 versions) and esbuild (3 versions).</summary>
     public static RecordedUpstream Npm() => new RecordedUpstream()
         .Json("/left-pad", Fixture("npm", "left-pad.json"))
         .Json("/@types%2fnode", Fixture("npm", "types-node.json"))
+        .Json("/esbuild", Fixture("npm", "esbuild.json"))
         .Bytes("/left-pad/-/left-pad-1.3.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.3.0.tgz")));
 
     /// <summary>The sha512 integrity of the recorded left-pad 1.3.0 tarball, as npm records it.</summary>
