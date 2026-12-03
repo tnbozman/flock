@@ -12,10 +12,10 @@ describe('flock mark', () => {
     expect(wrapper.text()).toBe('')
   })
 
-  it('draws the crook as the f of the wordmark', () => {
+  it('draws the herd walking in a tick beside the wordmark', () => {
     const wrapper = mount(FlockMark)
 
-    expect(wrapper.find('[data-part=crook]').exists()).toBe(true)
+    expect(wrapper.find('[data-part=herd]').exists()).toBe(true)
     expect(wrapper.find('[data-part=wordmark]').exists()).toBe(true)
   })
 })
