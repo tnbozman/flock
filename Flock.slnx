@@ -5,6 +5,10 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Flock.BuildingBlocks/Flock.BuildingBlocks.csproj" />
   </Folder>
+  <Folder Name="/src/Migrations/">
+    <Project Path="src/Migrations/Flock.Migrations.Postgres/Flock.Migrations.Postgres.csproj" />
+    <Project Path="src/Migrations/Flock.Migrations.SqlServer/Flock.Migrations.SqlServer.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/" />
   <Folder Name="/src/Modules/Catalogue/">
     <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue.Contracts/Flock.Modules.Catalogue.Contracts.csproj" />

@@ -8,9 +8,13 @@ namespace Flock.Host.Infrastructure;
 /// <summary>
 /// Chooses the EF Core provider from <c>Database:Provider</c> (<c>postgres</c> or
 /// <c>sqlserver</c>) and gives every module its own migrations-history table in its schema.
+/// Each provider's migrations live in their own assembly (<c>src/Migrations</c>).
 /// </summary>
 public sealed class DatabaseProvider(string provider, string connectionString) : IDatabaseConfigurator
 {
+    public const string PostgresMigrations = "Flock.Migrations.Postgres";
+    public const string SqlServerMigrations = "Flock.Migrations.SqlServer";
+
     public string Provider { get; } = provider;
 
     public static DatabaseProvider FromConfiguration(IConfiguration configuration)
@@ -28,10 +32,10 @@ public sealed class DatabaseProvider(string provider, string connectionString) :
         switch (Provider)
         {
             case "postgres":
-                options.UseNpgsql(connectionString, o => o.MigrationsHistoryTable("__ef_migrations", schema));
+                options.UseNpgsql(connectionString, o => o.MigrationsHistoryTable("__ef_migrations", schema).MigrationsAssembly(PostgresMigrations));
                 break;
             case "sqlserver":
-                options.UseSqlServer(connectionString, o => o.MigrationsHistoryTable("__ef_migrations", schema));
+                options.UseSqlServer(connectionString, o => o.MigrationsHistoryTable("__ef_migrations", schema).MigrationsAssembly(SqlServerMigrations));
                 break;
         }
     }
