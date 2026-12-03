@@ -1,0 +1,113 @@
+{
+ "files": [
+  {
+   "core-metadata": {
+    "sha256": "7823e890e9db6f415138badf9744791290ef76e7ec6fd09a3789e8247fffe782"
+   },
+   "data-dist-info-metadata": {
+    "sha256": "7823e890e9db6f415138badf9744791290ef76e7ec6fd09a3789e8247fffe782"
+   },
+   "filename": "requests-2.31.0-py3-none-any.whl",
+   "hashes": {
+    "sha256": "58cd2187c01e70e6e26505bca751777aa9f2ee0b7f4300988b709f44e013003f"
+   },
+   "provenance": null,
+   "requires-python": ">=3.7",
+   "size": 62574,
+   "upload-time": "2023-05-22T15:12:42.313790Z",
+   "url": "https://files.pythonhosted.org/packages/70/8e/0e2d847013cb52cd35b38c009bb167a1a26b2ce6cd6965bf26b47bc0bf44/requests-2.31.0-py3-none-any.whl",
+   "yanked": false
+  },
+  {
+   "core-metadata": false,
+   "data-dist-info-metadata": false,
+   "filename": "requests-2.31.0.tar.gz",
+   "hashes": {
+    "sha256": "942c5a758f98d790eaed1a29cb6eefc7ffb0d1cf7af05c3d2791656dbd6ad1e1"
+   },
+   "provenance": null,
+   "requires-python": ">=3.7",
+   "size": 110794,
+   "upload-time": "2023-05-22T15:12:44.175995Z",
+   "url": "https://files.pythonhosted.org/packages/9d/be/10918a2eac4ae9f02f6cfe6414b7a155ccd8f7f9d4380d62fd5b955065c3/requests-2.31.0.tar.gz",
+   "yanked": false
+  },
+  {
+   "core-metadata": {
+    "sha256": "366815cd98a835663f39fcb94a5be5a0fee15268b758ea80e64b650a5ecb7781"
+   },
+   "data-dist-info-metadata": {
+    "sha256": "366815cd98a835663f39fcb94a5be5a0fee15268b758ea80e64b650a5ecb7781"
+   },
+   "filename": "requests-2.32.0-py3-none-any.whl",
+   "hashes": {
+    "sha256": "f2c3881dddb70d056c5bd7600a4fae312b2a300e39be6a118d30b90bd27262b5"
+   },
+   "provenance": null,
+   "requires-python": ">=3.8",
+   "size": 63695,
+   "upload-time": "2024-05-20T16:08:19.530618Z",
+   "url": "https://files.pythonhosted.org/packages/24/e8/09e8d662a9675a4e4f5dd7a8e6127b463a091d2703ed931a64aa66d00065/requests-2.32.0-py3-none-any.whl",
+   "yanked": "Yanked due to conflicts with CVE-2024-35195 mitigation"
+  },
+  {
+   "core-metadata": false,
+   "data-dist-info-metadata": false,
+   "filename": "requests-2.32.0.tar.gz",
+   "hashes": {
+    "sha256": "fa5490319474c82ef1d2c9bc459d3652e3ae4ef4c4ebdd18a21145a47ca4b6b8"
+   },
+   "provenance": null,
+   "requires-python": ">=3.8",
+   "size": 114373,
+   "upload-time": "2024-05-20T16:11:48.306524Z",
+   "url": "https://files.pythonhosted.org/packages/28/a2/423f4d16d6934ef502f10ad56673719dd4345e656aedbd6687ccc359ffc5/requests-2.32.0.tar.gz",
+   "yanked": "Yanked due to conflicts with CVE-2024-35195 mitigation"
+  },
+  {
+   "core-metadata": {
+    "sha256": "658ee8454c1e2e76fb8c2127116f61156b3b22941b3559c00389dca70038581a"
+   },
+   "data-dist-info-metadata": {
+    "sha256": "658ee8454c1e2e76fb8c2127116f61156b3b22941b3559c00389dca70038581a"
+   },
+   "filename": "requests-2.32.3-py3-none-any.whl",
+   "hashes": {
+    "sha256": "70761cfe03c773ceb22aa2f671b4757976145175cdfca038c02654d061d6dcc6"
+   },
+   "provenance": null,
+   "requires-python": ">=3.8",
+   "size": 64928,
+   "upload-time": "2024-05-29T15:37:47.027275Z",
+   "url": "https://files.pythonhosted.org/packages/f9/9b/335f9764261e915ed497fcdeb11df5dfd6f7bf257d4a6a2a686d80da4d54/requests-2.32.3-py3-none-any.whl",
+   "yanked": false
+  },
+  {
+   "core-metadata": false,
+   "data-dist-info-metadata": false,
+   "filename": "requests-2.32.3.tar.gz",
+   "hashes": {
+    "sha256": "55365417734eb18255590a9ff9eb97e9e1da868d4ccd6402399eaf68af20a760"
+   },
+   "provenance": null,
+   "requires-python": ">=3.8",
+   "size": 131218,
+   "upload-time": "2024-05-29T15:37:49.536140Z",
+   "url": "https://files.pythonhosted.org/packages/63/70/2bf7780ad2d390a8d301ad0b550f1581eadbd9a20f896afe06353c2a2913/requests-2.32.3.tar.gz",
+   "yanked": false
+  }
+ ],
+ "meta": {
+  "_last-serial": 37059094,
+  "api-version": "1.4"
+ },
+ "name": "requests",
+ "project-status": {
+  "status": "active"
+ },
+ "versions": [
+  "2.31.0",
+  "2.32.0",
+  "2.32.3"
+ ]
+}

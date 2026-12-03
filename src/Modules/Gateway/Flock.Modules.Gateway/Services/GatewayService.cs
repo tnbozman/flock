@@ -114,7 +114,22 @@ internal sealed partial class GatewayService(
 
         try
         {
-            return new ServeArtifact(await provider.OpenArtifactAsync(request, cancellationToken), approved.Integrity, purl);
+            var opened = await provider.OpenApprovedArtifactAsync(request, approved, cancellationToken);
+            if (opened is null)
+            {
+                LogArtifactRefused(logger, purl, PackageState.Unknown);
+                return new Refused(403, "gateway.not-approved", "Not approved",
+                    $"{request.FileName} isn't one of the files approved for {request.Name}@{request.Version}. Ask for it in flock to have it reviewed.");
+            }
+
+            return new ServeArtifact(opened.Artifact, opened.Expected, purl);
+        }
+        catch (UpstreamException ex) when (ex.Failure == UpstreamFailure.Mismatch)
+        {
+            LogIntegrityMismatch(logger, purl, "metadata");
+            await events.PublishAsync(EventSource, new IntegrityMismatch(purl, approved.Integrity.ToString(), "metadata"), cancellationToken);
+            return new Refused(502, "gateway.integrity-mismatch", "Integrity mismatch",
+                $"What upstream publishes for {purl} no longer matches the hash recorded at approval. Nothing was served.");
         }
         catch (UpstreamException ex)
         {

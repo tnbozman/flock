@@ -24,6 +24,21 @@ public sealed class RecordedUpstream : HttpMessageHandler
         .Json("/esbuild", Fixture("npm", "esbuild.json"))
         .Bytes("/left-pad/-/left-pad-1.3.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.3.0.tgz")));
 
+    /// <summary>The recorded Python Package Index: six (4 releases) and requests (3, one yanked), and six 1.17.0's wheel.</summary>
+    public static RecordedUpstream PyPI() => new RecordedUpstream()
+        .Json("/simple/six/", Fixture("pypi", "six.json"))
+        .Json("/simple/requests/", Fixture("pypi", "requests.json"))
+        .Bytes(Six1170WheelPath, File.ReadAllBytes(Fixture("pypi", "six-1.17.0-py2.py3-none-any.whl")));
+
+    /// <summary>Where files.pythonhosted.org serves six 1.17.0's wheel.</summary>
+    public const string Six1170WheelPath = "/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl";
+
+    /// <summary>The sha256 of six 1.17.0's wheel, as PyPI lists it.</summary>
+    public const string Six1170WheelSha256 = "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274";
+
+    /// <summary>The sha256 of six 1.17.0's sdist, as PyPI lists it.</summary>
+    public const string Six1170SdistSha256 = "ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81";
+
     /// <summary>The sha512 integrity of the recorded left-pad 1.3.0 tarball, as npm records it.</summary>
     public const string LeftPad130Integrity = "sha512-XI5MPzVNApjAyhQzphX8BkmKsKUxD4LdyK24iZeQGinBN9yTQT3bFlCBy/aVx2HrNcqQGsdot8ghrjyrvMCoEA==";
 

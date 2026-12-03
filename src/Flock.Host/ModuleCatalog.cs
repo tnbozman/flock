@@ -6,6 +6,7 @@ using Flock.Modules.Identity;
 using Flock.Modules.Intake;
 using Flock.Modules.Review;
 using Flock.Providers.Npm;
+using Flock.Providers.PyPI;
 
 namespace Flock.Host;
 
@@ -35,5 +36,6 @@ public static class ProviderCatalog
     public static void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddNpmProvider(configuration);
+        services.AddPyPIProvider(configuration);
     }
 }

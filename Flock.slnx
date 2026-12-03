@@ -36,6 +36,7 @@
   </Folder>
   <Folder Name="/src/Providers/">
     <Project Path="src/Providers/Flock.Providers.Npm/Flock.Providers.Npm.csproj" />
+    <Project Path="src/Providers/Flock.Providers.PyPI/Flock.Providers.PyPI.csproj" />
     <Project Path="src/Providers/Flock.Providers.Sdk/Flock.Providers.Sdk.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -49,5 +50,6 @@
     <Project Path="tests/Flock.Modules.Intake.Tests/Flock.Modules.Intake.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Review.Tests/Flock.Modules.Review.Tests.csproj" />
     <Project Path="tests/Flock.Providers.Npm.Tests/Flock.Providers.Npm.Tests.csproj" />
+    <Project Path="tests/Flock.Providers.PyPI.Tests/Flock.Providers.PyPI.Tests.csproj" />
   </Folder>
 </Solution>

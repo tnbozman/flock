@@ -2,6 +2,7 @@ using Flock.BuildingBlocks.Data;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Providers.Npm;
+using Flock.Providers.PyPI;
 using Flock.Tests.Fixtures;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -55,6 +56,12 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             services.Configure<HttpClientFactoryOptions>(NpmProvider.HttpClientName, o =>
                 o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Upstream));
 
+            // The Python Package Index and its file host, played back from recorded answers.
+            foreach (var client in new[] { PyPIProvider.HttpClientName, PyPIProvider.FilesHttpClientName })
+            {
+                services.Configure<HttpClientFactoryOptions>(client, o => o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = PyPI));
+            }
+
             // OSV, CISA KEV and FIRST EPSS, played back from fixtures/osv.
             foreach (var feed in new[] { "flock-advisories-osv", "flock-advisories-kev", "flock-advisories-epss" })
             {
@@ -68,6 +75,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
 
     /// <summary>What the npm provider sees upstream. Tests can change its routes.</summary>
     public RecordedUpstream Upstream { get; } = RecordedUpstream.Npm();
+
+    /// <summary>What the PyPI provider sees upstream (pypi.org and files.pythonhosted.org). Tests can change its routes.</summary>
+    public RecordedUpstream PyPI { get; } = RecordedUpstream.PyPI();
 
     /// <summary>What the Advisories module sees: OSV, KEV and EPSS. Tests can make them fail.</summary>
     public RecordedUpstream Feeds { get; } = RecordedUpstream.Advisories();
