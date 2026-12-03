@@ -67,8 +67,13 @@ echo "ok: docker pulled hello-world@$DIGEST through flock, every manifest and la
 if docker pull "$REGISTRY/oci/docker.io/library/busybox:1.37" >"$work/denied.log" 2>&1; then
   fail "docker pulled busybox, which nobody approved"
 fi
-grep -qi "in the flock" "$work/denied.log" || { cat "$work/denied.log"; fail "docker failed for another reason"; }
-echo "ok: an unapproved image doesn't pull: $(tail -1 "$work/denied.log")"
+# docker resolves a tag with HEAD, which has no body, so it can only say "not found". The reason is in
+# the registry error a GET of the same manifest answers with.
+grep -qiE "not found|denied|in the flock" "$work/denied.log" || { cat "$work/denied.log"; fail "docker failed for another reason"; }
+reason=$(curl -sS -u "dev:$pat" -H 'Accept: application/vnd.oci.image.index.v1+json' \
+  "$FLOCK/v2/oci/docker.io/library/busybox/manifests/1.37" | jq -r '.errors[0].code + ": " + .errors[0].message')
+[[ $reason == NAME_UNKNOWN:*"in the flock"* ]] || fail "the registry gave no reason: $reason"
+echo "ok: an unapproved image doesn't pull ($(tail -1 "$work/denied.log")), and the registry says why: $reason"
 
 # 4. Without a login the registry is shut.
 docker logout "$REGISTRY" >/dev/null

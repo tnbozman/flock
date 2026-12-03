@@ -88,4 +88,7 @@ against the pods in `deploy/kyverno/test`.
 | anything else (tag lists, the catalog, pushes) | 404 `UNSUPPORTED`: flock is a pull-through gate, not a registry |
 
 A refusal carries the registry error codes clients understand (`DENIED`, `NAME_UNKNOWN`,
-`MANIFEST_UNKNOWN`, `UNAVAILABLE`) with flock's reason as the message, so `docker pull` prints why.
+`MANIFEST_UNKNOWN`, `UNAVAILABLE`) with flock's reason as the message, so a client that reads it
+prints why. Docker with the containerd image store (the default since Docker 29) resolves a tag with
+`HEAD`, which has no body, so it can only print `not found` or `denied`; the reason is on the image in
+flock, and in the error a `GET` of the same manifest returns.
