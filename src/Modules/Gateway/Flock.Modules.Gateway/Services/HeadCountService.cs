@@ -92,23 +92,26 @@ internal sealed partial class HeadCountService(
         var unreachable = new ConcurrentBag<string>();
         var checkedCount = 0;
 
+        // The Catalogue is asked one package at a time (its data layer isn't shared across threads);
+        // only the upstream calls run side by side.
+        var packages = new List<(string Ecosystem, string Name, IEcosystemProvider? Provider, IReadOnlyList<SdkApprovedVersion> Approved)>();
+        foreach (var package in flock.GroupBy(p => (p.Ecosystem, p.Name)))
+        {
+            var (ecosystem, name) = package.Key;
+            var approved = await ApprovedAsync(ecosystem, name, cancellationToken);
+            checkedCount += approved.Count;
+            packages.Add((ecosystem, name, providers.FirstOrDefault(p => string.Equals(p.Ecosystem, ecosystem, StringComparison.OrdinalIgnoreCase)), approved));
+        }
+
         await Parallel.ForEachAsync(
-            flock.GroupBy(p => (p.Ecosystem, p.Name)),
+            packages.Where(p => p.Provider is not null && p.Approved.Count > 0),
             new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, options.Value.Concurrency), CancellationToken = cancellationToken },
             async (package, token) =>
             {
-                var (ecosystem, name) = package.Key;
-                var provider = providers.FirstOrDefault(p => string.Equals(p.Ecosystem, ecosystem, StringComparison.OrdinalIgnoreCase));
-                var approved = await ApprovedAsync(ecosystem, name, token);
-                Interlocked.Add(ref checkedCount, approved.Count);
-                if (provider is null || approved.Count == 0)
-                {
-                    return;
-                }
-
+                var (ecosystem, name, provider, approved) = package;
                 try
                 {
-                    var context = new GatewayContext(new Uri($"https://flock.invalid/{provider.Ecosystem}/"));
+                    var context = new GatewayContext(new Uri($"https://flock.invalid/{provider!.Ecosystem}/"));
                     var metadata = await provider.GetMetadataAsync(new MetadataRequest(name), approved, context, token);
                     foreach (var version in metadata.MissingUpstream)
                     {
