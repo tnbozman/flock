@@ -86,6 +86,15 @@ jobs:
         run: deploy/e2e/dotnet-restore.sh
       - name: request, scan with Trivy, review and docker pull through the gate
         run: deploy/e2e/docker-pull.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: request, review, then mvn compile and gradle resolve through the gate
+        run: deploy/e2e/maven-install.sh
       - name: logs
         if: always()
         run: docker compose logs flock keycloak --tail 200

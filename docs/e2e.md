@@ -17,6 +17,7 @@ to what each role needs.
 | `quarantine.spec.ts` | cyber lead, developer | A new severe advisory quarantines an approved version when the flock is scanned; only cyber leads can scan |
 | `access-tokens.spec.ts` | developer, reader | A token is shown once, opens the gate, and revoking it shuts the gate |
 | `pypi.spec.ts` | developer, team lead | A hashed requirements.txt becomes a request; approval notifies the developer; pip-style downloads with a token as the Basic password see only approved releases, verified |
+| `maven.spec.ts` | developer, team lead | What a Maven build downloaded becomes a request showing the files flock hashed; a lead approves; mvn-style downloads with a token see only approved versions, every file and its `.sha1` verified, and are challenged for Basic alone |
 | `watch-and-head-count.spec.ts` | developer, team lead, cyber lead, admin, everyone | A quarantine notifies the developer and cyber leads (and not admins); an admin's head count finds a yanked release and the developer and team leads are told; only cyber leads and admins may count |
 | `roles-and-access.spec.ts` | admin, super admin, reader, everyone | Access denied for the wrong role, in the browser and the API; settings and keys and vaults for admins and super admins; a reader sees but doesn't ask |
 | `provisioning.spec.ts` | super admin, admin, the identity provider | A provisioning token made in Keys and vaults lets an Entra-shaped SCIM client send a group, which appears as a team in Settings with a working team token; someone deactivated leaves it; the token opens SCIM only, and revoking it shuts SCIM |
@@ -52,13 +53,13 @@ page, network and console at each step.
 
 ```
 e2e/
-  upstream/server.mjs   the upstream double: npm registry, Python Package Index, a container registry, Trivy reports, OSV, KEV and EPSS in one small server
+  upstream/server.mjs   the upstream double: npm registry, Python Package Index, a Maven repository, a container registry, Trivy reports, OSV, KEV and EPSS in one small server
   support/              people, the API seeding client, the upstream control client, fixtures
   pages/                one page object per screen
   journeys/             the tests, one file per area, named for what people do
 ```
 
-**The upstream double.** flock reads the npm registry, the Python Package Index, container registries,
+**The upstream double.** flock reads the npm registry, the Python Package Index, Maven repositories, container registries,
 Trivy, OSV, CISA KEV and FIRST EPSS. In the e2e stack all of them are `e2e/upstream/server.mjs`, which starts empty.
 Its registry is `registry.test` to flock and pushes real (tiny) images; its Trivy report server
 answers with whatever findings a test files for an image, so no journey runs Trivy itself. A test publishes the made-up packages it

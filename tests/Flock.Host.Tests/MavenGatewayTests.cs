@@ -196,7 +196,7 @@ public sealed class MavenGatewayTests : IAsyncLifetime
         await ApprovedAsync();
         var anonymous = await _host.CreateClient().GetAsync(Path("/maven/org/slf4j/slf4j-api/maven-metadata.xml"));
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Contains(anonymous.Headers.WwwAuthenticate, h => h.Scheme == "Basic");
+        Assert.Equal("Basic", Assert.Single(anonymous.Headers.WwwAuthenticate).Scheme);
 
         var created = await Json(await Dev().PostAsJsonAsync(Path("/api/v1/tokens"), new { name = "laptop mvn", days = 30 }), HttpStatusCode.Created);
         var client = _host.CreateClient();

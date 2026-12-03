@@ -117,8 +117,13 @@ internal static partial class FlockAuthentication
         return provider.Scheme;
     }
 
-    /// <summary>The OCI Distribution API's paths (<c>/v2/...</c>), where container clients sign in.</summary>
-    internal static bool IsRegistry(PathString path) => path.StartsWithSegments("/v2", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Paths whose clients take a Basic challenge and nothing else: the OCI Distribution API (<c>/v2/...</c>),
+    /// where container clients sign in, and Maven repositories (<c>/maven/...</c>), where mvn's HTTP client
+    /// gives up on a challenge that offers Bearer first and never sends the stored password.
+    /// </summary>
+    internal static bool IsRegistry(PathString path) =>
+        path.StartsWithSegments("/v2", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/maven", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The password of a Basic authorization header, or null when the header isn't Basic. Only a
@@ -161,10 +166,10 @@ internal sealed class UnauthenticatedHandler(
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
 
-        // Package managers (NuGet, pip) only send stored credentials after a Basic challenge. The API never
-        // offers Basic: a browser would answer it with its own sign-in prompt. Container clients (the OCI
-        // Distribution API under /v2) are offered Basic alone: a Bearer challenge to them means "fetch a
-        // token from this realm", which flock doesn't run.
+        // Package managers (NuGet, pip, mvn, Gradle) only send stored credentials after a Basic challenge. The
+        // API never offers Basic: a browser would answer it with its own sign-in prompt. Container clients (the
+        // OCI Distribution API under /v2) are offered Basic alone: a Bearer challenge to them means "fetch a
+        // token from this realm", which flock doesn't run. mvn is offered Basic alone too (see IsRegistry).
         var api = Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || Request.Path.StartsWithSegments("/scim", StringComparison.OrdinalIgnoreCase);
         Response.Headers.WWWAuthenticate = FlockAuthentication.IsRegistry(Request.Path)
             ? "Basic realm=\"flock\""

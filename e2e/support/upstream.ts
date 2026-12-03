@@ -29,6 +29,21 @@ export interface PythonRelease {
   purl: string
 }
 
+/** A Maven version the upstream double's repository serves: a pom and, unless it's pom-only, a jar. */
+export interface MavenRelease {
+  group: string
+  artifact: string
+  version: string
+  /** group/artifact, as flock names it */
+  name: string
+  /** sha256 of each file, by file name */
+  files: Record<string, string>
+  /** Where the repository keeps a file of it: {group path}/{artifact}/{version}/{file} */
+  path(file: string): string
+  /** pkg:maven/<group>/<artifact>@<version> */
+  purl: string
+}
+
 /** An image the upstream double's registry serves, as flock names it (registry first). */
 export interface Image {
   /** registry.test/<repository> */
@@ -106,6 +121,29 @@ export class Upstream {
     })
   }
 
+  /** Publishes a Maven artifact to the double's repository, a pom and a jar per version. */
+  async publishMaven(group: string, artifact: string, ...versions: string[]): Promise<MavenRelease[]> {
+    const wanted = versions.length ? versions : ['1.0.0']
+    const response = await this.request.post(`${env.upstream}/_e2e/maven`, { data: { group, artifact, versions: wanted.map((version) => ({ version })) } })
+    if (!response.ok()) throw new Error(`The upstream double refused ${group}:${artifact}: ${response.status()} ${await response.text()}`)
+    const body = (await response.json()) as { versions: Record<string, Record<string, string>> }
+    return wanted.map((version) => ({
+      group,
+      artifact,
+      version,
+      name: `${group}/${artifact}`,
+      files: body.versions[version]!,
+      path: (file: string) => `${group.replaceAll('.', '/')}/${artifact}/${version}/${file}`,
+      purl: `pkg:maven/${group}/${artifact}@${version}`,
+    }))
+  }
+
+  /** The Maven repository loses a version: flock's head count finds it lost. */
+  async loseMaven(release: MavenRelease): Promise<void> {
+    const response = await this.request.delete(`${env.upstream}/_e2e/maven/${release.group}/${release.artifact}/${release.version}`)
+    if (!response.ok()) throw new Error(`The upstream double couldn't remove ${release.purl}: ${response.status()}`)
+  }
+
   /** Pushes images to the double's registry: one per entry, each tagged as given. */
   async publishImages(repository: string, ...images: { tags?: string[] }[]): Promise<Image[]> {
     const response = await this.request.post(`${env.upstream}/_e2e/images`, { data: { name: repository, images: images.length ? images : [{}] } })
@@ -171,4 +209,9 @@ export function requirements(releases: PythonRelease[]): string {
 /** A Dockerfile that builds on these images, each pinned by digest: what a team asks for. */
 export function dockerfile(images: Image[]): string {
   return images.map((image, i) => `FROM ${image.ref} AS stage${i}`).join('\n') + '\nCMD ["/hello"]\n'
+}
+
+/** What a Maven build downloaded, as flock asks for it: the poms in a fresh local repository (find . -name '*.pom'). */
+export function mavenInventory(releases: MavenRelease[]): string {
+  return releases.map((r) => `./${r.path(`${r.artifact}-${r.version}.pom`)}`).join('\n') + '\n'
 }

@@ -16,7 +16,7 @@ import { VaultPage } from '../pages/VaultPage'
 import { env } from './env'
 import { FlockApi } from './flock-api'
 import { people, type Person } from './people'
-import { dockerfile, type Image, lockfile, type PythonRelease, type Published, requirements, uniqueName, Upstream, type VersionSpec } from './upstream'
+import { dockerfile, type Image, lockfile, type MavenRelease, mavenInventory, type PythonRelease, type Published, requirements, uniqueName, Upstream, type VersionSpec } from './upstream'
 
 /** One signed-in person in their own browser, with a page object for every screen. */
 export class Flock {
@@ -88,6 +88,22 @@ export class Seed {
   /** Publishes a new Python project to the package index. */
   async python(label: string, ...versions: string[]): Promise<PythonRelease[]> {
     return this.upstream.publishPython(uniqueName(label), ...versions)
+  }
+
+  /** Publishes a new Maven artifact, in a group of its own, to the double's repository. */
+  async maven(label: string, ...versions: string[]): Promise<MavenRelease[]> {
+    return this.upstream.publishMaven(`org.flock.e2e.${uniqueName(label).replace(/[^a-z0-9]+/g, '')}`, label, ...versions)
+  }
+
+  mavenInventory(releases: MavenRelease[]): string {
+    return mavenInventory(releases)
+  }
+
+  /** Maven versions requested by a developer and approved by a team lead: in the flock. */
+  async mavenInTheFlock(releases: MavenRelease[]): Promise<RequestDetail> {
+    const project = this.project('jvm')
+    const pending = await (await this.api(people.developer)).submit(project, mavenInventory(releases), `Journey test: ${project} builds with these.`, 'maven')
+    return (await this.api(people.teamLead)).approve(pending.summary.id)
   }
 
   /** Pushes a new image repository to the double's registry, one image per entry. */

@@ -1,5 +1,5 @@
 # Journey tests (docs/e2e.md): the compose stack, with a double standing in for everything flock
-# reads from the internet (the npm registry, the Python Package Index, a container registry, Trivy reports, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
+# reads from the internet (the npm registry, the Python Package Index, a Maven repository, a container registry, Trivy reports, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
 # and tests seed exactly the packages and advisories they need.
 #   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
 #   (cd e2e && npm ci && npx playwright install chromium && npx playwright test)
@@ -27,6 +27,7 @@ services:
       Providers__npm__Upstream: http://upstream:4873/npm/
       # The double's index serves its files from the same host, so no extra file host is needed.
       Providers__pypi__Upstream: http://upstream:4873/pypi/simple/
+      Providers__maven__Upstream: http://upstream:4873/maven2/
       Advisories__Osv: http://upstream:4873/osv/
       Advisories__KnownExploited: http://upstream:4873/kev.json
       Advisories__Epss: http://upstream:4873/epss/
