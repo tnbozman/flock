@@ -32,6 +32,7 @@ public sealed class CatalogueModule : IModule
         services.AddRequestHandler<ListApprovedPackages, IReadOnlyList<PackageKey>, ListApprovedPackagesHandler>();
         services.AddRequestHandler<QuarantineVersions, int, QuarantineVersionsHandler>();
         services.AddRequestHandler<AcceptRisk, Result<PackageState>, AcceptRiskHandler>();
+        services.AddScoped<IIntegrationEventHandler<Flock.Modules.Gateway.Contracts.UpstreamMissing>, MarkLostOnUpstreamMissing>();
         AddMirror(services, configuration);
     }
 

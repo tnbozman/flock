@@ -11,6 +11,9 @@ public sealed record UpstreamMissing(string Purl) : IIntegrationEvent
     public static string EventType => "flock.gateway.upstream-missing.v1";
 
     public string Subject => Purl;
+
+    /// <summary>What noticed: <c>the gate</c> while serving, or <c>the nightly head count</c>.</summary>
+    public string NoticedBy { get; init; } = "the gate";
 }
 
 /// <summary>
