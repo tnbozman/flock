@@ -91,3 +91,11 @@ Ecosystems are providers built on `Flock.Providers.Sdk`, plugged into the Gatewa
 `tests/fixtures/<ecosystem>/` and play them back with `RecordedUpstream`. A provider must prove, with recorded upstream fixtures: an approved version is visible and downloads with
 a verified hash; an unapproved version is absent from metadata and a direct download is denied
 with a reason; upstream errors surface as 502, never as an allow.
+
+## Maintenance automation (`docs/maintenance.md`)
+
+Nightly live checks, weekly security triage, the innovation scan and the upstream watch run Claude in
+GitHub Actions with the prompts in `.github/claude/`. Those prompts are held to this file. Claude's PRs
+are reviewed and merged by a person; automation never merges, approves, dismisses alerts or fixes a
+changed hash of a published version. A new provider needs a canary in `tools/Flock.Maintenance` and a
+section in `docs/providers.md` (`Flock.Maintenance.Tests` fails without them).

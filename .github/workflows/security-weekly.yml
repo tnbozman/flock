@@ -1,0 +1,113 @@
+name: security-weekly
+
+# Sprint 11: Claude's weekly security work (docs/maintenance.md).
+#   triage      reads open code scanning, Dependabot and secret scanning alerts, raises fix PRs for what it can
+#               fix, and keeps one triage issue for the rest. It never dismisses an alert: people do.
+#   innovation  looks outward: new supply-chain attacks, defences and standards, measured against flock, and
+#               opens a few issues (and at most one small PR) with improvements.
+# Needs ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN). Dependabot and secret scanning alerts also need
+# SECURITY_TRIAGE_TOKEN: a fine-grained token with read access to those alerts (GITHUB_TOKEN can't read them).
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+      security-events: read
+    env:
+      HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - name: Claude needs a key
+        if: env.HAS_CLAUDE != 'true'
+        run: echo "::warning title=security triage skipped::Add the ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) repository secret. See docs/maintenance.md."
+      - uses: actions/checkout@v4
+        if: env.HAS_CLAUDE == 'true'
+      - name: labels
+        if: env.HAS_CLAUDE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/labels.sh
+      - name: collect open alerts (never a secret's value)
+        if: env.HAS_CLAUDE == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SECURITY_TRIAGE_TOKEN || github.token }}
+          HAS_TRIAGE_TOKEN: ${{ secrets.SECURITY_TRIAGE_TOKEN != '' }}
+        run: |
+          mkdir -p .flock-triage
+          fetch() { # fetch <name> <path> <jq>
+            gh api "repos/$GITHUB_REPOSITORY/$2?state=open&per_page=100" --jq "$3" > ".flock-triage/$1.json" 2>/dev/null \
+              || echo "{\"unavailable\": \"this token can't read $1 alerts\"}" > ".flock-triage/$1.json"
+          }
+          fetch code-scanning code-scanning/alerts '[.[] | {number, rule: .rule.id, severity: (.rule.security_severity_level // .rule.severity), description: .rule.description, tool: .tool.name, path: .most_recent_instance.location.path, line: .most_recent_instance.location.start_line, url: .html_url}]'
+          fetch dependabot dependabot/alerts '[.[] | {number, package: .dependency.package.name, ecosystem: .dependency.package.ecosystem, manifest: .dependency.manifest_path, severity: .security_advisory.severity, ghsa: .security_advisory.ghsa_id, summary: .security_advisory.summary, patched: .security_vulnerability.first_patched_version.identifier, url: .html_url}]'
+          fetch secret-scanning secret-scanning/alerts '[.[] | {number, type: .secret_type_display_name, created_at, url: .html_url}]'
+          [[ $HAS_TRIAGE_TOKEN == true ]] || echo "::notice::Without SECURITY_TRIAGE_TOKEN only code scanning alerts are triaged."
+          for f in .flock-triage/*.json; do echo "$f: $(jq 'if type == "array" then length else . end' "$f")"; done
+      - uses: actions/setup-dotnet@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          node-version: 22
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Triage this week's security alerts for ${{ github.repository }}. They are in .flock-triage/.
+            Read .github/claude/security-triage.md first and follow it exactly. Assign PRs and issues to ${{ github.repository_owner }}.
+          claude_args: |
+            --max-turns 120
+            --allowedTools "Read,Edit,MultiEdit,Write,Glob,Grep,WebSearch,WebFetch,Bash(dotnet:*),Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(jq:*),Bash(ls:*),Bash(cat:*),Bash(date:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh issue create:*),Bash(gh issue edit:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr list:*)"
+
+  innovation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    env:
+      HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - name: Claude needs a key
+        if: env.HAS_CLAUDE != 'true'
+        run: echo "::warning title=security innovation scan skipped::Add the ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) repository secret. See docs/maintenance.md."
+      - uses: actions/checkout@v4
+        if: env.HAS_CLAUDE == 'true'
+      - name: labels
+        if: env.HAS_CLAUDE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/labels.sh
+      - uses: actions/setup-dotnet@v4
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CLAUDE == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Run this week's security innovation scan for ${{ github.repository }}.
+            Read .github/claude/security-innovation.md first and follow it exactly. Assign PRs and issues to ${{ github.repository_owner }}.
+          claude_args: |
+            --max-turns 100
+            --allowedTools "Read,Edit,MultiEdit,Write,Glob,Grep,WebSearch,WebFetch,Bash(dotnet:*),Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(date:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh issue create:*),Bash(gh pr create:*),Bash(gh pr list:*)"

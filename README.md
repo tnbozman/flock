@@ -206,6 +206,8 @@ npm run dev                                    # web app on :5173, API calls go 
 | `helm` (CI) | `helm lint`, `helm template` and kubeconform on the chart |
 | `tests/load` (k6) | The gate under load, weekly and on demand, with a soak option ([docs/load-testing.md](docs/load-testing.md)) |
 | `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
+| `Flock.Maintenance.Tests` | Sprint 11's demo: a simulated upstream break fails only its provider's contract and becomes one issue asking Claude for a fix; a changed hash for a published version goes to people; every provider has a canary that passes against its recorded registry |
+| `nightly` (workflow) | Every provider's canary against the live registries and the real clients at their latest releases, every night; failures open issues that Claude fixes by PR ([docs/maintenance.md](docs/maintenance.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh
 Postgres database built by the real migrations, as CI does. See [docs/migrations.md](docs/migrations.md).
@@ -213,7 +215,9 @@ Postgres database built by the real migrations, as CI does. See [docs/migrations
 Each sprint's demo is added as a regression test and stays in the suite.
 
 Security runs on every pull request: CodeQL (the repository's default setup), dependency review, Dependabot,
-and GitHub secret scanning with push protection. Releases publish container images and the Helm
+and GitHub secret scanning with push protection. Each week Claude triages the open alerts, scans for new supply-chain threats
+and defences, and watches every registry for changes ([docs/maintenance.md](docs/maintenance.md),
+[docs/providers.md](docs/providers.md)). Releases publish container images and the Helm
 chart to GHCR, signed with cosign and with an SBOM and build provenance, and the provider SDK to
 NuGet.org ([docs/releasing.md](docs/releasing.md)).
 
