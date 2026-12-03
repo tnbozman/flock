@@ -26,6 +26,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'review', component: () => import('./views/ReviewView.vue'), meta: { needs: 'flock.review' } },
       { path: 'advisories', component: () => import('./views/AdvisoriesView.vue'), meta: { needs: 'flock.read' } },
       { path: 'tokens', component: () => import('./views/TokensView.vue'), meta: { needs: 'flock.read' } },
+      { path: 'settings', component: () => import('./views/SettingsView.vue'), meta: { needs: 'flock.administer' } },
+      { path: 'vault', component: () => import('./views/VaultView.vue'), meta: { needs: 'flock.manage-secrets' } },
       { path: 'notifications', component: () => import('./views/NotificationsView.vue'), meta: { needs: 'flock.read' } },
       { path: 'denied', component: () => import('./views/DeniedView.vue') },
       ...comingSoon,

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import Textarea from 'primevue/textarea'
@@ -30,6 +31,12 @@ const ecosystems = {
     accept: '.txt,text/plain',
     how: 'pip-compile --generate-hashes --index-url=https://pypi.org/simple/ (or uv pip compile --generate-hashes)',
   },
+  nuget: {
+    label: 'NuGet',
+    file: 'packages.lock.json',
+    accept: '.json,application/json',
+    how: 'dotnet restore --use-lock-file --source https://api.nuget.org/v3/index.json',
+  },
 } as const
 type Ecosystem = keyof typeof ecosystems
 const ecosystemOptions = (Object.keys(ecosystems) as Ecosystem[]).map((value) => ({ value, label: ecosystems[value].label }))
@@ -40,6 +47,9 @@ const project = ref('')
 const justification = ref('')
 const lockfile = ref('')
 const lockfileName = ref<string | null>(null)
+/** A request is for a team; its team leads decide it. Someone in several teams says which. */
+const teams = computed(() => auth.profile.value?.teams ?? [])
+const teamId = ref<string | null>(null)
 const submitting = ref(false)
 const problem = ref<string | null>(null)
 
@@ -59,6 +69,10 @@ async function submit() {
     problem.value = `Name the project, say why it needs these packages, and add its ${wants.value.file}.`
     return
   }
+  if (teams.value.length > 1 && !teamId.value) {
+    problem.value = 'Say which of your teams this request is for.'
+    return
+  }
   submitting.value = true
   problem.value = null
   try {
@@ -67,6 +81,7 @@ async function submit() {
       project: project.value.trim(),
       justification: justification.value.trim(),
       lockfile: lockfile.value,
+      ...(teams.value.length > 1 ? { teamId: teamId.value } : {}),
     })
     await router.push(`/requests/${created.summary.id}`)
   } catch (error) {
@@ -136,6 +151,22 @@ onMounted(load)
             <span v-if="lockfileName" class="text-xs text-surface-500" data-test="lockfile-name">{{ lockfileName }}</span>
           </div>
         </div>
+        <div v-if="teams.length > 1" class="space-y-1">
+          <label for="team" class="text-sm font-medium">For which team?</label>
+          <Select
+            v-model="teamId"
+            input-id="team"
+            :options="teams"
+            option-label="name"
+            option-value="id"
+            placeholder="Pick a team"
+            class="w-full sm:w-72"
+            data-test="team"
+          />
+        </div>
+        <p v-else-if="teams.length === 1" class="text-sm text-surface-500" data-test="team-note">
+          For <strong>{{ teams[0]!.name }}</strong>. Its team leads decide it.
+        </p>
         <div class="space-y-1">
           <label for="justification" class="text-sm font-medium">Why does it need them?</label>
           <Textarea id="justification" v-model="justification" rows="2" class="w-full" auto-resize />
@@ -170,7 +201,7 @@ onMounted(load)
           <RouterLink :to="`/requests/${request.id}`" class="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-surface-50 dark:hover:bg-surface-800">
             <span class="flex-1">
               <span class="block font-medium">{{ request.project }}</span>
-              <span class="block text-xs text-surface-500">{{ request.requestedByName }} · {{ ago(request.submittedAt) }} · {{ describeRequest(request) }}</span>
+              <span class="block text-xs text-surface-500"><template v-if="request.teamName">{{ request.teamName }} · </template>{{ request.requestedByName }} · {{ ago(request.submittedAt) }} · {{ describeRequest(request) }}</span>
             </span>
             <Tag :severity="requestStatuses[request.status].severity" :icon="requestStatuses[request.status].icon" :value="requestStatuses[request.status].label" />
           </RouterLink>

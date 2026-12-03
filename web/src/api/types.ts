@@ -18,6 +18,14 @@ export interface UserProfile {
   /** What the roles allow, decided by the API (FlockPolicies.Grants). */
   permissions: Permission[]
   warnings: string[]
+  /** The teams the person is in, provisioned from the identity provider. */
+  teams?: TeamRef[]
+}
+
+/** A team, as a person or request refers to it. */
+export interface TeamRef {
+  id: string
+  name: string
 }
 
 export type FlockRole =
@@ -99,6 +107,9 @@ export interface RequestSummary {
   tier?: Tier | null
   /** Red versions, which need a cyber lead's risk assessment before anyone can approve. */
   needsAssessmentCount?: number
+  /** The team the request is for; its team leads decide it. */
+  teamId?: string | null
+  teamName?: string | null
 }
 
 /** Green joins on its own; amber needs a team lead; red needs a cyber lead's assessment first. */
@@ -275,4 +286,70 @@ export interface HeadCountResult {
   unreachable: string[]
   /** Why the count stopped short of marking anything, when it did. */
   halted?: string | null
+}
+
+/** A team in GET /api/v1/teams. */
+export interface TeamSummary {
+  id: string
+  name: string
+  externalId?: string | null
+  members: number
+  createdAt: string
+}
+
+export interface TeamMember {
+  id: string
+  name: string
+  email?: string | null
+  userName?: string | null
+  active: boolean
+}
+
+/** A team and its people, from GET /api/v1/teams/{id}. */
+export interface TeamDetail {
+  id: string
+  name: string
+  externalId?: string | null
+  members: TeamMember[]
+  canManageTokens: boolean
+}
+
+/** How SCIM provisioning is set up, from GET /api/v1/provisioning. */
+export interface ProvisioningStatus {
+  scimPath: string
+  provider?: string | null
+  configured: boolean
+  people: number
+  teams: number
+  liveTokens: number
+  lastProvisionedAt?: string | null
+}
+
+/** A provisioning token for a SCIM client, without its value. */
+export interface ProvisioningToken {
+  id: string
+  name: string
+  prefix: string
+  createdBy: string
+  createdAt: string
+  expiresAt: string
+  lastUsedAt?: string | null
+  revokedAt?: string | null
+}
+
+export interface CreatedProvisioningToken {
+  id: string
+  name: string
+  prefix: string
+  expiresAt: string
+  token: string
+  scimEndpoint: string
+}
+
+/** The review policy, from GET /api/v1/settings/review. */
+export interface ReviewPolicy {
+  autoApproveGreen: boolean
+  allowSelfApproval: boolean
+  updatedBy?: string | null
+  updatedAt?: string | null
 }

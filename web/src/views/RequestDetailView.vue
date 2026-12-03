@@ -42,7 +42,7 @@ watch(() => props.id, load)
           />
         </div>
         <p class="text-sm text-surface-500">
-          {{ request.summary.ecosystem }} · asked by {{ request.summary.requestedByName }} {{ ago(request.summary.submittedAt) }} · {{ describeRequest(request.summary) }}
+          {{ request.summary.ecosystem }}<template v-if="request.summary.teamName"> · for {{ request.summary.teamName }}</template> · asked by {{ request.summary.requestedByName }} {{ ago(request.summary.submittedAt) }} · {{ describeRequest(request.summary) }}
         </p>
         <blockquote class="border-l-4 border-surface-300 pl-3 text-surface-700 dark:border-surface-600 dark:text-surface-200">{{ request.summary.justification }}</blockquote>
       </header>

@@ -1,15 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import Select from 'primevue/select'
 import RequestsView from './RequestsView.vue'
 import { useAuth } from '../auth/useAuth'
 import { fakeFetch, problem, render } from '../testing/fakeFetch'
 import { detail, summary } from '../testing/samples'
-import type { FlockRole, Permission } from '../api/types'
+import type { FlockRole, Permission, TeamRef } from '../api/types'
 
 const lockfile = JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: { 'left-pad': '^1.3.0' } } } })
 
-function signIn(roles: FlockRole[], permissions: Permission[]) {
-  useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles, permissions, warnings: [] }
+function signIn(roles: FlockRole[], permissions: Permission[], teams: TeamRef[] = []) {
+  useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles, permissions, warnings: [], teams }
+}
+
+const payments: TeamRef = { id: 'team-payments', name: 'Payments' }
+const platform: TeamRef = { id: 'team-platform', name: 'Platform' }
+
+async function fillIn(wrapper: Awaited<ReturnType<typeof render>>['wrapper']) {
+  await wrapper.find('#project').setValue('payments-web')
+  await wrapper.find('#justification').setValue('Pads the receipts.')
+  await wrapper.find('#lockfile-text').setValue(lockfile)
 }
 
 describe('requests', () => {
@@ -109,6 +119,57 @@ describe('requests', () => {
     const { wrapper } = await render(RequestsView)
 
     expect(wrapper.find('form').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('sends a packages.lock.json for NuGet', async () => {
+    const created = detail()
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': created })
+    const { wrapper } = await render(RequestsView)
+
+    const nuget = wrapper.findAll('[data-test=ecosystem] button').find((b) => b.text() === 'NuGet')!
+    await nuget.trigger('click')
+    expect(wrapper.find('label[for=lockfile]').text()).toBe('packages.lock.json')
+    expect(wrapper.find('[data-test=how]').text()).toContain('dotnet restore --use-lock-file')
+
+    await fillIn(wrapper)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect((calls.find((c) => c.method === 'POST')?.body as { ecosystem: string }).ecosystem).toBe('nuget')
+    wrapper.unmount()
+  })
+
+  it("says a request is for the person's one team, and lists each request's team", async () => {
+    signIn(['flock.developer'], ['flock.read', 'flock.request'], [payments])
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [summary({ teamName: 'Payments' })], 'POST /api/v1/requests': detail() })
+    const { wrapper } = await render(RequestsView)
+
+    expect(wrapper.find('[data-test=team-note]').text()).toContain('Payments')
+    expect(wrapper.find('[data-test=team]').exists()).toBe(false)
+    expect(wrapper.find('[data-test=requests]').text()).toContain('Payments')
+
+    await fillIn(wrapper)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')?.body).not.toHaveProperty('teamId')
+    wrapper.unmount()
+  })
+
+  it('asks someone in several teams which one the request is for', async () => {
+    signIn(['flock.developer'], ['flock.read', 'flock.request'], [payments, platform])
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': detail() })
+    const { wrapper } = await render(RequestsView)
+
+    await fillIn(wrapper)
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.find('[data-test=problem]').text()).toContain('which of your teams')
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', platform.id)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ teamId: platform.id })
     wrapper.unmount()
   })
 })
