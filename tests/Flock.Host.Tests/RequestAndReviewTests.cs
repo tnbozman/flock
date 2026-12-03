@@ -27,9 +27,9 @@ public sealed class RequestAndReviewTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    private HttpClient Dev() => _host.CreateClient(TestTokens.Keycloak("dev", "flock.reader", "flock.requester"));
+    private HttpClient Dev() => _host.CreateClient(TestTokens.Keycloak("dev", "flock.reader", "flock.developer"));
 
-    private HttpClient Shepherd() => _host.CreateClient(TestTokens.Keycloak("shepherd", "flock.reader", "flock.reviewer"));
+    private HttpClient Shepherd() => _host.CreateClient(TestTokens.Keycloak("shepherd", "flock.reader", "flock.team-lead"));
 
     private static string Lockfile => File.ReadAllText(RecordedUpstream.Fixture("npm", "package-lock.json"));
 
@@ -117,7 +117,7 @@ public sealed class RequestAndReviewTests : IAsyncLifetime
     [Fact]
     public async Task Nobody_approves_their_own_request()
     {
-        var both = _host.CreateClient(TestTokens.Keycloak("solo", "flock.requester", "flock.reviewer"));
+        var both = _host.CreateClient(TestTokens.Keycloak("solo", "flock.developer", "flock.team-lead"));
         var submitted = await Json(await both.PostAsJsonAsync(new Uri("/api/v1/requests", UriKind.Relative), Request(Lockfile)), HttpStatusCode.Created);
         var id = submitted.GetProperty("summary").GetProperty("id").GetGuid();
 

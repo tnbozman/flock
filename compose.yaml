@@ -1,6 +1,6 @@
 # Local development: flock, Postgres and a Keycloak realm with test people.
 #   docker compose up --build
-#   open http://localhost:8080 and sign in as shepherd/shepherd, dev/dev or newcomer/newcomer
+#   open http://localhost:8080 and sign in as keeper, admin, lead, cyber, dev or newcomer (password = username)
 # Development only: Keycloak runs in dev mode over plain HTTP with known passwords.
 services:
   postgres:

@@ -14,7 +14,7 @@ const auth = useAuth()
 const firstName = computed(() => auth.profile.value?.displayName.split(/\s+/)[0] ?? '')
 const overage = computed(() => auth.profile.value?.warnings.includes('identity.groups-overage') ?? false)
 
-const canRequest = computed(() => auth.roles.value.includes('flock.requester'))
+const canRequest = computed(() => auth.permissions.value.includes('flock.request'))
 
 const purl = ref('')
 const checking = ref(false)
@@ -56,7 +56,7 @@ async function check() {
 
     <Message v-if="!auth.hasAnyRole.value" severity="info" :closable="false">
       You're signed in, but you don't have a flock role yet, so there's nothing to show. Ask whoever runs flock to give
-      you <code>flock.reader</code> to see the flock, or <code>flock.requester</code> to ask for packages.
+      you <code>flock.reader</code> to see the flock, or <code>flock.developer</code> to ask for packages.
     </Message>
 
     <Message v-if="overage" severity="warn" :closable="false">

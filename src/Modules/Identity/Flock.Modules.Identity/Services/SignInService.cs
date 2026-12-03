@@ -17,7 +17,11 @@ public sealed record UserProfile(
     string? Email,
     string Provider,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>The policies the person's roles satisfy (see <see cref="FlockPolicies"/>). The web app shows what these allow.</summary>
+    public IReadOnlyList<string> Permissions => FlockPolicies.For(Roles);
+}
 
 /// <summary>Who is signed in, taken from a principal flock has already mapped.</summary>
 public sealed record SignedInPerson(

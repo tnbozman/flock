@@ -86,8 +86,9 @@ The database is EF Core with Postgres by default and SQL Server supported
 docker compose up --build              # flock, Postgres, and Keycloak with test people
 ```
 
-Open <http://localhost:8080> and sign in as `shepherd`, `dev` or `newcomer` (each person's
-password is the same as their username). [docs/identity.md](docs/identity.md) explains roles and
+Open <http://localhost:8080> and sign in as `keeper` (super admin), `admin`, `lead` (team lead),
+`cyber` (cyber lead), `dev` (developer) or `newcomer` (no role). Each person's password is the same
+as their username. [docs/identity.md](docs/identity.md) explains roles and
 how to connect Keycloak, Microsoft Entra ID or another OpenID Connect provider.
 
 Point npm at the gate ([docs/npm.md](docs/npm.md) has the details, including CI):

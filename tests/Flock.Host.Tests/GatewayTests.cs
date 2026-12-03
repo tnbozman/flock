@@ -53,7 +53,7 @@ public sealed class NpmGatewayFixture : IAsyncLifetime
 /// </summary>
 public sealed class GatewayTests(NpmGatewayFixture fixture) : IClassFixture<NpmGatewayFixture>
 {
-    private HttpClient Developer() => fixture.Host.CreateClient(TestTokens.Keycloak("dev", "flock.reader", "flock.requester"));
+    private HttpClient Developer() => fixture.Host.CreateClient(TestTokens.Keycloak("dev", "flock.reader", "flock.developer"));
 
     private static async Task<JsonElement> Problem(HttpResponseMessage response, HttpStatusCode status, string code)
     {

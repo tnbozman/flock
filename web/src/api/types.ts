@@ -15,10 +15,26 @@ export interface UserProfile {
   email?: string | null
   provider: string
   roles: FlockRole[]
+  /** What the roles allow, decided by the API (FlockPolicies.Grants). */
+  permissions: Permission[]
   warnings: string[]
 }
 
-export type FlockRole = 'flock.reader' | 'flock.requester' | 'flock.reviewer' | 'flock.assessor' | 'flock.admin'
+export type FlockRole =
+  | 'flock.super-admin'
+  | 'flock.admin'
+  | 'flock.team-lead'
+  | 'flock.cyber-lead'
+  | 'flock.developer'
+  | 'flock.reader'
+
+export type Permission =
+  | 'flock.read'
+  | 'flock.request'
+  | 'flock.review'
+  | 'flock.assess'
+  | 'flock.administer'
+  | 'flock.manage-secrets'
 
 export type PackageState = 'Unknown' | 'Approved' | 'Quarantined' | 'MissingUpstream' | 'Rejected'
 

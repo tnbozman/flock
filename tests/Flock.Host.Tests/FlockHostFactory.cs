@@ -92,8 +92,8 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
         ["Identity:Providers:entra:Kind"] = "Entra",
         ["Identity:Providers:entra:TenantId"] = TestTokens.EntraTenant,
         ["Identity:Providers:entra:ClientId"] = TestTokens.EntraClient,
-        ["Identity:Providers:entra:RoleMap:Flock.Reviewer"] = "flock.reviewer",
-        ["Identity:Providers:entra:RoleMap:" + TestTokens.EntraReviewersGroup] = "flock.reviewer",
+        ["Identity:Providers:entra:RoleMap:Flock.Reviewer"] = "flock.team-lead",
+        ["Identity:Providers:entra:RoleMap:" + TestTokens.EntraReviewersGroup] = "flock.team-lead",
     };
 
     /// <summary>A client that sends <paramref name="token"/> as a bearer token.</summary>

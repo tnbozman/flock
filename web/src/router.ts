@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { navigation } from './nav'
 import { useAuth } from './auth/useAuth'
+import type { Permission } from './api/types'
 
 const comingSoon = navigation
   .filter((item) => item.arrives !== undefined)
@@ -8,10 +9,8 @@ const comingSoon = navigation
     path: item.to,
     component: () => import('./views/ComingSoonView.vue'),
     props: { item },
-    meta: { roles: item.roles },
+    meta: { needs: item.needs },
   }))
-
-const requesters = ['flock.requester', 'flock.reviewer']
 
 export const routes: RouteRecordRaw[] = [
   { path: '/signin', component: () => import('./views/SignInView.vue'), meta: { public: true } },
@@ -22,9 +21,9 @@ export const routes: RouteRecordRaw[] = [
     children: [
       { path: '', component: () => import('./views/OverviewView.vue') },
       { path: 'packages', component: () => import('./views/PackagesView.vue') },
-      { path: 'requests', component: () => import('./views/RequestsView.vue'), meta: { roles: requesters } },
+      { path: 'requests', component: () => import('./views/RequestsView.vue'), meta: { needs: 'flock.request' } },
       { path: 'requests/:id', component: () => import('./views/RequestDetailView.vue'), props: true },
-      { path: 'review', component: () => import('./views/ReviewView.vue'), meta: { roles: ['flock.reviewer'] } },
+      { path: 'review', component: () => import('./views/ReviewView.vue'), meta: { needs: 'flock.review' } },
       { path: 'tokens', component: () => import('./views/TokensView.vue') },
       ...comingSoon,
       { path: ':rest(.*)*', component: () => import('./views/NotFoundView.vue') },
@@ -39,7 +38,7 @@ router.beforeEach(async (to) => {
   const auth = useAuth()
   const profile = auth.profile.value ?? (await auth.refresh())
   if (!profile) return { path: '/signin', query: { returnTo: to.fullPath } }
-  const roles = to.meta.roles as string[] | undefined
-  if (roles && !roles.some((role) => profile.roles.includes(role as never))) return { path: '/' }
+  const needs = to.meta.needs as Permission | undefined
+  if (needs && !profile.permissions.includes(needs)) return { path: '/' }
   return true
 })

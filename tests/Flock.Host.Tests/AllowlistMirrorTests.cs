@@ -34,8 +34,8 @@ public sealed class AllowlistMirrorTests : IAsyncLifetime
     [Fact]
     public async Task An_approval_is_written_to_the_mirror_with_who_decided_and_the_hash()
     {
-        var dev = _host.CreateClient(TestTokens.Keycloak("dev", "flock.requester"));
-        var shepherd = _host.CreateClient(TestTokens.Keycloak("shepherd", "flock.reviewer"));
+        var dev = _host.CreateClient(TestTokens.Keycloak("dev", "flock.developer"));
+        var shepherd = _host.CreateClient(TestTokens.Keycloak("shepherd", "flock.team-lead"));
         var lockfile = File.ReadAllText(RecordedUpstream.Fixture("npm", "package-lock.json"));
         var submitted = await dev.PostAsJsonAsync(new Uri("/api/v1/requests", UriKind.Relative), new { ecosystem = "npm", project = "billing-web", justification = "Padding", lockfile });
         var id = (await submitted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("summary").GetProperty("id").GetGuid();

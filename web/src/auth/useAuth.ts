@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { ApiError, createApi } from '../api/client'
-import type { SignInProvider, UserProfile } from '../api/types'
+import type { Permission, SignInProvider, UserProfile } from '../api/types'
 import { SignInSession } from './session'
 
 let providerList: Promise<SignInProvider[]> | undefined
@@ -30,6 +30,8 @@ export function useAuth() {
   return {
     profile,
     roles: computed(() => profile.value?.roles ?? []),
+    permissions: computed(() => profile.value?.permissions ?? []),
+    can: (permission: Permission) => (profile.value?.permissions ?? []).includes(permission),
     hasAnyRole: computed(() => (profile.value?.roles.length ?? 0) > 0),
     /** Loads the profile when there's a token; null when nobody is signed in. */
     async refresh(): Promise<UserProfile | null> {

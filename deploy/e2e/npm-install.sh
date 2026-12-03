@@ -34,9 +34,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 dev=$(person dev)
-shepherd=$(person shepherd)
+lead=$(person lead)
 call "$dev" 200 GET /api/v1/me >/dev/null
-call "$shepherd" 200 GET /api/v1/me >/dev/null
+call "$lead" 200 GET /api/v1/me >/dev/null
 
 # A project's lockfile, made against the public registry as docs/npm.md describes.
 lockfile_for() { # lockfile_for <dir> <spec>
@@ -54,7 +54,7 @@ request_for() { # request_for <dir> <project>; prints the request id
 # 1. A developer asks for left-pad 1.3.0 by handing flock their lockfile.
 lockfile_for "$work/app" left-pad@1.3.0
 approve_id=$(request_for "$work/app" billing-web)
-call "$shepherd" 200 GET /api/v1/review/queue | jq -e --arg id "$approve_id" 'any(.[]; .id == $id)' >/dev/null \
+call "$lead" 200 GET /api/v1/review/queue | jq -e --arg id "$approve_id" 'any(.[]; .id == $id)' >/dev/null \
   || fail "the request isn't in the review queue"
 echo "ok: the lockfile became a request waiting for review"
 
@@ -65,7 +65,7 @@ echo "ok: a requester can't approve"
 # 2. A reviewer rejects another request, pointing to an alternative.
 lockfile_for "$work/old" moment@2.30.1
 reject_id=$(request_for "$work/old" legacy-web)
-call "$shepherd" 200 POST "/api/v1/review/$reject_id/reject" \
+call "$lead" 200 POST "/api/v1/review/$reject_id/reject" \
   '{"reason":"moment is in maintenance mode.","alternative":"pkg:npm/dayjs@1.11.13"}' | jq -e '.summary.status == "Rejected"' >/dev/null \
   || fail "the rejection wasn't recorded"
 call "$dev" 200 GET "/api/v1/status?purl=pkg:npm/moment@2.30.1" \
@@ -74,7 +74,7 @@ call "$dev" 200 GET "/api/v1/status?purl=pkg:npm/moment@2.30.1" \
 echo "ok: a rejection shows its alternative"
 
 # 3. The reviewer approves the first request's whole tree.
-call "$shepherd" 200 POST "/api/v1/review/$approve_id/approve" '{"reason":"Small and stable."}' \
+call "$lead" 200 POST "/api/v1/review/$approve_id/approve" '{"reason":"Small and stable."}' \
   | jq -e '.summary.status == "Approved"' >/dev/null || fail "the approval wasn't recorded"
 echo "ok: the reviewer approved the tree"
 

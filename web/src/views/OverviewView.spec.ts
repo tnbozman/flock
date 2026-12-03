@@ -6,7 +6,7 @@ import { fakeFetch, render } from '../testing/fakeFetch'
 
 describe('overview status check', () => {
   beforeEach(() => {
-    useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles: ['flock.requester'], warnings: [] }
+    useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles: ['flock.developer'], permissions: ['flock.read', 'flock.request'], warnings: [] }
   })
   afterEach(() => {
     vi.unstubAllGlobals()

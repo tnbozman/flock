@@ -27,7 +27,7 @@ public sealed class AccessTokenTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    private HttpClient Dev() => _host.CreateClient(TestTokens.Keycloak("dev", "flock.reader", "flock.requester"));
+    private HttpClient Dev() => _host.CreateClient(TestTokens.Keycloak("dev", "flock.reader", "flock.developer"));
 
     private HttpClient WithToken(string token)
     {

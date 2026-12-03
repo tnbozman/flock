@@ -10,18 +10,54 @@ flock from starting rather than letting it run half-protected.
 
 ## Roles
 
-| Role | Can |
-| --- | --- |
-| `flock.reader` | See the flock: what's approved, penned or lost |
-| `flock.requester` | Ask for new packages |
-| `flock.reviewer` | Approve or reject requested versions |
-| `flock.assessor` | Record a risk assessment (the vet check) |
-| `flock.admin` | Manage flock's settings |
+flock has five roles for the jobs people do, plus a reader role for machines:
+
+| Role | Who | Can |
+| --- | --- | --- |
+| `flock.super-admin` | Owns keys and vaults | Manage signing keys, upstream registry credentials and integration secrets; everything an admin can |
+| `flock.admin` | Runs flock | Manage flock's settings: policy, providers, integrations |
+| `flock.team-lead` | Decides what joins | Approve or reject requests; request packages |
+| `flock.cyber-lead` | Security | Record risk assessments (the vet check), decide on CVEs, release or keep versions in quarantine, scan the flock for advisories |
+| `flock.developer` | Builds things | Install from the flock; request packages |
+| `flock.reader` | CI and service accounts | See the flock and install from it |
+
+Every role can see the flock. Duties stay separate: a super admin or admin doesn't approve
+packages or assess risk unless they also hold `flock.team-lead` or `flock.cyber-lead`. A person
+can hold several roles; they add up. Personal access tokens always act as `flock.reader`, whatever
+their owner holds, so a leaked token can install but never decide.
+
+What each role allows lives in one place, `FlockPolicies.Grants` in
+`Flock.Modules.Identity.Contracts`, and `GET /api/v1/me` returns the person's `permissions`
+(policy names) alongside their `roles`, so the web app never guesses.
 
 Roles come from the provider on every sign-in; flock doesn't store them. A provider grants one by
 issuing a role with the same name (as a Keycloak realm or client role, or an Entra ID app role),
 or through `RoleMap`, which maps any role or group value the provider sends to a flock role.
 Anything not recognised grants nothing. Someone signed in without a role sees only their own profile.
+
+### Mapping the roles in Keycloak and Entra ID
+
+| flock role | Keycloak (realm or client role) | Entra ID app role value | Suggested group |
+| --- | --- | --- | --- |
+| Super admin | `flock.super-admin` | `flock.super-admin` | `flock-super-admins` |
+| Admin | `flock.admin` | `flock.admin` | `flock-admins` |
+| Team lead | `flock.team-lead` | `flock.team-lead` | `flock-team-leads` |
+| Cyber lead | `flock.cyber-lead` | `flock.cyber-lead` | `flock-cyber` |
+| Developer | `flock.developer` | `flock.developer` | `flock-developers` |
+| Reader (CI) | `flock.reader` | `flock.reader` | assign to service principals |
+
+In Keycloak, the simplest setup is a group per row with the realm role attached (Groups →
+*group* → Role mapping), so people get roles by joining groups. If you'd rather keep existing
+group names, add a group membership mapper and map them with `RoleMap`, for example
+`RoleMap:/security=flock.cyber-lead`.
+
+In Entra ID, create one app role per row with the value shown (allowed member types: users and
+groups, plus applications for `flock.reader`), then assign people or groups in Enterprise
+applications. Group assignment needs Entra ID P1 or P2; on the free tier assign people directly.
+If your app roles already use other values, map them, for example `RoleMap:Security.Lead=flock.cyber-lead`.
+
+Keep the super admin role to two or three people, and require phishing-resistant MFA for it with
+a Conditional Access policy (Entra ID) or a step-up flow (Keycloak).
 
 ## Configuring providers
 
@@ -43,8 +79,8 @@ Providers live under `Identity:Providers:<name>`. As environment variables, `:` 
 ### Keycloak
 
 `docker compose up` starts a development realm (`deploy/keycloak/flock-realm.json`) with three
-people: `shepherd` (reviewer, assessor and admin), `dev` (reader and requester) and `newcomer` (no
-role). Each person's password is the same as their username. Don't use this realm anywhere else.
+people, one per role: `keeper` (super admin), `admin`, `lead` (team lead), `cyber` (cyber lead),
+`dev` (developer) and `newcomer` (no role). Each person's password is the same as their username. Don't use this realm anywhere else.
 
 For your own realm, create a public client for the web app with PKCE (S256), add an audience
 mapper so access tokens carry your API audience, and create realm or client roles with the flock
@@ -69,7 +105,7 @@ a group membership mapper (map groups with `RoleMap`, for example `RoleMap:/plat
 3. In the **Manifest**, set `accessTokenAcceptedVersion` (`requestedAccessTokenVersion` in the
    newer manifest) to `2`. flock also accepts v1 tokens, but v2 is the default it expects.
 4. Under **App roles**, create roles whose values are the flock role names (`flock.reader`,
-   `flock.reviewer`, and so on), or your own values mapped with `RoleMap`.
+   `flock.team-lead`, and so on), or your own values mapped with `RoleMap`.
 5. In **Enterprise applications**, assign people to those roles.
 
 ```sh
@@ -112,5 +148,5 @@ Identity__Providers__okta__Authority=https://example.okta.com/oauth2/default
 Identity__Providers__okta__ClientId=<client id>
 Identity__Providers__okta__Audiences__0=api://flock
 Identity__Providers__okta__RoleClaim=groups
-Identity__Providers__okta__RoleMap__flock-reviewers=flock.reviewer
+Identity__Providers__okta__RoleMap__flock-reviewers=flock.team-lead
 ```
