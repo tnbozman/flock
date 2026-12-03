@@ -1,5 +1,7 @@
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Services;
+using Flock.Modules.Identity.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,6 +9,7 @@ namespace Flock.Modules.Catalogue.Controllers;
 
 /// <summary>Package status for developers, the UI and CI.</summary>
 [ApiController]
+[Authorize(Policy = FlockPolicies.ReadFlock)]
 [Route("api/v1/status")]
 public sealed class StatusController(IPackageStatusService service) : ControllerBase
 {

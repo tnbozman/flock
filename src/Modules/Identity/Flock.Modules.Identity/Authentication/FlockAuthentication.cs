@@ -1,0 +1,160 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Flock.Modules.Identity.Contracts;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Flock.Modules.Identity.Authentication;
+
+/// <summary>
+/// Bearer-token sign-in for every configured provider. A policy scheme peeks at the token's
+/// issuer and forwards to that provider's JWT scheme, which validates it in full. A token
+/// from anyone else, or no token, is unauthenticated.
+/// </summary>
+internal static partial class FlockAuthentication
+{
+    public const string Scheme = "flock";
+    public const string Unauthenticated = "flock-none";
+
+    public static void AddFlockAuthentication(this IServiceCollection services, IdentityProviderRegistry registry)
+    {
+        var auth = services.AddAuthentication(Scheme);
+        auth.AddPolicyScheme(Scheme, "flock", o => o.ForwardDefaultSelector = context => SelectScheme(context, registry));
+        auth.AddScheme<AuthenticationSchemeOptions, UnauthenticatedHandler>(Unauthenticated, null);
+
+        foreach (var provider in registry.All)
+        {
+            auth.AddJwtBearer(provider.Scheme, o =>
+            {
+                o.MetadataAddress = provider.MetadataAddress;
+                o.RequireHttpsMetadata = provider.RequireHttpsMetadata;
+                o.MapInboundClaims = false;
+                o.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuers = provider.ValidIssuers,
+                    ValidAudiences = provider.Audiences,
+                    NameClaimType = "name",
+                    RoleClaimType = FlockClaimTypes.Role,
+                    ClockSkew = TimeSpan.FromMinutes(1),
+                };
+                o.Events = new JwtBearerEvents
+                {
+                    OnAuthenticationFailed = context =>
+                    {
+                        var logger = context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(FlockAuthentication));
+                        var reason = context.Exception.GetType().Name;
+                        LogTokenRejected(logger, provider.Name, reason + ": " + context.Exception.Message);
+                        return Task.CompletedTask;
+                    },
+                };
+            });
+        }
+
+        services.AddTransient<IClaimsTransformation, FlockClaimsTransformation>();
+        services.AddAuthorizationBuilder()
+            .AddPolicy(FlockPolicies.ReadFlock, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.All))
+            .AddPolicy(FlockPolicies.Request, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Requester, FlockRoles.Reviewer))
+            .AddPolicy(FlockPolicies.Review, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Reviewer))
+            .AddPolicy(FlockPolicies.Assess, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Assessor))
+            .AddPolicy(FlockPolicies.Administer, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Admin));
+    }
+
+    internal static string SelectScheme(HttpContext context, IdentityProviderRegistry registry)
+    {
+        var header = context.Request.Headers.Authorization.ToString();
+        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return Unauthenticated;
+        }
+
+        var token = header["Bearer ".Length..].Trim();
+        var handler = new JsonWebTokenHandler();
+        if (!handler.CanReadToken(token))
+        {
+            return Unauthenticated;
+        }
+
+        // Only used to route; the provider's scheme validates signature, issuer, audience and lifetime.
+        var issuer = handler.ReadJsonWebToken(token).Issuer;
+        var provider = registry.FindByIssuer(issuer);
+        if (provider is null)
+        {
+            var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(FlockAuthentication));
+            LogUnknownIssuer(logger, issuer);
+            return Unauthenticated;
+        }
+
+        return provider.Scheme;
+    }
+
+    [LoggerMessage(EventId = 4002, Level = LogLevel.Information, Message = "Rejected a token from identity provider {Provider}: {Reason}")]
+    private static partial void LogTokenRejected(ILogger logger, string provider, string reason);
+
+    [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Rejected a token from issuer {Issuer}, which isn't a configured identity provider")]
+    private static partial void LogUnknownIssuer(ILogger logger, string issuer);
+}
+
+/// <summary>Answers for requests with no token flock can route: never authenticated, challenged as Bearer.</summary>
+internal sealed class UnauthenticatedHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(AuthenticateResult.NoResult());
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        Response.Headers.WWWAuthenticate = "Bearer";
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Adds flock's own claims (provider, subject, roles, warnings) to a validated principal.</summary>
+internal sealed partial class FlockClaimsTransformation(
+    IdentityProviderRegistry registry,
+    IEnumerable<IProviderClaimsReader> readers,
+    ILogger<FlockClaimsTransformation> logger) : IClaimsTransformation
+{
+    public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
+    {
+        if (principal.Identity?.IsAuthenticated != true || principal.HasClaim(c => c.Type == FlockClaimTypes.Provider))
+        {
+            return Task.FromResult(principal);
+        }
+
+        var provider = registry.FindByIssuer(principal.FindFirst("iss")?.Value);
+        if (provider is null)
+        {
+            return Task.FromResult(principal);
+        }
+
+        var identity = readers.Single(r => r.Kind == provider.Kind).Read(principal, provider);
+        var flock = new ClaimsIdentity("flock", "name", FlockClaimTypes.Role);
+        flock.AddClaim(new Claim(FlockClaimTypes.Provider, provider.Name));
+        flock.AddClaim(new Claim(FlockClaimTypes.Subject, identity.Subject));
+        foreach (var role in RoleMapper.Map(provider, identity.RoleValues))
+        {
+            flock.AddClaim(new Claim(FlockClaimTypes.Role, role));
+        }
+
+        foreach (var warning in identity.Warnings)
+        {
+            flock.AddClaim(new Claim(FlockClaimTypes.Warning, warning));
+            LogWarning(logger, provider.Name, identity.Subject, warning);
+        }
+
+        var transformed = principal.Clone();
+        transformed.AddIdentity(flock);
+        return Task.FromResult(transformed);
+    }
+
+    [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Sign-in by {Subject} from {Provider} raised {Warning}")]
+    private static partial void LogWarning(ILogger logger, string provider, string subject, string warning);
+}

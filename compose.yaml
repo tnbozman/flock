@@ -1,6 +1,7 @@
-# Local development: flock host, Postgres and Keycloak.
+# Local development: flock, Postgres and a Keycloak realm with test people.
 #   docker compose up --build
-#   curl localhost:8080/health/ready
+#   open http://localhost:8080 and sign in as shepherd/shepherd, dev/dev or newcomer/newcomer
+# Development only: Keycloak runs in dev mode over plain HTTP with known passwords.
 services:
   postgres:
     image: postgres:17
@@ -16,10 +17,17 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Browsers and flock must agree on the issuer, so it is always the public address.
+      # flock fetches keys over the compose network (backchannel) instead.
+      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./deploy/keycloak:/opt/keycloak/data/import:ro
     ports: ["8081:8080"]
 
   flock:
@@ -30,4 +38,10 @@ services:
     environment:
       ConnectionStrings__Flock: Host=postgres;Port=5432;Database=flock;Username=flock;Password=flock
       Database__Provider: postgres
+      Identity__Providers__keycloak__Kind: Keycloak
+      Identity__Providers__keycloak__Authority: http://localhost:8081/realms/flock
+      Identity__Providers__keycloak__MetadataAddress: http://keycloak:8080/realms/flock
+      Identity__Providers__keycloak__ClientId: flock-web
+      Identity__Providers__keycloak__Audiences__0: flock-api
+      Identity__Providers__keycloak__RequireHttpsMetadata: "false"
     ports: ["8080:8080"]

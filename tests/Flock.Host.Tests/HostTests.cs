@@ -23,7 +23,7 @@ public sealed class HostTests(FlockHostFactory factory) : IClassFixture<FlockHos
     [Fact]
     public async Task Catalogue_status_endpoint_is_hosted()
     {
-        var response = await factory.CreateClient().GetAsync(new Uri("/api/v1/status?purl=pkg:npm/left-pad@1.3.0", UriKind.Relative));
+        var response = await factory.CreateClient(TestTokens.Keycloak("reader", "flock.reader")).GetAsync(new Uri("/api/v1/status?purl=pkg:npm/left-pad@1.3.0", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var status = await response.Content.ReadFromJsonAsync<PackageStatus>(Json);
@@ -33,7 +33,7 @@ public sealed class HostTests(FlockHostFactory factory) : IClassFixture<FlockHos
     [Fact]
     public async Task Expected_errors_are_problem_details_with_a_trace_id()
     {
-        var response = await factory.CreateClient().GetAsync(new Uri("/api/v1/status?purl=nonsense", UriKind.Relative));
+        var response = await factory.CreateClient(TestTokens.Keycloak("reader", "flock.reader")).GetAsync(new Uri("/api/v1/status?purl=nonsense", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);

@@ -29,20 +29,35 @@ jobs:
           name: test-results
           path: TestResults
 
-  image:
+  web:
     runs-on: ubuntu-latest
-    needs: build-test
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
-      - name: build image
-        run: docker build -t flock-host:ci .
-      - name: smoke test against Postgres
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: type check
+        run: npm run typecheck
+      - name: test
+        run: npm test
+      - name: build
+        run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    needs: [build-test, web]
+    steps:
+      - uses: actions/checkout@v4
+      - name: sign-in regression against Postgres and Keycloak
         run: |
-          docker network create flock
-          docker run -d --name pg --network flock -e POSTGRES_DB=flock -e POSTGRES_USER=flock -e POSTGRES_PASSWORD=flock postgres:17
-          for i in $(seq 1 30); do docker exec pg pg_isready -U flock && break; sleep 1; done
-          docker run -d --name flock --network flock -p 8080:8080 \
-            -e ConnectionStrings__Flock="Host=pg;Database=flock;Username=flock;Password=flock" flock-host:ci
-          for i in $(seq 1 30); do curl -fsS localhost:8080/health/ready && break; sleep 1; done
-          curl -fsS "localhost:8080/api/v1/status?purl=pkg:npm/left-pad@1.3.0"
-          docker logs flock
+          docker compose up -d --build
+          deploy/e2e/sign-in.sh
+      - name: logs
+        if: always()
+        run: docker compose logs flock keycloak --tail 200

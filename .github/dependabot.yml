@@ -7,6 +7,21 @@ updates:
       opentelemetry: {patterns: ["OpenTelemetry*"]}
       efcore: {patterns: ["Microsoft.EntityFrameworkCore*", "Npgsql*"]}
       test: {patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet*", "NetArchTest*", "Microsoft.AspNetCore.Mvc.Testing"]}
+  - package-ecosystem: npm
+    directory: /web
+    schedule: {interval: weekly}
+    cooldown: {default-days: 14}
+    ignore:
+      # PrimeVue 5 and PrimeIcons 8 are no longer MIT-licensed. Stay on the open-source line.
+      - {dependency-name: primevue, versions: [">=5"]}
+      - {dependency-name: primeicons, versions: [">=8"]}
+      - {dependency-name: "@primeuix/themes", versions: [">=3"]}
+      # vue-tsc needs the JavaScript TypeScript compiler; move to 6+ deliberately.
+      - {dependency-name: typescript, update-types: ["version-update:semver-major"]}
+    groups:
+      vue: {patterns: ["vue", "vue-router", "@vue/*", "vue-tsc", "@vitejs/plugin-vue"]}
+      primevue: {patterns: ["primevue", "@primeuix/*", "primeicons"]}
+      build: {patterns: ["vite", "vitest", "tailwindcss", "@tailwindcss/*", "typescript", "jsdom"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}

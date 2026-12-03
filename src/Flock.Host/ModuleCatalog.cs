@@ -1,5 +1,6 @@
 using Flock.BuildingBlocks.Modules;
 using Flock.Modules.Catalogue;
+using Flock.Modules.Identity;
 
 namespace Flock.Host;
 
@@ -11,6 +12,7 @@ public static class ModuleCatalog
 {
     public static readonly IReadOnlyList<IModule> All =
     [
+        new IdentityModule(),
         new CatalogueModule(),
     ];
 }

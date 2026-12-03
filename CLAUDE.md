@@ -12,6 +12,9 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
 - **No cache, ever.** Never store package bytes. A package deleted or yanked upstream
   can't be patched, so it must leave the supply chain, not live on in a cache.
 - Every download is verified against the hash recorded at approval.
+- **Deny by default.** Every endpoint needs a signed-in person unless it says `[AllowAnonymous]`,
+  and module endpoints name a policy from `FlockPolicies` (in `Flock.Modules.Identity.Contracts`).
+  Never weaken token validation, and never grant a role from anything the provider didn't send.
 - Approving, rejecting and risk-assessing are human decisions made in flock under an
   SSO role. Agents never approve packages or record assessments.
 
@@ -30,7 +33,8 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
 - Integration events implement `IIntegrationEvent` with a versioned type such as
   `flock.<module>.<event>.v1`, and travel in the CloudEvents envelope.
 - Log with `[LoggerMessage]` source-generated methods and a stable `EventId` per module
-  (Catalogue 2000–2999, Gateway 3000–3999, and so on; building blocks 1000–1999, host 9000–9999).
+  (Catalogue 2000–2999, Gateway 3000–3999, Identity 4000–4999, and so on; building blocks 1000–1999,
+  host 9000–9999).
 
 ## Before opening a PR
 
@@ -38,6 +42,7 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
 dotnet format Flock.slnx --verify-no-changes
 dotnet build Flock.slnx -c Release      # warnings are errors
 dotnet test Flock.slnx
+(cd web && npm ci && npm run typecheck && npm test && npm run build)   # when web/ changed
 ```
 
 All must pass. Re-run only what failed while fixing.
@@ -48,6 +53,13 @@ All must pass. Re-run only what failed while fixing.
    `Controllers/`, `Services/`, `Data/`, `Integration/`), plus `tests/Flock.Modules.<Name>.Tests`.
 2. Implement `IModule`; register everything in `Register`.
 3. Add it to `ModuleCatalog.All`. The architecture tests pick it up automatically.
+
+## The web app (`web/`)
+
+Vue 3, TypeScript, Tailwind CSS and PrimeVue 4 (styled mode, Aura preset). PrimeVue 5 and
+PrimeIcons 8 aren't MIT-licensed, so stay on PrimeVue 4 and PrimeIcons 7. Pin exact versions and
+prefer releases at least two weeks old. Tests are Vitest with `@vue/test-utils`. The host serves
+the built app from `wwwroot` with a strict Content-Security-Policy, so no inline scripts.
 
 ## Adding a package ecosystem (from sprint 2)
 

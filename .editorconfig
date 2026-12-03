@@ -28,6 +28,7 @@ dotnet_diagnostic.CA2234.severity = none
 dotnet_diagnostic.CA1001.severity = none
 # Test controllers and fakes keep instance members for framework discovery.
 dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1861.severity = none
 
 [*.{json,yml,yaml,props,csproj,slnx}]
 indent_size = 2

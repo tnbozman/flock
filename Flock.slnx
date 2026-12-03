@@ -10,10 +10,15 @@
     <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue.Contracts/Flock.Modules.Catalogue.Contracts.csproj" />
     <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue/Flock.Modules.Catalogue.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Flock.Modules.Identity.Contracts/Flock.Modules.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/Flock.Modules.Identity/Flock.Modules.Identity.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flock.ArchitectureTests/Flock.ArchitectureTests.csproj" />
     <Project Path="tests/Flock.BuildingBlocks.Tests/Flock.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Flock.Host.Tests/Flock.Host.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Catalogue.Tests/Flock.Modules.Catalogue.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Identity.Tests/Flock.Modules.Identity.Tests.csproj" />
   </Folder>
 </Solution>
