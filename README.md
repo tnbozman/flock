@@ -22,8 +22,9 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 0 of the [roadmap](#roadmap). The host, building blocks,
-> the first module (Catalogue) and the test and security pipeline are in place.
+> **Status:** sprint 1 of the [roadmap](#roadmap). Sign-in through Keycloak, Microsoft
+> Entra ID or any OpenID Connect provider, flock roles, and the web app shell are in place,
+> on top of the sprint 0 host, Catalogue module and test and security pipeline.
 
 ## The flock, in plain terms
 
@@ -67,6 +68,8 @@ flock is a .NET 10 **modular monolith**.
   `Controllers` → `Services` → `Data`. Each module owns one database schema.
 - Modules never reference each other. They talk only through another module's
   `.Contracts`, via the mediator or events. Architecture tests enforce this.
+- `web/` is the Vue 3 web app (TypeScript, Tailwind CSS, PrimeVue). The container image
+  builds it and the host serves it.
 - Package ecosystems (npm, PyPI, NuGet, OCI) plug into the Gateway as providers
   built on the `Flock.Providers.Sdk` package, from sprint 2.
 
@@ -76,9 +79,19 @@ The database is EF Core with Postgres by default and SQL Server supported
 ## Running it
 
 ```sh
-docker compose up --build              # host, Postgres, Keycloak
-curl localhost:8080/health/ready
-curl "localhost:8080/api/v1/status?purl=pkg:npm/left-pad@1.3.0"
+docker compose up --build              # flock, Postgres, and Keycloak with test people
+```
+
+Open <http://localhost:8080> and sign in as `shepherd`, `dev` or `newcomer` (each person's
+password is the same as their username). [docs/identity.md](docs/identity.md) explains roles and
+how to connect Keycloak, Microsoft Entra ID or another OpenID Connect provider.
+
+From the command line:
+
+```sh
+token=$(curl -s localhost:8081/realms/flock/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=flock-web -d username=dev -d password=dev | jq -r .access_token)
+curl -H "Authorization: Bearer $token" "localhost:8080/api/v1/status?purl=pkg:npm/left-pad@1.3.0"
 ```
 
 Or run the host directly against your own database:
@@ -96,8 +109,10 @@ OpenTelemetry collector. Logs always go to stdout as structured JSON.
 flock is built test-first.
 
 ```sh
-dotnet test Flock.slnx                         # all tests
+dotnet test Flock.slnx                         # all .NET tests
 dotnet format Flock.slnx --verify-no-changes   # style, as CI runs it
+cd web && npm ci && npm test                   # web app tests
+npm run dev                                    # web app on :5173, API calls go to the host on :8080
 ```
 
 | Test project | What it proves |
@@ -106,6 +121,9 @@ dotnet format Flock.slnx --verify-no-changes   # style, as CI runs it
 | `Flock.Modules.<Name>.Tests` | A module's services and data layer, against SQLite |
 | `Flock.Host.Tests` | The real host: routing, problem details, correlation ids |
 | `Flock.ArchitectureTests` | Module isolation and layering, for every module in the catalog |
+| `Flock.Host.Tests` `SignInTests` | Sign-in with Keycloak- and Entra ID-shaped tokens, and the tokens that must be refused |
+| `web` (Vitest) | Navigation by role, the API client, OIDC settings, the sign-in page |
+| `deploy/e2e/sign-in.sh` | Real sign-in against Keycloak and Postgres in containers, run by CI |
 
 Each sprint's demo is added as a regression test and stays in the suite.
 

@@ -108,4 +108,22 @@ public sealed class ModuleBoundaryTests
         Assert.All(names, n => Assert.Matches("^[a-z][a-z0-9_]*$", n));
         Assert.Equal(names.Count, names.Distinct().Count());
     }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Every_endpoint_says_who_may_call_it(string module)
+    {
+        var unguarded = AssemblyOf(module).GetTypes()
+            .Where(t => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(m => !Guarded(t) && !Guarded(m))
+                .Select(m => $"{t.Name}.{m.Name}"))
+            .ToList();
+
+        Assert.True(unguarded.Count == 0, $"add [Authorize(Policy = ...)] or [AllowAnonymous]: {string.Join(", ", unguarded)}");
+
+        static bool Guarded(MemberInfo member) =>
+            member.IsDefined(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), inherit: true) ||
+            member.IsDefined(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), inherit: true);
+    }
 }

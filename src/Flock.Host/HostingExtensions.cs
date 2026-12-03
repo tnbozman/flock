@@ -1,9 +1,11 @@
+using System.Text.Json.Serialization;
 using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
 using Flock.Host.Infrastructure;
 using Flock.Host.Observability;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.EntityFrameworkCore;
@@ -30,12 +32,17 @@ public static class HostingExtensions
             ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier);
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
-        var mvc = services.AddControllers();
+        var mvc = services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         foreach (var module in modules)
         {
             module.Register(services, builder.Configuration);
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(module.GetType().Assembly));
         }
+
+        // Deny by default: every endpoint needs a signed-in person unless it opts out.
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         services.AddHealthChecks();
         return builder;
@@ -47,10 +54,15 @@ public static class HostingExtensions
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseFlockWebApp();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
-        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-        app.MapHealthChecks("/health/ready");
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+        app.MapHealthChecks("/health/ready").AllowAnonymous();
         app.MapControllers();
+        app.MapFlockWebAppFallback();
         foreach (var module in modules)
         {
             module.MapEndpoints(app);
