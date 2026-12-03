@@ -121,7 +121,9 @@ public sealed record RequestSummary(
     int ToReviewCount,
     int BlockedCount,
     Tier? Tier = null,
-    int NeedsAssessmentCount = 0);
+    int NeedsAssessmentCount = 0,
+    Guid? TeamId = null,
+    string? TeamName = null);
 
 /// <summary>One version in a requested tree. <c>Evidence</c> is what the vet check found, for versions waiting for a decision.</summary>
 public sealed record RequestItem(
@@ -154,12 +156,12 @@ public sealed record ListRequests(RequestStatus? Status) : IRequest<IReadOnlyLis
 /// <summary>Finds the oldest pending request that includes this version for review, if any.</summary>
 public sealed record FindPendingRequest(string Ecosystem, string Name, string Version) : IRequest<Guid?>;
 
-/// <summary>Someone who asked for a version, and on which project.</summary>
-public sealed record Requester(string Id, string Name, string Project);
+/// <summary>Someone who asked for a version, on which project, and for which team (if any).</summary>
+public sealed record Requester(string Id, string Name, string Project, Guid? TeamId = null);
 
 /// <summary>
 /// Who asked for this version on a request that brought it into the flock (or is still waiting):
-/// the people to tell when it is quarantined or lost. Once teams arrive, their team is told too.
+/// the people to tell when it is quarantined or lost, and the teams they asked for.
 /// </summary>
 public sealed record FindRequesters(string Ecosystem, string Name, string Version) : IRequest<IReadOnlyList<Requester>>;
 
@@ -182,13 +184,15 @@ public static class IntakeErrors
     public const string UpstreamUnavailable = "intake.upstream-unavailable";
     public const string NotFound = "intake.not-found";
     public const string NotPending = "intake.not-pending";
+    public const string NotInTeam = "intake.not-in-team";
+    public const string TeamRequired = "intake.team-required";
 }
 
 /// <summary>
 /// Someone asked for a tree to join the flock. Raised only when there is something to review.
 /// <c>Tier</c> is the highest tier among the versions to review; Review auto-approves a green tree.
 /// </summary>
-public sealed record RequestSubmitted(Guid RequestId, string Ecosystem, string Project, string RequestedBy, int ToReviewCount, Tier? Tier = null, int BlockedCount = 0)
+public sealed record RequestSubmitted(Guid RequestId, string Ecosystem, string Project, string RequestedBy, int ToReviewCount, Tier? Tier = null, int BlockedCount = 0, Guid? TeamId = null)
     : IIntegrationEvent
 {
     public static string EventType => "flock.intake.request-submitted.v1";

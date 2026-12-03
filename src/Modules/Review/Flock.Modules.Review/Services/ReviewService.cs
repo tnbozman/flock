@@ -42,6 +42,7 @@ public static class ReviewErrors
     public const string InvalidAlternative = "review.invalid-alternative";
     public const string NeedsAssessment = "review.needs-assessment";
     public const string NotGreen = "review.not-green";
+    public const string NotYourTeam = "review.not-your-team";
 }
 
 /// <summary>The review queue and the decisions on it.</summary>
@@ -63,6 +64,7 @@ public interface IReviewService
 internal sealed partial class ReviewService(
     ISender sender,
     IDecisionRepository decisions,
+    IReviewSettingsService settings,
     IEventPublisher events,
     TimeProvider clock,
     IOptions<ReviewOptions> options,
@@ -101,7 +103,7 @@ internal sealed partial class ReviewService(
 
     public async Task<Result<RequestDetail>> ApproveByPolicyAsync(Guid requestId, CancellationToken cancellationToken)
     {
-        if (!options.Value.AutoApproveGreen)
+        if (!(await settings.GetAsync(cancellationToken)).AutoApproveGreen)
         {
             return new Error(ReviewErrors.NotGreen, "Auto-approval is off, so a team lead decides every tree.");
         }
@@ -136,6 +138,14 @@ internal sealed partial class ReviewService(
         {
             LogOwnRequest(logger, reviewer.Id, requestId);
             return new Error(ReviewErrors.OwnRequest, "You asked for this one, so another reviewer has to decide it.");
+        }
+
+        // A request for a team is decided by that team's leads.
+        if (request.Summary.TeamId is { } team && reviewer != Policy
+            && !(await sender.SendAsync(new GetTeamsOf(reviewer.Id), cancellationToken)).Any(t => t.Id == team))
+        {
+            LogNotYourTeam(logger, reviewer.Id, requestId);
+            return new Error(ReviewErrors.NotYourTeam, $"This request is for {request.Summary.TeamName}; one of that team's leads decides it.");
         }
 
         if (outcome == DecisionOutcome.Approved && request.Summary.BlockedCount > 0)
@@ -213,6 +223,9 @@ internal sealed partial class ReviewService(
     /// <summary>When the risk a cyber lead accepted on this version's severe advisories runs out; the fold enforces it.</summary>
     private static DateTimeOffset? RiskAcceptedUntil(RequestItem item) =>
         item.Evidence?.Advisories.Where(a => a.Severe && a.AcceptedUntil is not null).Select(a => a.AcceptedUntil).Min();
+
+    [LoggerMessage(EventId = 6010, Level = LogLevel.Information, Message = "{ReviewerId} can't decide request {RequestId}: it is for a team they aren't in")]
+    private static partial void LogNotYourTeam(ILogger logger, string reviewerId, Guid requestId);
 
     [LoggerMessage(EventId = 6004, Level = LogLevel.Information, Message = "Request {RequestId} is green: approving it under the auto-approval policy")]
     private static partial void LogAutoApproving(ILogger logger, Guid requestId);

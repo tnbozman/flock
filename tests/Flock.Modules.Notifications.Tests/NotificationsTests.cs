@@ -49,7 +49,7 @@ public sealed class NotificationsTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
-    private NotificationService Service() => new(new NotificationRepository(_db), Options.Create(_options), _clock, NullLogger<NotificationService>.Instance);
+    private NotificationService Service() => new(new NotificationRepository(_db), _sender, Options.Create(_options), _clock, NullLogger<NotificationService>.Instance);
 
     private Notifier Notifier() => new(Service(), _sender, NullLogger<Notifier>.Instance);
 

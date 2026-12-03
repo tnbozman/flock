@@ -47,7 +47,7 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
                             new NotificationDraft(NotificationKinds.Quarantined, purl, $"{what} is quarantined",
                                 $"{status.Reason ?? "A severe advisory affects it."}{projects} Installs of it are refused until a cyber lead assesses it.",
                                 $"/advisories?purl={Uri.EscapeDataString(purl)}"),
-                            [.. requesters.Select(r => (Audience)new PersonAudience(r.Id)), new RoleAudience(FlockRoles.CyberLead)],
+                            [.. People(requesters), .. Teams(requesters), new RoleAudience(FlockRoles.CyberLead)],
                             cancellationToken);
                         break;
                     case "MissingUpstream":
@@ -55,7 +55,7 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
                             new NotificationDraft(NotificationKinds.Lost, purl, $"{what} is a lost sheep",
                                 $"It was deleted or yanked upstream, so it has left the flock: flock keeps no copies.{projects} Move to another version; the Packages page lists the ones in the flock.",
                                 $"/packages?q={Uri.EscapeDataString(parsed.FullName)}"),
-                            [.. requesters.Select(r => (Audience)new PersonAudience(r.Id)), new RoleAudience(FlockRoles.TeamLead)],
+                            [.. People(requesters), .. Teams(requesters), .. Leads(requesters)],
                             cancellationToken);
                         break;
                 }
@@ -78,7 +78,7 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
             await notifications.RaiseAsync(
                 new NotificationDraft(NotificationKinds.RequestWaiting, id, $"{submitted.Project} is waiting for a review",
                     $"{submitted.RequestedBy} asked for {submitted.ToReviewCount} new {submitted.Ecosystem} versions ({submitted.Tier.ToString()!.ToLowerInvariant()} tier).", link),
-                [new RoleAudience(FlockRoles.TeamLead)], cancellationToken);
+                [submitted.TeamId is { } team ? new TeamAudience(team, FlockRoles.TeamLead) : new RoleAudience(FlockRoles.TeamLead)], cancellationToken);
             if (submitted.Tier == Tier.Red)
             {
                 await notifications.RaiseAsync(
@@ -130,6 +130,19 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
                 $"{envelope.Data.Reason} New advisories won't quarantine anything until it answers again. Nothing new can join meanwhile either: the vet check fails closed.",
                 "/advisories"),
             [new RoleAudience(FlockRoles.CyberLead)], cancellationToken));
+
+    private static IEnumerable<Audience> People(IReadOnlyList<Requester> requesters) =>
+        requesters.Select(r => (Audience)new PersonAudience(r.Id));
+
+    /// <summary>The teams the version was asked for: everyone in them hears.</summary>
+    private static IEnumerable<Audience> Teams(IReadOnlyList<Requester> requesters) =>
+        requesters.Where(r => r.TeamId is not null).Select(r => (Audience)new TeamAudience(r.TeamId!.Value));
+
+    /// <summary>The leads of those teams, or every team lead when it was asked for without a team.</summary>
+    private static IEnumerable<Audience> Leads(IReadOnlyList<Requester> requesters) =>
+        requesters.Count > 0 && requesters.All(r => r.TeamId is not null)
+            ? requesters.Select(r => (Audience)new TeamAudience(r.TeamId!.Value, FlockRoles.TeamLead))
+            : [new RoleAudience(FlockRoles.TeamLead)];
 
     private async Task Safely(string eventType, Func<Task> raise)
     {
