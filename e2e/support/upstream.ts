@@ -34,7 +34,7 @@ export function uniqueName(label: string, scope?: string): string {
   return scope ? `${scope}/${name}` : name
 }
 
-const purl = (name: string, version: string) => `pkg:npm/${name.replace('@', '%40')}@${version}`
+const purl = (name: string, version: string) => `pkg:npm/${name.replace(/^@/, '%40')}@${version}`
 
 /**
  * The control side of the upstream double (e2e/upstream/server.mjs): publish made-up packages to its
