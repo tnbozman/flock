@@ -1,0 +1,10 @@
+flock {{ .Chart.AppVersion }} is starting with {{ .Values.replicaCount }} replicas{{ if .Values.trivy.enabled }} and a shared Trivy server{{ end }}.
+
+Readiness: kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "flock.fullname" . }}
+{{- if .Values.ingress.enabled }}
+Open https://{{ (first .Values.ingress.hosts).host }} and sign in.
+{{- else }}
+Try it: kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "flock.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+
+Next: point package managers at the gate (docs/onboarding.md) and lock down egress (docs/egress-lockdown.md).

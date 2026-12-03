@@ -82,10 +82,13 @@ public static class HostingExtensions
         return app;
     }
 
-    /// <summary>Applies each module's migrations, or creates its tables when the provider has none.</summary>
-    public static async Task MigrateModulesAsync(this WebApplication app)
+    /// <summary>
+    /// Applies each module's migrations (and the event outbox's), or creates its tables when the provider has none.
+    /// <paramref name="force"/> migrates even when <c>Database:MigrateOnStartup</c> is false.
+    /// </summary>
+    public static async Task MigrateModulesAsync(this WebApplication app, bool force = false)
     {
-        if (!app.Configuration.GetValue("Database:MigrateOnStartup", true))
+        if (!force && !app.Configuration.GetValue("Database:MigrateOnStartup", true))
         {
             return;
         }

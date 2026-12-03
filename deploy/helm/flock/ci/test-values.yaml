@@ -1,0 +1,15 @@
+# Values CI renders the chart with (helm lint and kubeconform), so every template is exercised.
+replicaCount: 3
+autoscaling: { enabled: true }
+identity:
+  providers:
+    entra: { Kind: Entra, TenantId: 00000000-0000-0000-0000-000000000001, ClientId: 00000000-0000-0000-0000-000000000002 }
+gateway: { publicBaseUrl: https://flock.example.com }
+ingress:
+  enabled: true
+  className: nginx
+  tls: [{ secretName: flock-tls, hosts: [flock.example.com] }]
+networkPolicy: { enabled: true }
+metrics: { otlpEndpoint: http://otel-collector:4317 }
+env:
+  Intake__TrustedScopes__0: "@acme"

@@ -1,0 +1,42 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "flock.fullname" . }}
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flock.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressFromNamespaceLabels | nindent 14 }}
+      ports:
+        - port: http
+{{- if .Values.trivy.enabled }}
+---
+# Only flock talks to its Trivy server.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "flock.fullname" . }}-trivy
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flock.trivySelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "flock.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: trivy
+{{- end }}
+{{- end }}

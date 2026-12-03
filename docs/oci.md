@@ -63,7 +63,7 @@ the image straight from its registry by digest (`--image-src remote`); flock nev
 | `Providers:oci:Registries:<name>:Username` / `Password` | none | Credentials for a private registry, or to lift Docker Hub's anonymous rate limit |
 | `Providers:oci:Timeout` | 30 seconds | How long to wait for a registry before answering 502 |
 | `Advisories:Trivy:Command` | `trivy` | The Trivy command |
-| `Advisories:Trivy:Server` | none | A Trivy server (`trivy server`) to scan with. Recommended with more than one replica: the vulnerability database is then downloaded once, not by every replica |
+| `Advisories:Trivy:Server` | none | A Trivy server (`trivy server`) to scan with. Recommended with more than one replica: the vulnerability database is then downloaded once, not by every replica. `compose.yaml` and the Helm chart run one. Its token goes in the `TRIVY_TOKEN` environment variable, which Trivy reads itself |
 | `Advisories:Trivy:ReportServer` | none | Fetch Trivy's JSON report from `{ReportServer}{name}@{digest}` instead of scanning, for teams that already scan elsewhere |
 | `Advisories:Trivy:Timeout` | 5 minutes | How long one image's scan may take before the check fails closed |
 | `Advisories:Trivy:Concurrency` | 2 | How many images are scanned at once |

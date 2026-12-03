@@ -30,11 +30,23 @@ services:
       - ./deploy/keycloak:/opt/keycloak/data/import:ro
     ports: ["8081:8080"]
 
+  # One Trivy server for every replica (sprint 10): the vulnerability database is downloaded once,
+  # here, rather than by each replica. Same pinned digest as the Dockerfile. TRIVY_TOKEN is shared with flock.
+  trivy:
+    image: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    command: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]
+    environment:
+      TRIVY_TOKEN: dev-only-trivy-token
+    volumes:
+      - trivy-cache:/cache
+
   flock:
     build: .
     depends_on:
       postgres:
         condition: service_healthy
+      trivy:
+        condition: service_started
     environment:
       ConnectionStrings__Flock: Host=postgres;Port=5432;Database=flock;Username=flock;Password=flock
       Database__Provider: postgres
@@ -44,4 +56,9 @@ services:
       Identity__Providers__keycloak__ClientId: flock-web
       Identity__Providers__keycloak__Audiences__0: flock-api
       Identity__Providers__keycloak__RequireHttpsMetadata: "false"
+      Advisories__Trivy__Server: http://trivy:4954
+      TRIVY_TOKEN: dev-only-trivy-token
     ports: ["8080:8080"]
+
+volumes:
+  trivy-cache:

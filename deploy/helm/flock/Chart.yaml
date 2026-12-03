@@ -1,0 +1,11 @@
+apiVersion: v2
+name: flock
+description: flock, the self-hosted dependency governance proxy. Every package your teams install comes through its gate; it keeps no copies.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/tnbozman/flock
+sources:
+  - https://github.com/tnbozman/flock
+license: Apache-2.0
+keywords: [supply-chain, npm, pypi, nuget, maven, oci, proxy, allowlist]

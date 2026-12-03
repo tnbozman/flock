@@ -20,6 +20,7 @@ acts, so it runs once however many replicas there are:
 | The hourly watch (Advisories) | `advisories.watch_leases` | 1.5 × `Advisories:WatchInterval`, renewed each round |
 | Webhook deliveries (Notifications) | `notifications.webhook_leases` | 5 minutes, renewed every 10 seconds |
 | The nightly head count (Gateway, kept by the Catalogue) | `catalogue.job_leases` | 20 hours, so tomorrow night any replica can claim it |
+| Integration events left undelivered (the outbox) | a conditional update on each row | 30 seconds per attempt, then backed off |
 
 A lease is claimed with one conditional update, so two replicas can't both win. If the replica
 holding a job goes away, the lease runs out and another replica takes the job over. The watch's
@@ -53,12 +54,35 @@ Each replica applies pending migrations at start-up, and EF Core takes a databas
 does, so replicas starting together don't race. With many replicas, prefer migrating once in a
 release job and setting `Database:MigrateOnStartup=false` on the replicas ([migrations.md](migrations.md)).
 
-Trivy downloads its vulnerability database into the replica's `/tmp`. With more than one replica,
-run a Trivy server and set `Advisories:Trivy:Server` so it is fetched once ([oci.md](oci.md)).
+## Events survive a crash
 
-## Not yet
+Integration events (a request submitted, a tree approved, a version quarantined) are written to an
+outbox table, `events.outbox`, in the same database, and then handed to their handlers straight away.
+If the replica dies before that, or a handler fails, another replica's dispatcher picks the row up after
+`Events:Outbox:Grace` (30 seconds) and tries again, backing off up to `Events:Outbox:MaxAttempts` times.
+Each row is claimed with one conditional update, so it is delivered once at a time; a handler may still
+see an event twice (a replica can die after delivering and before marking it done), so handlers are
+idempotent. Delivered rows are pruned after `Events:Outbox:Retention` (7 days). `ReplicaTests` leaves a
+row behind as a dead replica would and checks the other one delivers it.
 
-- The last head count's result (`GET /api/v1/head-count`) is kept by the replica that ran it, so
-  other replicas answer 204 until they run one. It moves to the database with the Insights module.
-- Integration events are handled in the replica that raised them, inside the request. A replica
-  that dies mid-request can lose a notification; an outbox for events is planned with Insights.
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Events:Outbox:PollInterval` | 5 seconds | How often each replica looks for events to retry |
+| `Events:Outbox:Grace` | 30 seconds | How long a new event is left to its own replica before others step in |
+| `Events:Outbox:MaxAttempts` | 12 | Tries before an event is given up and logged |
+| `Events:Outbox:Retention` | 7 days | How long delivered events are kept |
+| `Events:Outbox:BatchSize` | 50 | Events a replica retries per round |
+
+The `flock.events.*` metrics count events published, delivered, failed, given up and recovered by
+another replica ([operations.md](operations.md#monitoring)).
+
+## The head count's result
+
+The last head count (`GET /api/v1/head-count`) is kept in the database by the Catalogue
+(`catalogue.job_results`), so every replica answers with the same result.
+
+## One Trivy server
+
+The Helm chart and `compose.yaml` run one Trivy server (`trivy server`) next to flock, with a shared
+token (`TRIVY_TOKEN`), so the vulnerability database is downloaded once and every replica scans
+through it ([oci.md](oci.md)).

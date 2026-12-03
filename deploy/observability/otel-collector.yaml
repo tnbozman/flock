@@ -1,0 +1,26 @@
+# The OpenTelemetry Collector between flock and Prometheus: flock sends OTLP (OTEL_EXPORTER_OTLP_ENDPOINT),
+# Prometheus scrapes the collector. Swap the exporters for your own backend (Grafana Cloud, Azure Monitor, Datadog...).
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+processors:
+  batch: {}
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Keep service.name as the job label, so the dashboards' $job picks a deployment.
+    resource_to_telemetry_conversion: { enabled: false }
+  debug:
+    verbosity: basic
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

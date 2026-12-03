@@ -206,6 +206,15 @@ anyone; use another package. Returned as 409.
 
 Marking notifications read needs up to 500 ids, or `"all": true`. Returned as 400.
 
+## insights.invalid-window
+
+The dashboard's `days`, or a replayed rule's `days`, isn't between 1 and 365. Returned as 400.
+
+## insights.invalid-rule
+
+A rule to replay names no tiers to auto-approve, or a tier that isn't green, amber or red.
+Returned as 400.
+
 ## unexpected
 
 flock hit an error it didn't expect. Nothing about the internals is returned.

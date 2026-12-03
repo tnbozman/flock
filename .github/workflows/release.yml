@@ -25,7 +25,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/flock-host
-          tags: type=semver,pattern={{version}}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
       - id: push
         uses: docker/build-push-action@v6
         with:
@@ -40,6 +42,29 @@ jobs:
           subject-name: ghcr.io/${{ github.repository_owner }}/flock-host
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+      - uses: sigstore/cosign-installer@v3
+      - name: sign the image (keyless, with this workflow's identity)
+        run: cosign sign --yes "ghcr.io/${{ github.repository_owner }}/flock-host@${{ steps.push.outputs.digest }}"
+
+  chart:
+    # The Helm chart, as an OCI artifact next to the image, signed the same way (docs/operations.md).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - uses: sigstore/cosign-installer@v3
+      - name: package, push and sign
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          owner=$(tr '[:upper:]' '[:lower:]' <<<"${{ github.repository_owner }}")
+          helm package deploy/helm/flock --version "$version" --app-version "$version" -d dist
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          pushed=$(helm push "dist/flock-$version.tgz" "oci://ghcr.io/$owner/charts" 2>&1 | tee /dev/stderr)
+          digest=$(grep -o 'sha256:[0-9a-f]*' <<<"$pushed" | head -1)
+          echo "${{ secrets.GITHUB_TOKEN }}" | cosign login ghcr.io -u "${{ github.actor }}" --password-stdin
+          cosign sign --yes "ghcr.io/$owner/charts/flock@$digest"
 
   sdk:
     runs-on: ubuntu-latest
@@ -62,3 +87,22 @@ jobs:
           dotnet nuget push "packages/*.nupkg" \
             --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
             --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate
+      # NuGet.org by trusted publishing: no long-lived key. Needs a trusted-publishing policy on nuget.org
+      # for this repository and release.yml, and the NUGET_USER secret (the nuget.org profile name).
+      - name: NuGet.org is set up
+        id: nuget
+        env:
+          NUGET_USER: ${{ secrets.NUGET_USER }}
+        run: |
+          if [ -n "$NUGET_USER" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::NUGET_USER isn't set, so the SDK went to GitHub Packages only (docs/releasing.md)."; fi
+      - uses: NuGet/login@v1
+        if: steps.nuget.outputs.ready == 'true'
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: publish to NuGet.org
+        if: steps.nuget.outputs.ready == 'true'
+        run: |
+          dotnet nuget push "packages/*.nupkg" --source https://api.nuget.org/v3/index.json \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate

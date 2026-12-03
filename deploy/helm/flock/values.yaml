@@ -1,0 +1,127 @@
+# flock's Helm chart. Operator guide: docs/operations.md. Every setting flock reads can also be passed
+# through `env` (as environment variables, e.g. Advisories__WatchInterval) or `config`.
+
+image:
+  repository: ghcr.io/tnbozman/flock-host
+  # Defaults to the chart's appVersion. Prefer pinning a digest: the release workflow signs each one.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# flock is stateless: run as many replicas as you need on one database (docs/scaling.md).
+replicaCount: 2
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+database:
+  # postgres or sqlserver
+  provider: postgres
+  # The connection string comes from a Secret you create (never from values):
+  #   kubectl create secret generic flock-database --from-literal=connection-string='Host=...;Password=...'
+  existingSecret: flock-database
+  existingSecretKey: connection-string
+  # Migrate once, in a pre-install/pre-upgrade Job, rather than on every replica's start.
+  migrateWithJob: true
+
+# Sign-in providers (docs/identity.md), rendered as Identity__Providers__<name>__<setting>.
+identity:
+  providers: {}
+  #  entra:
+  #    Kind: Entra
+  #    TenantId: 00000000-0000-0000-0000-000000000000
+  #    ClientId: 00000000-0000-0000-0000-000000000000
+  #  keycloak:
+  #    Kind: Keycloak
+  #    Authority: https://sso.example.com/realms/flock
+  #    ClientId: flock-web
+  #    Audiences__0: flock-api
+
+gateway:
+  # The address package managers use. Set it when TLS ends at the ingress or a load balancer.
+  publicBaseUrl: ""
+
+# Any other setting, as environment variables (Name: value). Secrets belong in envFrom.
+env: {}
+#  Intake__TrustedScopes__0: "@acme"
+#  Catalogue__Mirror__Kind: github
+envFrom: []
+#  - secretRef:
+#      name: flock-integrations   # e.g. Catalogue__Mirror__Token, Notifications__Webhooks__0__Secret
+
+# A shared Trivy server, so the vulnerability database is downloaded once rather than by every replica.
+trivy:
+  enabled: true
+  image:
+    repository: aquasec/trivy
+    tag: "0.76.2"
+    # 0.69.4 to 0.69.6 were compromised (GHSA-69fq-xp46-6x23): pin by digest, as the Dockerfile does.
+    digest: sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  # The token flock and the server share. Created if empty and the secret doesn't exist.
+  existingSecret: ""
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 2Gi }
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  #  nginx.ingress.kubernetes.io/proxy-body-size: "0"   # container layers can be large
+  hosts:
+    - host: flock.example.com
+  tls: []
+  #  - secretName: flock-tls
+  #    hosts: [flock.example.com]
+
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { memory: 1Gi }
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+
+# Only the ingress controller reaches flock; flock reaches DNS, the database, the identity provider,
+# Trivy and the upstream registries (docs/egress-lockdown.md).
+networkPolicy:
+  enabled: false
+  ingressFromNamespaceLabels:
+    kubernetes.io/metadata.name: ingress-nginx
+
+metrics:
+  # OpenTelemetry: traces, metrics and logs over OTLP (docs/operations.md#monitoring).
+  otlpEndpoint: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+podAnnotations: {}

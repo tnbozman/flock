@@ -21,6 +21,7 @@ to what each role needs.
 | `watch-and-head-count.spec.ts` | developer, team lead, cyber lead, admin, everyone | A quarantine notifies the developer and cyber leads (and not admins); an admin's head count finds a yanked release and the developer and team leads are told; only cyber leads and admins may count |
 | `roles-and-access.spec.ts` | admin, super admin, reader, everyone | Access denied for the wrong role, in the browser and the API; settings and keys and vaults for admins and super admins; a reader sees but doesn't ask |
 | `provisioning.spec.ts` | super admin, admin, the identity provider | A provisioning token made in Keys and vaults lets an Entra-shaped SCIM client send a group, which appears as a team in Settings with a working team token; someone deactivated leaves it; the token opens SCIM only, and revoking it shuts SCIM |
+| `insights.spec.ts` | admin, cyber lead, developer | A tree a team lead turned away shows on the dashboard; an admin replays a looser rule and is shown that tree; a cyber lead reads who turned it away in the audit trail, which a developer can't open |
 | `settings.spec.ts` | admin, developer, team lead | Turning green auto-approval off in Settings makes a clean tree wait for a team lead. It changes a flock-wide setting, so it runs in its own Playwright project after every other journey, and puts the setting back |
 
 ## Running them
