@@ -45,7 +45,7 @@ internal sealed partial class AccessTokenService(
 {
     public const string TokenPrefix = "flock_";
     public const int MaxDays = 90;
-    private const int PrefixLength = 12;
+    public const int PrefixLength = 12;
     private static readonly TimeSpan UseGranularity = TimeSpan.FromMinutes(5);
 
     public async Task<Result<CreatedAccessToken>> CreateAsync(SignedInPerson owner, string? name, int days, CancellationToken cancellationToken)
@@ -61,7 +61,7 @@ internal sealed partial class AccessTokenService(
             return new Error(AccessTokenErrors.Invalid, $"Give the token a name (up to 100 characters) and a lifetime of 1 to {MaxDays} days.");
         }
 
-        var token = TokenPrefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = NewToken();
         var now = clock.GetUtcNow();
         var record = new AccessTokenRecord
         {
@@ -115,11 +115,20 @@ internal sealed partial class AccessTokenService(
             await repository.MarkUsedAsync(record.Id, now, cancellationToken);
         }
 
-        return new TokenOwner(record.Id, record.OwnerProvider, record.OwnerSubject, record.OwnerName);
+        // A team's token acts for the team, not for the person who happened to create it.
+        return record.TeamId is { } team
+            ? new TokenOwner(record.Id, TeamTokenProvider, team.ToString(), $"{record.Name} (team token)")
+            : new TokenOwner(record.Id, record.OwnerProvider, record.OwnerSubject, record.OwnerName);
     }
 
+    /// <summary>The provider name a team token signs in under; its subject is the team's id.</summary>
+    public const string TeamTokenProvider = "flock-team";
+
+    internal static string NewToken() =>
+        TokenPrefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     // The token has 256 random bits, so a fast hash is enough: there is nothing to brute-force.
-    private static string Hash(string token) =>
+    internal static string Hash(string token) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     [LoggerMessage(EventId = 4005, Level = LogLevel.Information, Message = "Access token {TokenId} created for {Provider}:{Subject}, expires {ExpiresAt}")]

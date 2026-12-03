@@ -68,6 +68,12 @@ public static class FlockPolicies
     /// <summary>Manage keys and vaults: signing keys, upstream credentials, integration secrets.</summary>
     public const string ManageSecrets = "flock.manage-secrets";
 
+    /// <summary>
+    /// Provision people and teams over SCIM 2.0 (<c>/scim/v2</c>). No role grants it: only a provisioning
+    /// token a super admin created (Keys and vaults) satisfies it, and such a token can do nothing else.
+    /// </summary>
+    public const string Provision = "flock.provision";
+
     /// <summary>Which roles satisfy each policy. The single source of truth for the API and the web app.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Grants = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -102,4 +108,7 @@ public static class FlockClaimTypes
 
     /// <summary>Present when the person signed in with a personal access token; its value is the token's id.</summary>
     public const string AccessToken = "flock_token";
+
+    /// <summary>Present only on a SCIM client signed in with a provisioning token; its value is the token's id.</summary>
+    public const string ProvisioningToken = "flock_provisioning";
 }
