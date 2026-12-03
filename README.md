@@ -1,4 +1,9 @@
-# flock
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/flock-logo-dark.svg" />
+    <img alt="flock" src="docs/brand/flock-logo.svg" height="64" />
+  </picture>
+</h1>
 
 **Your approved herd.** A cache-less dependency gate for **npm, PyPI, NuGet and OCI images**.
 

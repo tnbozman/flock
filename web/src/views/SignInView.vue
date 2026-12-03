@@ -46,7 +46,7 @@ async function signIn(provider: SignInProvider) {
   <main class="grid min-h-screen place-items-center px-4">
     <section class="w-full max-w-sm space-y-8">
       <header class="space-y-3 text-center">
-        <FlockMark class="justify-center" />
+        <FlockMark class="mx-auto block" />
         <h1 class="text-2xl font-semibold">Your approved herd</h1>
         <p class="text-surface-600 dark:text-surface-300">
           Sign in to see which packages are in the flock, ask for new ones, and look after the sick pen.
