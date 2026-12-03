@@ -31,6 +31,8 @@ public sealed class IdentityModule : IModule
         services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ISignInService, SignInService>();
+        services.AddScoped<IAccessTokenRepository, AccessTokenRepository>();
+        services.AddScoped<IAccessTokenService, AccessTokenService>();
         services.AddRequestHandler<GetSignInOrigins, IReadOnlyList<string>, GetSignInOriginsHandler>();
     }
 }

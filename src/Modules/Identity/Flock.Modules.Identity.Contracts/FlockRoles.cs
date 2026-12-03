@@ -49,4 +49,7 @@ public static class FlockClaimTypes
     public const string Subject = "flock_subject";
 
     public const string Warning = "flock_warning";
+
+    /// <summary>Present when the person signed in with a personal access token; its value is the token's id.</summary>
+    public const string AccessToken = "flock_token";
 }
