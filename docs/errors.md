@@ -24,7 +24,9 @@ quarantined until a risk assessment clears it, gone upstream, or rejected. Retur
 
 The upstream registry no longer has an approved package or version: it was deleted or yanked.
 flock keeps no copies, so it can't be served; it's a lost sheep and has to leave the flock.
-flock raises `flock.gateway.upstream-missing.v1` so the teams using it can move off.
+flock raises `flock.gateway.upstream-missing.v1`, marks it `MissingUpstream`, and notifies the people
+who asked for it and the team leads so they can move off. The nightly head count finds lost sheep
+before anyone tries to install them.
 
 ## gateway.upstream-unavailable
 
@@ -176,6 +178,10 @@ No advisory affects the version, so there's no risk to accept. Returned as 409.
 
 The version is reported as malware (an OSV `MAL-` report). Malware is never risk-accepted, by
 anyone; use another package. Returned as 409.
+
+## notifications.invalid-request
+
+Marking notifications read needs up to 500 ids, or `"all": true`. Returned as 400.
 
 ## unexpected
 

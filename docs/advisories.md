@@ -12,7 +12,7 @@ answer, flock decides nothing rather than read silence as "no advisories".
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Whether a CVE is known to be exploited | `Advisories:KnownExploited` |
 | [FIRST EPSS](https://www.first.org/epss/) | The probability a CVE is exploited in the next 30 days | `Advisories:Epss` |
 
-flock keeps the KEV catalog in memory for `Advisories:KnownExploitedRefresh` (6 hours) and, if CISA
+flock keeps the KEV catalog in memory for `Advisories:KnownExploitedRefresh` (1 hour, so the hourly watch sees new listings) and, if CISA
 can't be reached, uses its last copy for up to `Advisories:KnownExploitedMaxAge` (48 hours). Past
 that, checks fail. OSV and EPSS are asked on every check; nothing about packages is cached.
 `Advisories:Timeout` (30 seconds) bounds each call. Point the URLs at mirrors in an air-gapped site.
@@ -64,8 +64,36 @@ with no job needed, and a cyber lead has to assess it again.
 
 `POST /api/v1/advisories/scan` (cyber leads, or the "Scan the flock now" button on the
 Advisories page) checks every approved version and quarantines, at once and with no review, those
-with a severe advisory nobody has accepted. It raises `flock.advisories.flock-scanned.v1`. The
-nightly head count (sprint 6) runs the same scan on a schedule.
+with a severe advisory nobody has accepted. It raises `flock.advisories.flock-scanned.v1`.
+
+## The watch
+
+Nobody has to remember to scan. The watch runs the same scan every `Advisories:WatchInterval`
+(1 hour), so a new malware report, KEV listing or critical advisory quarantines a version within
+the hour and notifies the developers who asked for it and the cyber leads
+([notifications.md](notifications.md)). Its first round runs one interval after flock starts.
+Decisions it makes are recorded as by "flock watch (hourly)".
+
+If a feed can't be read, the round decides nothing (it fails closed, like every check), the
+Advisories page says the watch is failing and since when, and cyber leads are notified once,
+with `flock.advisories.watch-failed.v1`. `Advisories:Watch=false` turns it off.
+
+## The head count
+
+Every night at `Gateway:HeadCount:At` (02:00 UTC) the Gateway looks for every approved version
+upstream, through the same provider code that serves installs. A version upstream has deleted
+or yanked (every file of a PyPI release yanked) is a **lost sheep**: flock keeps no copies, so it
+moves to `MissingUpstream`, installs of it are refused, and the developers who asked for it and
+the team leads are notified. A version whose upstream bytes no longer match its approval is
+reported as changed (`flock.gateway.integrity-mismatch.v1`).
+
+Safety valve: if more than 3 versions and more than `Gateway:HeadCount:MaxLostShare` (25%) of
+the flock seem lost at once, upstream is more likely broken or misconfigured than the packages
+deleted, so the count marks nothing and says why. A package whose upstream can't be reached is
+listed as unreachable and left alone. Each count raises `flock.gateway.flock-counted.v1`.
+
+Cyber leads and admins can count now with "Count the flock now" on the Advisories page
+(`flock.count`). `Gateway:HeadCount:Enabled=false` turns the nightly count off.
 
 ## API
 
@@ -73,6 +101,9 @@ nightly head count (sprint 6) runs the same scan on a schedule.
 | --- | --- | --- |
 | `GET /api/v1/advisories?purl=` | everyone | Advisories affecting one version, with KEV, EPSS and acceptances |
 | `POST /api/v1/advisories/scan` | cyber leads | Scan the flock and quarantine severe versions |
+| `GET /api/v1/advisories/watch` | everyone | When the watch last looked, what it found, and whether a feed is failing |
+| `GET /api/v1/head-count` | everyone | The last head count since flock started (204 if none) |
+| `POST /api/v1/head-count` | cyber leads, admins | Count the flock now |
 | `GET /api/v1/assessments?purl=` | everyone | Risk assessments, newest first |
 | `POST /api/v1/assessments` | cyber leads | Record one: `{ purl, advisoryIds, rationale, days }` |
 

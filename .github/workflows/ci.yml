@@ -77,6 +77,8 @@ jobs:
           node-version: 22
       - name: request, review and npm ci through the gate
         run: deploy/e2e/npm-install.sh
+      - name: request, review and pip download through the gate
+        run: deploy/e2e/pip-install.sh
       - name: logs
         if: always()
         run: docker compose logs flock keycloak --tail 200

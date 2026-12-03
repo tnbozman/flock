@@ -16,6 +16,8 @@ to what each role needs.
 | `vet-check.spec.ts` | developer, team lead, cyber lead | Green auto-approves; red waits for a cyber lead's assessment, then a lead approves; a trusted red joins on its own once assessed; malware can't be accepted |
 | `quarantine.spec.ts` | cyber lead, developer | A new severe advisory quarantines an approved version when the flock is scanned; only cyber leads can scan |
 | `access-tokens.spec.ts` | developer, reader | A token is shown once, opens the gate, and revoking it shuts the gate |
+| `pypi.spec.ts` | developer, team lead | A hashed requirements.txt becomes a request; approval notifies the developer; pip-style downloads with a token as the Basic password see only approved releases, verified |
+| `watch-and-head-count.spec.ts` | developer, team lead, cyber lead, admin, everyone | A quarantine notifies the developer and cyber leads (and not admins); an admin's head count finds a yanked release and the developer and team leads are told; only cyber leads and admins may count |
 | `roles-and-access.spec.ts` | admin, super admin, reader, everyone | Access denied for the wrong role, in the browser and the API; settings and keys and vaults for admins and super admins; a reader sees but doesn't ask |
 
 ## Running them
@@ -48,14 +50,14 @@ page, network and console at each step.
 
 ```
 e2e/
-  upstream/server.mjs   the upstream double: npm registry, OSV, KEV and EPSS in one small server
+  upstream/server.mjs   the upstream double: npm registry, Python Package Index, OSV, KEV and EPSS in one small server
   support/              people, the API seeding client, the upstream control client, fixtures
   pages/                one page object per screen
   journeys/             the tests, one file per area, named for what people do
 ```
 
-**The upstream double.** flock reads the npm registry, OSV, CISA KEV and FIRST EPSS. In the e2e stack
-all four are `e2e/upstream/server.mjs`, which starts empty. A test publishes the made-up packages it
+**The upstream double.** flock reads the npm registry, the Python Package Index, OSV, CISA KEV and
+FIRST EPSS. In the e2e stack all five are `e2e/upstream/server.mjs`, which starts empty. A test publishes the made-up packages it
 needs and files the advisories it needs through its control API, so nothing depends on the real
 internet, and a "critical advisory" is exactly as critical as the test says. It builds real tarballs
 with real hashes, so flock's hash checks run as they do in production.
@@ -88,7 +90,8 @@ layout change with design work.
    `journeys/<area>.spec.ts`. Comment at the top which sprint's promise it keeps.
 2. **Set the scene with `seed` and `upstream`**: publish the versions it needs
    (`seed.version('parser', { trusted: true, scripts: {...} })`), file advisories
-   (`upstream.advise([version], { severity: 'CRITICAL' })`), and seed requests or approvals that
+   (`upstream.advise([version], { severity: 'CRITICAL' })`), publish and yank Python releases
+   (`seed.python('dates', '2.0.0')`, `upstream.yank(release)`), and seed requests or approvals that
    happen before the journey starts.
 3. **Sign in the people** with `signIn(people.<role>)` and drive the steps through page objects.
    Add a method to a page object (or a new one in `pages/`, wired into `Flock` in
