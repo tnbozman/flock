@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.6.0",
+  "id": "GHSA-f1ck-kev0-0001",
+  "modified": "2026-11-30T12:00:00Z",
+  "published": "2026-11-28T09:00:00Z",
+  "aliases": ["CVE-2099-0001"],
+  "summary": "Prototype pollution in left-pad lets an attacker run code",
+  "details": "SYNTHETIC TEST FIXTURE. left-pad 1.1.x merges an untrusted options object into Object.prototype.",
+  "severity": [{ "type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N" }],
+  "affected": [
+    {
+      "package": { "ecosystem": "npm", "name": "left-pad", "purl": "pkg:npm/left-pad" },
+      "ranges": [{ "type": "SEMVER", "events": [{ "introduced": "1.1.0" }, { "fixed": "1.2.0" }] }],
+      "database_specific": { "source": "https://github.com/advisories/GHSA-f1ck-kev0-0001/GHSA-f1ck-kev0-0001.json" }
+    }
+  ],
+  "references": [{ "type": "ADVISORY", "url": "https://nvd.nist.gov/vuln/detail/CVE-2099-0001" }],
+  "database_specific": { "cwe_ids": ["CWE-1321"], "severity": "HIGH", "github_reviewed": true, "nvd_published_at": null }
+}

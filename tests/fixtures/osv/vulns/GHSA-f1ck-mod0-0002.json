@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.6.0",
+  "id": "GHSA-f1ck-mod0-0002",
+  "modified": "2026-11-30T12:00:00Z",
+  "published": "2026-11-29T09:00:00Z",
+  "aliases": ["CVE-2099-0002"],
+  "summary": "Type definitions for node misdescribe a deprecated API",
+  "details": "SYNTHETIC TEST FIXTURE.",
+  "affected": [
+    {
+      "package": { "ecosystem": "npm", "name": "@types/node", "purl": "pkg:npm/%40types/node" },
+      "ranges": [{ "type": "SEMVER", "events": [{ "introduced": "22.1.0" }, { "fixed": "22.2.0" }] }]
+    }
+  ],
+  "database_specific": { "severity": "MODERATE", "github_reviewed": true }
+}
