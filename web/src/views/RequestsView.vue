@@ -104,7 +104,7 @@ onMounted(load)
               class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-primary-800"
               @change="pickFile"
             />
-            <span v-if="lockfileName" class="text-xs text-surface-500">{{ lockfileName }}</span>
+            <span v-if="lockfileName" class="text-xs text-surface-500" data-test="lockfile-name">{{ lockfileName }}</span>
           </div>
         </div>
         <div class="space-y-1">

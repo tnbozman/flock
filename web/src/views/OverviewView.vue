@@ -47,14 +47,14 @@ async function check() {
 <template>
   <div class="space-y-8">
     <header class="space-y-2">
-      <h1 class="text-2xl font-semibold">Good to see you, {{ firstName }}</h1>
+      <h1 class="text-2xl font-semibold" data-test="greeting">Good to see you, {{ firstName }}</h1>
       <p class="text-surface-600 dark:text-surface-300">
         flock keeps your dependencies counted, penned and checked. Every package your teams install comes through
         its gate.
       </p>
     </header>
 
-    <Message v-if="!auth.hasAnyRole.value" severity="info" :closable="false">
+    <Message v-if="!auth.hasAnyRole.value" severity="info" :closable="false" data-test="no-role">
       You're signed in, but you don't have a flock role yet, so there's nothing to show. Ask whoever runs flock to give
       you <code>flock.reader</code> to see the flock, or <code>flock.developer</code> to ask for packages.
     </Message>
@@ -80,7 +80,7 @@ async function check() {
       </form>
       <Message v-if="problem" severity="error" :closable="false">{{ problem }}</Message>
       <div v-if="result" class="flex flex-wrap items-center gap-3" aria-live="polite" data-test="result">
-        <Tag :severity="packageStates[result.state].severity" :icon="packageStates[result.state].icon" :value="packageStates[result.state].label" />
+        <Tag :severity="packageStates[result.state].severity" :icon="packageStates[result.state].icon" :value="packageStates[result.state].label" data-test="state" />
         <span class="font-mono text-sm">{{ result.purl }}</span>
         <span class="text-sm text-surface-500">{{ packageStates[result.state].story }}</span>
         <p v-if="result.reason" class="w-full text-sm text-surface-600 dark:text-surface-300">{{ result.reason }}</p>
@@ -119,7 +119,7 @@ async function check() {
 
     <section aria-labelledby="roles-heading" class="space-y-2">
       <h2 id="roles-heading" class="text-sm font-medium text-surface-500">Your roles</h2>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-test="roles">
         <Tag v-for="role in auth.roles.value" :key="role" :value="role" severity="secondary" />
         <span v-if="!auth.hasAnyRole.value" class="text-sm text-surface-500">None yet</span>
       </div>

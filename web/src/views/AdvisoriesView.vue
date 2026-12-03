@@ -220,7 +220,7 @@ onMounted(async () => {
         The sick pen is empty.
       </p>
       <ul v-else class="divide-y divide-surface-100 rounded-lg border border-surface-200 dark:divide-surface-800 dark:border-surface-800" data-test="pen">
-        <li v-for="v in quarantined" :key="`${v.ecosystem}/${v.name}@${v.version}`" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm">
+        <li v-for="v in quarantined" :key="`${v.ecosystem}/${v.name}@${v.version}`" data-test="pen-item" :data-purl="`pkg:${v.ecosystem}/${v.name}@${v.version}`" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm">
           <span class="font-mono">{{ v.name }}@{{ v.version }}</span>
           <span class="text-xs text-surface-500">{{ v.ecosystem }} · {{ ago(v.updatedAt) }}</span>
           <button type="button" class="text-xs text-primary-700 underline dark:text-primary-300" @click="check(`pkg:${v.ecosystem}/${v.name}@${v.version}`)">Check</button>
