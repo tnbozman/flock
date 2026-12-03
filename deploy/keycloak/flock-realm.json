@@ -183,6 +183,24 @@
       ]
     },
     {
+      "username": "reader",
+      "firstName": "Rae",
+      "lastName": "Reader",
+      "email": "reader@flock.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "reader",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "flock.reader"
+      ]
+    },
+    {
       "username": "newcomer",
       "firstName": "Nia",
       "lastName": "Newcomer",

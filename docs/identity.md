@@ -80,7 +80,7 @@ Providers live under `Identity:Providers:<name>`. As environment variables, `:` 
 
 `docker compose up` starts a development realm (`deploy/keycloak/flock-realm.json`) with three
 people, one per role: `keeper` (super admin), `admin`, `lead` (team lead), `cyber` (cyber lead),
-`dev` (developer) and `newcomer` (no role). Each person's password is the same as their username. Don't use this realm anywhere else.
+`dev` (developer), `reader` (reader) and `newcomer` (no role). Each person's password is the same as their username. Don't use this realm anywhere else.
 
 For your own realm, create a public client for the web app with PKCE (S256), add an audience
 mapper so access tokens carry your API audience, and create realm or client roles with the flock
@@ -127,7 +127,7 @@ tells the person why, and logs event 4004.
 
 **Licensing.** Signing in and assigning people directly to app roles works on the free tier.
 [Assigning groups to app roles](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal)
-needs Microsoft Entra ID P1 or P2. Provisioning users to flock with SCIM (sprint 6) also needs P1
+needs Microsoft Entra ID P1 or P2. Provisioning users to flock with SCIM (sprint 7) also needs P1
 or P2.
 
 ### Testing without an Entra ID tenant

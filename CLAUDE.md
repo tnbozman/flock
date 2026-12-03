@@ -49,7 +49,11 @@ dotnet format Flock.slnx --verify-no-changes
 dotnet build Flock.slnx -c Release      # warnings are errors
 dotnet test Flock.slnx
 (cd web && npm ci && npm run typecheck && npm test && npm run build)   # when web/ changed
+(cd e2e && npm ci && npm run typecheck)                                 # when e2e/ changed
 ```
+
+The journey tests (`e2e/`) need the whole stack, so CI runs them (the `journeys` job). Run them
+locally with Docker as `docs/e2e.md` describes when you change a screen or a journey.
 
 All must pass. Re-run only what failed while fixing.
 
@@ -66,6 +70,16 @@ Vue 3, TypeScript, Tailwind CSS and PrimeVue 4 (styled mode, Aura preset). Prime
 PrimeIcons 8 aren't MIT-licensed, so stay on PrimeVue 4 and PrimeIcons 7. Pin exact versions and
 prefer releases at least two weeks old. Tests are Vitest with `@vue/test-utils`. The host serves
 the built app from `wwwroot` with a strict Content-Security-Policy, so no inline scripts.
+
+## Journey tests (`e2e/`)
+
+Playwright against the whole stack, one test per thing a role comes to flock to do (`docs/e2e.md`).
+A sprint's demo becomes a journey as well as an API-level regression test. Drive screens only
+through page objects in `e2e/pages`; find elements by role and name, else by `data-test` ids, never
+by CSS class. Seed with `seed`/`upstream` using unique names, so tests stay parallel and isolated.
+No `waitForTimeout`, no retrying a flaky journey into green. A screen change that breaks a journey
+updates its page object in the same PR. Test-only settings go in `compose.e2e.yaml`, never in the
+host's defaults.
 
 ## Adding a package ecosystem
 

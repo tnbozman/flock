@@ -83,7 +83,7 @@ onMounted(search)
             </tr>
           </thead>
           <tbody class="divide-y divide-surface-100 dark:divide-surface-800">
-            <tr v-for="v in versions" :key="`${v.ecosystem}/${v.name}@${v.version}`">
+            <tr v-for="v in versions" :key="`${v.ecosystem}/${v.name}@${v.version}`" data-test="version-row" :data-purl="`pkg:${v.ecosystem}/${v.name}@${v.version}`">
               <td class="px-3 py-2">
                 <button type="button" class="font-mono hover:underline" @click="open(v)">{{ v.name }}@{{ v.version }}</button>
                 <span class="ml-2 text-xs text-surface-500">{{ v.ecosystem }}</span>

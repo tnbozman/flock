@@ -42,11 +42,11 @@ const initials = computed(() =>
         <RouterLink to="/" class="lg:hidden"><FlockMark /></RouterLink>
         <div class="ml-auto flex items-center gap-3">
           <div class="hidden text-right text-sm sm:block">
-            <div class="font-medium">{{ auth.profile.value?.displayName }}</div>
+            <div class="font-medium" data-test="user-name">{{ auth.profile.value?.displayName }}</div>
             <div class="text-surface-500">{{ auth.profile.value?.email }}</div>
           </div>
           <Avatar :label="initials" shape="circle" class="bg-primary-100! text-primary-800!" />
-          <Button icon="pi pi-sign-out" text rounded aria-label="Sign out" title="Sign out" @click="auth.signOut()" />
+          <Button icon="pi pi-sign-out" text rounded aria-label="Sign out" title="Sign out" data-test="sign-out" @click="auth.signOut()" />
         </div>
       </header>
 

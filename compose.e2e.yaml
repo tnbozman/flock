@@ -1,0 +1,34 @@
+# Journey tests (docs/e2e.md): the compose stack, with a double standing in for everything flock
+# reads from the internet (the npm registry, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
+# and tests seed exactly the packages and advisories they need.
+#   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
+#   (cd e2e && npm ci && npx playwright install chromium && npx playwright test)
+services:
+  upstream:
+    image: node:22-alpine
+    command: ["node", "/upstream/server.mjs"]
+    environment:
+      PORT: "4873"
+      # The address flock reaches it on, written into the tarball URLs it serves.
+      PUBLIC_BASE: http://upstream:4873
+    volumes:
+      - ./e2e/upstream:/upstream:ro
+    ports: ["4873:4873"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4873/health"]
+      interval: 2s
+      retries: 30
+
+  flock:
+    depends_on:
+      upstream:
+        condition: service_healthy
+    environment:
+      Providers__npm__Upstream: http://upstream:4873/npm/
+      Advisories__Osv: http://upstream:4873/osv/
+      Advisories__KnownExploited: http://upstream:4873/kev.json
+      Advisories__Epss: http://upstream:4873/epss/
+      # Tests file KEV entries as they go, so flock reads the catalog afresh rather than every 6 hours.
+      Advisories__KnownExploitedRefresh: "00:00:01"
+      # Clean versions in this scope are green and auto-approve (the vet-check journeys).
+      Intake__TrustedScopes__0: "@flock-e2e-trusted"

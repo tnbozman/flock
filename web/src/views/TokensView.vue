@@ -113,7 +113,7 @@ npm config set //{{ registry }}:_authToken "{{ created.token }}"</pre>
       <h2 id="tokens-heading" class="font-semibold">Your tokens</h2>
       <p v-if="!tokens.length" class="text-sm text-surface-500" data-test="none">None yet.</p>
       <ul class="divide-y divide-surface-100 rounded-xl border border-surface-200 dark:divide-surface-800 dark:border-surface-800" data-test="tokens">
-        <li v-for="token in tokens" :key="token.id" class="flex flex-wrap items-center gap-3 px-4 py-3">
+        <li v-for="token in tokens" :key="token.id" class="flex flex-wrap items-center gap-3 px-4 py-3" data-test="token-row" :data-name="token.name">
           <span class="flex-1">
             <span class="block font-medium">{{ token.name }}</span>
             <span class="block text-xs text-surface-500">

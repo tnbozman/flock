@@ -110,6 +110,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               class="w-full rounded-lg border px-3 py-2 text-left"
               :class="request.id === selectedId ? 'border-primary-400 bg-primary-50 dark:bg-primary-950' : 'border-surface-200 hover:bg-surface-50 dark:border-surface-800 dark:hover:bg-surface-800'"
               :aria-current="request.id === selectedId"
+              data-test="queue-item"
               @click="select(request.id)"
             >
               <span class="block font-medium">{{ request.project }}</span>

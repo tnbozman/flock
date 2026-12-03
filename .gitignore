@@ -485,3 +485,7 @@ $RECYCLE.BIN/
 
 # Web app build output
 web/dist/
+
+# Journey tests (e2e/)
+playwright-report/
+blob-report/

@@ -1,0 +1,221 @@
+// The upstream double: everything flock reads from the internet, played by one small server so
+// the journey tests are deterministic and need no network. It answers as:
+//
+//   /npm/...            the npm registry (packuments and tarballs)
+//   /osv/v1/...         the OSV API (querybatch, query, vulns)
+//   /kev.json           CISA's Known Exploited Vulnerabilities catalog
+//   /epss/data/v1/epss  FIRST's EPSS API
+//
+// It starts empty. Each test seeds what it needs through the control API under /_e2e, using
+// names of its own, so tests never see each other's packages and can run in parallel:
+//
+//   POST   /_e2e/packages     { name, versions: [{ version, publisher?, scripts?, dependencies? }] }
+//   DELETE /_e2e/packages/:name/:version   upstream deletes a version (a lost sheep)
+//   POST   /_e2e/advisories   { id, package, versions, severity, summary?, aliases?, fixed?, knownExploited?, epss? }
+//
+// No dependencies: plain Node, so CI runs it straight from the node image.
+import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
+
+const port = Number(process.env.PORT ?? 4873)
+// The address flock uses to reach this server, written into packuments' tarball URLs.
+const publicBase = (process.env.PUBLIC_BASE ?? `http://localhost:${port}`).replace(/\/$/, '')
+
+/** name -> { versions: Map<version, Version>, created } */
+const packages = new Map()
+/** id -> { record (OSV), package, versions: Set } */
+const advisories = new Map()
+const knownExploited = new Set()
+/** cve -> score */
+const epss = new Map()
+
+const json = (res, status, body) => {
+  const text = JSON.stringify(body)
+  res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) })
+  res.end(text)
+}
+
+const readBody = (req) =>
+  new Promise((resolve, reject) => {
+    const chunks = []
+    req.on('data', (c) => chunks.push(c))
+    req.on('end', () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {})
+      } catch (error) {
+        reject(error)
+      }
+    })
+    req.on('error', reject)
+  })
+
+/** A one-file ustar archive (package/package.json), gzipped: a real npm tarball. */
+function tarball(manifest) {
+  const content = Buffer.from(JSON.stringify(manifest, null, 2) + '\n')
+  const header = Buffer.alloc(512)
+  const put = (text, offset, length) => header.write(text, offset, length, 'ascii')
+  put('package/package.json', 0, 100)
+  put('0000644\0', 100, 8)
+  put('0000000\0', 108, 8)
+  put('0000000\0', 116, 8)
+  put(content.length.toString(8).padStart(11, '0') + '\0', 124, 12)
+  put('00000000000\0', 136, 12)
+  put('        ', 148, 8)
+  put('0', 156, 1)
+  put('ustar\0', 257, 6)
+  put('00', 263, 2)
+  const sum = header.reduce((total, byte) => total + byte, 0)
+  put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8)
+  const padding = Buffer.alloc((512 - (content.length % 512)) % 512)
+  return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]))
+}
+
+const fileName = (name, version) => `${name.split('/').pop()}-${version}.tgz`
+
+function addPackage({ name, versions }) {
+  if (typeof name !== 'string' || !Array.isArray(versions) || !versions.length) throw new Error('name and versions are required')
+  const entry = packages.get(name) ?? { versions: new Map(), created: new Date().toISOString() }
+  for (const v of versions) {
+    const manifest = {
+      name,
+      version: v.version,
+      description: `${name}, made up for flock's journey tests`,
+      license: 'MIT',
+      ...(v.scripts ? { scripts: v.scripts } : {}),
+      ...(v.dependencies ? { dependencies: v.dependencies } : {}),
+    }
+    const bytes = tarball(manifest)
+    entry.versions.set(v.version, {
+      manifest,
+      bytes,
+      publisher: v.publisher ?? 'flock-e2e',
+      integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`,
+      shasum: createHash('sha1').update(bytes).digest('hex'),
+      time: new Date().toISOString(),
+    })
+  }
+  packages.set(name, entry)
+  return {
+    name,
+    versions: Object.fromEntries(
+      [...entry.versions].map(([version, v]) => [version, { integrity: v.integrity, resolved: tarballUrl(name, version) }]),
+    ),
+  }
+}
+
+const tarballUrl = (name, version) => `${publicBase}/npm/${name}/-/${fileName(name, version)}`
+
+function packument(name) {
+  const entry = packages.get(name)
+  if (!entry) return null
+  const versions = {}
+  const time = { created: entry.created, modified: entry.created }
+  for (const [version, v] of entry.versions) {
+    versions[version] = {
+      ...v.manifest,
+      _npmUser: { name: v.publisher, email: `${v.publisher}@flock.test` },
+      dist: { tarball: tarballUrl(name, version), integrity: v.integrity, shasum: v.shasum },
+    }
+    time[version] = v.time
+  }
+  const latest = [...entry.versions.keys()].pop()
+  return { name, 'dist-tags': latest ? { latest } : {}, versions, time }
+}
+
+function addAdvisory(body) {
+  const { id, package: name, versions, severity, summary, aliases = [], fixed, knownExploited: kev, epss: score } = body
+  if (!id || !name || !Array.isArray(versions)) throw new Error('id, package and versions are required')
+  const record = {
+    id,
+    aliases,
+    summary: summary ?? `${id} affects ${name}`,
+    modified: new Date().toISOString(),
+    database_specific: severity ? { severity } : {},
+    affected: [
+      {
+        package: { ecosystem: 'npm', name },
+        versions,
+        ranges: fixed ? [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed }] }] : [],
+      },
+    ],
+  }
+  advisories.set(id, { record, package: name, versions: new Set(versions) })
+  for (const cve of aliases.filter((a) => a.startsWith('CVE-'))) {
+    if (kev) knownExploited.add(cve)
+    if (typeof score === 'number') epss.set(cve, score)
+  }
+  return record
+}
+
+const affecting = (name, version) =>
+  [...advisories.values()].filter((a) => a.package === name && a.versions.has(version)).map((a) => ({ id: a.record.id, modified: a.record.modified }))
+
+async function route(req, res) {
+  const url = new URL(req.url, publicBase)
+  const path = url.pathname
+  const segments = path.split('/').filter(Boolean).map(decodeURIComponent)
+
+  if (path === '/health') return json(res, 200, { status: 'ok' })
+
+  // Control API, for the tests.
+  if (path === '/_e2e/packages' && req.method === 'POST') return json(res, 201, addPackage(await readBody(req)))
+  if (segments[0] === '_e2e' && segments[1] === 'packages' && req.method === 'DELETE') {
+    // /_e2e/packages/<name...>/<version>: the name may be scoped, so the version is the last segment.
+    const version = segments.at(-1)
+    const name = segments.slice(2, -1).join('/')
+    const removed = packages.get(name)?.versions.delete(version) ?? false
+    return json(res, removed ? 200 : 404, { removed })
+  }
+  if (path === '/_e2e/advisories' && req.method === 'POST') return json(res, 201, addAdvisory(await readBody(req)))
+
+  // The npm registry.
+  if (segments[0] === 'npm' && req.method === 'GET') {
+    const dash = segments.indexOf('-')
+    if (dash > 0) {
+      const name = segments.slice(1, dash).join('/')
+      const file = segments[dash + 1]
+      const version = [...(packages.get(name)?.versions.keys() ?? [])].find((v) => fileName(name, v) === file)
+      if (!version) return json(res, 404, { error: 'Not found' })
+      const bytes = packages.get(name).versions.get(version).bytes
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length })
+      return res.end(bytes)
+    }
+    const doc = packument(segments.slice(1).join('/'))
+    return doc ? json(res, 200, doc) : json(res, 404, { error: 'Not found' })
+  }
+
+  // OSV.
+  if (path === '/osv/v1/querybatch' && req.method === 'POST') {
+    const { queries = [] } = await readBody(req)
+    return json(res, 200, { results: queries.map((q) => ({ vulns: affecting(q.package?.name, q.version) })) })
+  }
+  if (path === '/osv/v1/query' && req.method === 'POST') {
+    const q = await readBody(req)
+    return json(res, 200, { vulns: affecting(q.package?.name, q.version) })
+  }
+  if (segments[0] === 'osv' && segments[2] === 'vulns' && req.method === 'GET') {
+    const advisory = advisories.get(segments[3])
+    return advisory ? json(res, 200, advisory.record) : json(res, 404, { code: 5, message: 'Bug not found.' })
+  }
+
+  // CISA KEV and FIRST EPSS.
+  if (path === '/kev.json') {
+    return json(res, 200, { title: 'flock e2e KEV', vulnerabilities: [...knownExploited].map((cveID) => ({ cveID })) })
+  }
+  if (path === '/epss/data/v1/epss') {
+    const cves = (url.searchParams.get('cve') ?? '').split(',').filter(Boolean)
+    const data = cves.filter((c) => epss.has(c)).map((cve) => ({ cve, epss: String(epss.get(cve)), percentile: '0.5' }))
+    return json(res, 200, { status: 'OK', total: data.length, data })
+  }
+
+  return json(res, 404, { error: `The upstream double has no ${req.method} ${path}` })
+}
+
+createServer((req, res) => {
+  route(req, res).catch((error) => {
+    // The details go to the log (docker compose logs upstream), never back over HTTP.
+    console.error('%s %s failed:', req.method, req.url, error)
+    json(res, 400, { error: `The upstream double couldn't handle ${req.method} ${new URL(req.url, publicBase).pathname}; see its log.` })
+  })
+}).listen(port, () => console.log(`upstream double on :${port}, public as ${publicBase}`))
