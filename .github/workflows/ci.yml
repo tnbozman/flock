@@ -99,6 +99,24 @@ jobs:
         if: always()
         run: docker compose logs flock keycloak --tail 200
 
+  helm:
+    # Sprint 10: the Helm chart lints, renders with every option on, and validates against Kubernetes' schemas.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - name: helm lint
+        run: |
+          helm lint deploy/helm/flock
+          helm lint deploy/helm/flock -f deploy/helm/flock/ci/test-values.yaml
+      - name: render and validate (kubeconform)
+        run: |
+          helm template flock deploy/helm/flock -f deploy/helm/flock/ci/test-values.yaml > rendered.yaml
+          helm template flock deploy/helm/flock > defaults.yaml
+          docker run --rm -v "$PWD:/work" -w /work ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary rendered.yaml defaults.yaml
+
   kyverno:
     # Sprint 8: the sample policy lets in only images pulled through flock by digest.
     runs-on: ubuntu-latest

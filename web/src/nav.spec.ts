@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { visibleNavigation } from './nav'
+import { navigation, visibleNavigation } from './nav'
 import type { Permission } from './api/types'
 
 const labels = (permissions: Permission[]) => visibleNavigation(permissions).map((item) => item.label)
@@ -38,5 +38,13 @@ describe('navigation', () => {
   it('brings settings and keys and vaults to life in sprint 7', () => {
     const live = visibleNavigation(['flock.read', 'flock.administer', 'flock.manage-secrets']).filter((item) => item.arrives === undefined)
     expect(live.map((item) => item.label)).toEqual(expect.arrayContaining(['Settings', 'Keys and vaults']))
+  })
+
+  it('brings insights to everyone and the audit trail to cyber leads and admins in sprint 10', () => {
+    const insights = visibleNavigation(['flock.read']).find((item) => item.label === 'Insights')
+    expect(insights?.arrives).toBeUndefined()
+    expect(labels(['flock.read', 'flock.request'])).not.toContain('Audit trail')
+    expect(labels(['flock.read', 'flock.audit'])).toContain('Audit trail')
+    expect(navigation.every((item) => item.arrives === undefined)).toBe(true)
   })
 })

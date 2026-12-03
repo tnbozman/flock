@@ -23,6 +23,9 @@ public sealed class CatalogueModule : IModule
         services.AddScoped<IPackageVersionRepository, PackageVersionRepository>();
         services.AddJobLeases<CatalogueDbContext>(CatalogueDbContext.Schema);
         services.AddRequestHandler<ClaimJob, bool, ClaimJobHandler>();
+        services.AddScoped<IJobResultRepository, JobResultRepository>();
+        services.AddRequestHandler<SaveJobResult, bool, SaveJobResultHandler>();
+        services.AddRequestHandler<GetJobResult, string?, GetJobResultHandler>();
         services.AddScoped<IPackageStatusService, PackageStatusService>();
         services.AddScoped<IDecisionService, DecisionService>();
         services.AddScoped<IPackagesService, PackagesService>();

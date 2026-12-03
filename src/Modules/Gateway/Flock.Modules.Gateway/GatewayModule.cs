@@ -31,7 +31,6 @@ public sealed class GatewayModule : IModule
         services.AddSingleton<GatewayMetrics>();
         services.AddScoped<IGatewayService, GatewayService>();
         services.AddOptions<HeadCountOptions>().Bind(configuration.GetSection(HeadCountOptions.Section));
-        services.AddSingleton<HeadCountLedger>();
         services.AddScoped<IHeadCountService, HeadCountService>();
         services.AddHostedService<HeadCountWorker>();
         services.AddRequestHandler<ReadLockfile, Result<LockfileTree>, ReadLockfileHandler>();

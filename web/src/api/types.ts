@@ -43,6 +43,7 @@ export type Permission =
   | 'flock.assess'
   | 'flock.count'
   | 'flock.administer'
+  | 'flock.audit'
   | 'flock.manage-secrets'
 
 export type PackageState = 'Unknown' | 'Approved' | 'Quarantined' | 'MissingUpstream' | 'Rejected'
@@ -390,4 +391,102 @@ export interface FixPath {
   reachabilityNote: string
   projects: string[]
   advisories: FixedAdvisory[]
+}
+
+/** Requests in the dashboard's window, from GET /api/v1/insights/dashboard. */
+export interface RequestTotals {
+  submitted: number
+  approved: number
+  autoApproved: number
+  rejected: number
+  pending: number
+  medianHoursToDecision: number | null
+  autoApprovalRate: number | null
+}
+
+export interface EcosystemTotals {
+  ecosystem: string
+  submitted: number
+  approved: number
+  rejected: number
+  pending: number
+  medianHoursToDecision: number | null
+}
+
+export interface SafetyTotals {
+  quarantined: number
+  riskAccepted: number
+  lostSheep: number
+  integrityMismatches: number
+  watchFailures: number
+  scans: number
+  headCounts: number
+}
+
+/** The health of the herd, built from flock's events. */
+export interface Dashboard {
+  days: number
+  from: string
+  to: string
+  requests: RequestTotals
+  byEcosystem: EcosystemTotals[]
+  tiers: Record<'green' | 'amber' | 'red', number>
+  topSignals: { code: string; versions: number }[]
+  safety: SafetyTotals
+  daily: { day: string; submitted: number; approved: number; rejected: number }[]
+  highlights: string[]
+}
+
+/** A proposed auto-approval rule, for POST /api/v1/insights/replay. */
+export interface ReplayRule {
+  tiers: string[]
+  ecosystems: string[]
+  holdSignals: string[]
+  days: number
+}
+
+/** A request the rule would have decided differently. */
+export interface ReplayCase {
+  requestId: string
+  ecosystem: string
+  project: string
+  tier: string | null
+  submittedAt: string
+  outcome: string
+  decidedBy: string | null
+  reason: string | null
+  versions: string[]
+}
+
+export interface ReplayResult {
+  rule: ReplayRule
+  from: string
+  to: string
+  considered: number
+  wouldAutoApprove: number
+  agreedWithPeople: number
+  stillPending: number
+  wouldHaveLetIn: ReplayCase[]
+  wouldSendToReview: ReplayCase[]
+  autoApprovedToday: number
+  reviewHoursSaved: number
+  verdict: string
+}
+
+/** One line of the audit trail. */
+export interface AuditEntry {
+  id: string
+  type: string
+  source: string
+  subject: string
+  actor: string
+  summary: string
+  occurredAt: string
+  correlationId: string
+  data: unknown
+}
+
+export interface AuditPage {
+  entries: AuditEntry[]
+  next: number | null
 }

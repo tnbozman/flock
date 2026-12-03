@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.Modules.Catalogue.Contracts;
@@ -60,28 +61,32 @@ public interface IHeadCountService
 {
     Task<HeadCountResult> CountAsync(string by, CancellationToken cancellationToken);
 
-    /// <summary>The last head count since flock started, if any.</summary>
-    HeadCountResult? Last { get; }
-}
-
-/// <summary>Remembers the last head count, for the web app. Nothing about packages is kept.</summary>
-internal sealed class HeadCountLedger
-{
-    public HeadCountResult? Last { get; set; }
+    /// <summary>
+    /// The last head count, by whichever replica ran it, or null when there hasn't been one. The
+    /// Catalogue keeps it, since the Gateway keeps no data of its own.
+    /// </summary>
+    Task<HeadCountResult?> LastAsync(CancellationToken cancellationToken);
 }
 
 internal sealed partial class HeadCountService(
     IEnumerable<IEcosystemProvider> providers,
     ISender sender,
     IEventPublisher events,
-    HeadCountLedger ledger,
     IOptions<HeadCountOptions> options,
     TimeProvider clock,
     ILogger<HeadCountService> logger) : IHeadCountService
 {
     public const string Nightly = "the nightly head count";
 
-    public HeadCountResult? Last => ledger.Last;
+    /// <summary>The job's name, for its lease and its result.</summary>
+    public const string Job = "gateway.head-count";
+
+    private static readonly JsonSerializerOptions ResultJson = new(JsonSerializerDefaults.Web);
+
+    public async Task<HeadCountResult?> LastAsync(CancellationToken cancellationToken) =>
+        await sender.SendAsync(new GetJobResult(Job), cancellationToken) is { } json
+            ? JsonSerializer.Deserialize<HeadCountResult>(json, ResultJson)
+            : null;
 
     public async Task<HeadCountResult> CountAsync(string by, CancellationToken cancellationToken)
     {
@@ -166,7 +171,7 @@ internal sealed partial class HeadCountService(
             [.. changed.Select(c => c.Purl).Order(StringComparer.Ordinal)],
             [.. unreachable.Order(StringComparer.Ordinal)],
             halted);
-        ledger.Last = result;
+        await sender.SendAsync(new SaveJobResult(Job, JsonSerializer.Serialize(result, ResultJson)), cancellationToken);
         LogCounted(logger, result.Checked, result.Lost.Count, result.Changed.Count, result.Unreachable.Count, by);
         await events.PublishAsync(GatewayService.EventSource, new FlockCounted(result.Checked, halted is null ? result.Lost.Count : 0, result.Changed.Count, result.Unreachable.Count, by), cancellationToken);
         return result;

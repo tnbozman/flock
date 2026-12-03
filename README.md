@@ -27,7 +27,11 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 9 of the [roadmap](#roadmap). The gate serves **npm**, **PyPI**
+> **Status:** **v1.0** (sprint 10 of the [roadmap](#roadmap)). New here? Start with
+> [bringing an organisation onto flock](docs/onboarding.md), [making flock the only way in](docs/egress-lockdown.md)
+> and [running flock](docs/operations.md) (Helm chart, Grafana dashboards, alerts). Insights shows what the flock is
+> doing, replays a proposed review rule against 90 days of history before you turn it on, and keeps an audit
+> trail of who did what ([docs/insights.md](docs/insights.md)). The gate serves **npm**, **PyPI**
 > ([docs/pypi.md](docs/pypi.md)), **NuGet** ([docs/nuget.md](docs/nuget.md)), **Maven** for mvn and Gradle, with every
 > file of every version hashed by flock itself ([docs/maven.md](docs/maven.md)), and **container images** by digest,
 > scanned with Trivy, with a sample Kyverno policy that keeps clusters on the flock ([docs/oci.md](docs/oci.md)).
@@ -143,7 +147,11 @@ dotnet run --project src/Flock.Host \
 ```
 
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces, metrics and logs to an
-OpenTelemetry collector. Logs always go to stdout as structured JSON.
+OpenTelemetry collector. Logs always go to stdout as structured JSON. Add
+`-f compose.observability.yaml` for a collector, Prometheus and Grafana with flock's dashboards
+([docs/operations.md](docs/operations.md#monitoring)).
+
+In production, install it with the Helm chart in `deploy/helm/flock` ([docs/operations.md](docs/operations.md)).
 
 ## Development
 
@@ -193,6 +201,10 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.Providers.Maven.Tests` | The Maven provider against recorded Maven Central answers (`tests/fixtures/maven`): every file hashed and checked against `.sha1` files and Gradle modules, metadata, lockfiles, version order |
 | `Flock.Host.Tests` `MavenGatewayTests` | Sprint 9's demo: what a build downloaded is requested, hashed file by file and approved; mvn sees only approved versions, each file verified; Basic alone for mvn |
 | `deploy/e2e/maven-install.sh` | The real mvn and gradle: build against Central, request what it downloaded, review, then build through the gate with a fresh cache and a personal token, run by CI |
+| `Flock.Host.Tests` `InsightsTests` | Sprint 10's demo: a rejected tree shows on the dashboard, in an admin's replay of a looser rule, and in a cyber lead's audit trail |
+| `Flock.Host.Tests` `ReplicaTests` (sprint 10) | The head count's result is the same on every replica; an event left by a dead replica is delivered by another |
+| `helm` (CI) | `helm lint`, `helm template` and kubeconform on the chart |
+| `tests/load` (k6) | The gate under load, weekly and on demand, with a soak option ([docs/load-testing.md](docs/load-testing.md)) |
 | `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh
@@ -201,8 +213,9 @@ Postgres database built by the real migrations, as CI does. See [docs/migrations
 Each sprint's demo is added as a regression test and stays in the suite.
 
 Security runs on every pull request: CodeQL (the repository's default setup), dependency review, Dependabot,
-and GitHub secret scanning with push protection. Releases publish signed container
-images to GHCR with an SBOM and build provenance.
+and GitHub secret scanning with push protection. Releases publish container images and the Helm
+chart to GHCR, signed with cosign and with an SBOM and build provenance, and the provider SDK to
+NuGet.org ([docs/releasing.md](docs/releasing.md)).
 
 ## Roadmap
 
@@ -218,7 +231,7 @@ images to GHCR with an SBOM and build provenance.
 | 7 | NuGet and Entra ID provisioning |
 | 8 | OCI images, fix paths, and running many replicas |
 | 9 | Java and Maven |
-| 10 | Insights and v1.0 |
+| 10 | Insights and v1.0: dashboard, rule replay, audit trail, Helm chart, Grafana, load tests, signed releases |
 | 11 | Long-term maintenance: nightly live provider tests, upstream change watch, Claude auto-fix PRs, weekly security innovation scan |
 
 ## License

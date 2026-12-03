@@ -91,6 +91,20 @@ public sealed class VersionHistoryRecord
     public DateTimeOffset At { get; set; }
 }
 
+/// <summary>
+/// The last result of a scheduled job, for a module that keeps no data of its own (the Gateway's
+/// head count), so every replica reports the same one.
+/// </summary>
+public sealed class JobResultRecord
+{
+    public required string Job { get; set; }
+
+    /// <summary>The result as the owning module wrote it (JSON). The Catalogue doesn't read it.</summary>
+    public required string Result { get; set; }
+
+    public DateTimeOffset SavedAt { get; set; }
+}
+
 /// <summary>The Catalogue's data layer. Owns the <c>catalogue</c> schema and nothing else.</summary>
 public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> options) : DbContext(options)
 {
@@ -99,6 +113,8 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
     public DbSet<PackageVersionRecord> PackageVersions => Set<PackageVersionRecord>();
 
     public DbSet<VersionHistoryRecord> History => Set<VersionHistoryRecord>();
+
+    public DbSet<JobResultRecord> JobResults => Set<JobResultRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -134,6 +150,12 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
             e.Property(x => x.ActorName).HasMaxLength(256);
             e.HasIndex(x => new { x.Ecosystem, x.Name });
             e.HasIndex(x => x.RequestId);
+        });
+        modelBuilder.Entity<JobResultRecord>(e =>
+        {
+            e.ToTable("job_results");
+            e.HasKey(x => x.Job);
+            e.Property(x => x.Job).HasMaxLength(100);
         });
         modelBuilder.HasJobLeases("job_leases");
     }

@@ -1,0 +1,109 @@
+{{- if .Values.trivy.enabled }}
+{{- $secret := include "flock.trivySecret" . }}
+{{- if and (not .Values.trivy.existingSecret) (not (lookup "v1" "Secret" .Release.Namespace $secret)) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  token: {{ randAlphaNum 40 | b64enc | quote }}
+---
+{{- end }}
+{{- if .Values.trivy.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "flock.fullname" . }}-trivy
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.trivy.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.trivy.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "flock.fullname" . }}-trivy
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+    {{- include "flock.trivySelectorLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      {{- include "flock.trivySelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "flock.trivySelectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: trivy
+          image: "{{ .Values.trivy.image.repository }}:{{ .Values.trivy.image.tag }}@{{ .Values.trivy.image.digest }}"
+          args: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]
+          env:
+            - name: TRIVY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: token
+          ports:
+            - name: trivy
+              containerPort: 4954
+          readinessProbe:
+            httpGet: { path: /healthz, port: trivy }
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.trivy.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: cache
+          {{- if .Values.trivy.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "flock.fullname" . }}-trivy
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "flock.fullname" . }}-trivy
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+spec:
+  ports:
+    - name: trivy
+      port: 4954
+      targetPort: trivy
+  selector:
+    {{- include "flock.trivySelectorLabels" . | nindent 4 }}
+{{- end }}

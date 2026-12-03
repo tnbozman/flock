@@ -8,11 +8,13 @@ never reference a database provider:
 | `src/Migrations/Flock.Migrations.Postgres` | Npgsql (PostgreSQL) |
 | `src/Migrations/Flock.Migrations.SqlServer` | SQL Server |
 
-Each holds one folder per module (`Advisories/`, `Catalogue/`, `Identity/`, `Intake/`, `Notifications/`, `Review/`), and every
+Each holds one folder per module (`Advisories/`, `Catalogue/`, `Events/` for the event outbox, `Identity/`, `Insights/`, `Intake/`, `Notifications/`, `Review/`), and every
 module keeps its migration history in its own schema (`<schema>.__ef_migrations`).
 
 The host applies pending migrations at start-up. Set `Database:MigrateOnStartup=false` to apply
-them some other way, for example with `dotnet ef migrations bundle` in a release job.
+them some other way: `flock --migrate-only` (the host's own image, which the Helm chart runs as a
+pre-install and pre-upgrade job) applies every module's migrations and exits, or use
+`dotnet ef migrations bundle` in a release job.
 
 ## Changing a model
 

@@ -95,7 +95,7 @@ internal sealed class TrivyScanner(ITrivyRunner runner, IHttpClientFactory clien
         ];
         if (options.Value.Trivy.Server is { } server)
         {
-            arguments.AddRange(["--server", server.AbsoluteUri]);
+            arguments.AddRange(["--server", server.AbsoluteUri.TrimEnd('/')]);
         }
 
         arguments.Add(image);

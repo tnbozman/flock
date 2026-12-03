@@ -1,6 +1,8 @@
+using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Data;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Identity.Data;
+using Flock.Modules.Insights.Data;
 using Flock.Modules.Intake.Data;
 using Flock.Modules.Notifications.Data;
 using Flock.Modules.Review.Data;
@@ -49,4 +51,14 @@ public sealed class AdvisoriesFactory : IDesignTimeDbContextFactory<AdvisoriesDb
 public sealed class NotificationsFactory : IDesignTimeDbContextFactory<NotificationsDbContext>
 {
     public NotificationsDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<NotificationsDbContext>(NotificationsDbContext.Schema));
+}
+
+public sealed class EventsFactory : IDesignTimeDbContextFactory<EventsDbContext>
+{
+    public EventsDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<EventsDbContext>(EventsDbContext.Schema));
+}
+
+public sealed class InsightsFactory : IDesignTimeDbContextFactory<InsightsDbContext>
+{
+    public InsightsDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<InsightsDbContext>(InsightsDbContext.Schema));
 }

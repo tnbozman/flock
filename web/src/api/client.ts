@@ -16,6 +16,8 @@ export type TokenSource = () => Promise<string | null>
 
 export interface Api {
   get<T>(path: string): Promise<T>
+  /** A body that isn't JSON, such as the audit trail as CSV. */
+  text(path: string): Promise<string>
   post<T>(path: string, body?: unknown): Promise<T>
   put<T>(path: string, body: unknown): Promise<T>
   delete(path: string): Promise<void>
@@ -43,6 +45,9 @@ export function createApi(token: TokenSource, fetchImpl: typeof fetch = (...args
       const response = await send('GET', path)
       // 204: there's nothing yet, such as a head count that hasn't run.
       return (response.status === 204 ? null : await response.json()) as T
+    },
+    async text(path: string): Promise<string> {
+      return await (await send('GET', path)).text()
     },
     async post<T>(path: string, body?: unknown): Promise<T> {
       return (await (await send('POST', path, body ?? {})).json()) as T

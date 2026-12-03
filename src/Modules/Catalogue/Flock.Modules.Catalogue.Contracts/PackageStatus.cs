@@ -158,3 +158,12 @@ public sealed record PackageVersionsChanged(string Ecosystem, IReadOnlyList<stri
 /// replica at a time. True when this replica holds it now. The lease lives in the catalogue schema.
 /// </summary>
 public sealed record ClaimJob(string Job, TimeSpan For) : IRequest<bool>;
+
+/// <summary>
+/// Keeps the last result of a scheduled job of a module with no schema of its own (the Gateway's head
+/// count), replacing the one before, so every replica answers with the same result.
+/// </summary>
+public sealed record SaveJobResult(string Job, string Result) : IRequest<bool>;
+
+/// <summary>The last result saved for <paramref name="Job"/>, or null when there is none.</summary>
+public sealed record GetJobResult(string Job) : IRequest<string?>;

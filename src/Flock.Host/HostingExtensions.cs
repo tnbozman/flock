@@ -29,7 +29,6 @@ public static class HostingExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICorrelationContext, HttpCorrelationContext>();
         services.AddFlockMediator();
-        services.AddScoped<IEventPublisher, InProcessEventPublisher>();
         services.AddSingleton<IDatabaseConfigurator>(DatabaseProvider.FromConfiguration(builder.Configuration));
 
         services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
@@ -45,6 +44,10 @@ public static class HostingExtensions
             module.Register(services, builder.Configuration);
             mvc.PartManager.ApplicationParts.Add(new AssemblyPart(module.GetType().Assembly));
         }
+
+        // Every event goes through the outbox, so a delivery outlives the replica that raised it.
+        // After the modules: the outbox learns the event types from the handlers they registered.
+        services.AddEventOutbox(builder.Configuration);
 
         // Deny by default: every endpoint needs a signed-in person unless it opts out.
         services.AddAuthorizationBuilder()
@@ -79,10 +82,13 @@ public static class HostingExtensions
         return app;
     }
 
-    /// <summary>Applies each module's migrations, or creates its tables when the provider has none.</summary>
-    public static async Task MigrateModulesAsync(this WebApplication app)
+    /// <summary>
+    /// Applies each module's migrations (and the event outbox's), or creates its tables when the provider has none.
+    /// <paramref name="force"/> migrates even when <c>Database:MigrateOnStartup</c> is false.
+    /// </summary>
+    public static async Task MigrateModulesAsync(this WebApplication app, bool force = false)
     {
-        if (!app.Configuration.GetValue("Database:MigrateOnStartup", true))
+        if (!force && !app.Configuration.GetValue("Database:MigrateOnStartup", true))
         {
             return;
         }

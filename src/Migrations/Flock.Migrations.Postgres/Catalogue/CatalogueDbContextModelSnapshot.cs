@@ -42,6 +42,24 @@ namespace Flock.Migrations.Postgres.Catalogue
                     b.ToTable("job_leases", "catalogue");
                 });
 
+            modelBuilder.Entity("Flock.Modules.Catalogue.Data.JobResultRecord", b =>
+                {
+                    b.Property<string>("Job")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Job");
+
+                    b.ToTable("job_results", "catalogue");
+                });
+
             modelBuilder.Entity("Flock.Modules.Catalogue.Data.PackageVersionRecord", b =>
                 {
                     b.Property<Guid>("Id")

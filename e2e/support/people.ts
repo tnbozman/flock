@@ -11,6 +11,8 @@ export interface Person {
 
 const read = ['Overview', 'Packages']
 const tail = ['Advisories', 'Insights', 'Access tokens']
+/** Cyber leads and admins also read the audit trail. */
+const audited = ['Advisories', 'Insights', 'Audit trail', 'Access tokens']
 
 /** One person per role, named for what they do. */
 export const people = {
@@ -18,11 +20,11 @@ export const people = {
     username: 'keeper',
     displayName: 'Kai Keeper',
     role: 'flock.super-admin',
-    nav: [...read, ...tail, 'Settings', 'Keys and vaults'],
+    nav: [...read, ...audited, 'Settings', 'Keys and vaults'],
   },
-  admin: { username: 'admin', displayName: 'Ari Admin', role: 'flock.admin', nav: [...read, ...tail, 'Settings'] },
+  admin: { username: 'admin', displayName: 'Ari Admin', role: 'flock.admin', nav: [...read, ...audited, 'Settings'] },
   teamLead: { username: 'lead', displayName: 'Lee Lead', role: 'flock.team-lead', nav: [...read, 'Requests', 'Review', ...tail] },
-  cyberLead: { username: 'cyber', displayName: 'Cy Cyberlead', role: 'flock.cyber-lead', nav: [...read, ...tail] },
+  cyberLead: { username: 'cyber', displayName: 'Cy Cyberlead', role: 'flock.cyber-lead', nav: [...read, ...audited] },
   developer: { username: 'dev', displayName: 'Dana Developer', role: 'flock.developer', nav: [...read, 'Requests', ...tail] },
   reader: { username: 'reader', displayName: 'Rae Reader', role: 'flock.reader', nav: [...read, ...tail] },
   newcomer: { username: 'newcomer', displayName: 'Nia Newcomer', role: null, nav: [] },
