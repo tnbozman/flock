@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Flock.Host/Flock.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Flock.BuildingBlocks/Flock.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Catalogue/">
+    <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue.Contracts/Flock.Modules.Catalogue.Contracts.csproj" />
+    <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue/Flock.Modules.Catalogue.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Flock.ArchitectureTests/Flock.ArchitectureTests.csproj" />
+    <Project Path="tests/Flock.BuildingBlocks.Tests/Flock.BuildingBlocks.Tests.csproj" />
+    <Project Path="tests/Flock.Host.Tests/Flock.Host.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Catalogue.Tests/Flock.Modules.Catalogue.Tests.csproj" />
+  </Folder>
+</Solution>

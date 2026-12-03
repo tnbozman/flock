@@ -1,0 +1,33 @@
+# Local development: flock host, Postgres and Keycloak.
+#   docker compose up --build
+#   curl localhost:8080/health/ready
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: flock
+      POSTGRES_USER: flock
+      POSTGRES_PASSWORD: flock
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flock"]
+      interval: 2s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ["8081:8080"]
+
+  flock:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Flock: Host=postgres;Port=5432;Database=flock;Username=flock;Password=flock
+      Database__Provider: postgres
+    ports: ["8080:8080"]

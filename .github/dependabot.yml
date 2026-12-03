@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      opentelemetry: {patterns: ["OpenTelemetry*"]}
+      efcore: {patterns: ["Microsoft.EntityFrameworkCore*", "Npgsql*"]}
+      test: {patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet*", "NetArchTest*", "Microsoft.AspNetCore.Mvc.Testing"]}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}

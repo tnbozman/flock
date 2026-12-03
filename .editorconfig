@@ -1,0 +1,33 @@
+root = true
+
+[*]
+indent_style = space
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+
+[*.{cs,csx}]
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+
+# Static factory members on generic result and envelope types are intentional.
+dotnet_diagnostic.CA1000.severity = none
+# "...EventHandler" is the domain term for integration event handlers.
+dotnet_diagnostic.CA1711.severity = none
+# "Error" is the clearest name for an expected failure.
+dotnet_diagnostic.CA1716.severity = none
+# ASP.NET Core has no synchronization context.
+dotnet_diagnostic.CA2007.severity = none
+
+[tests/**.cs]
+# Test method names read as sentences with underscores.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA2234.severity = none
+# xUnit owns test-class lifetime through IAsyncLifetime.
+dotnet_diagnostic.CA1001.severity = none
+# Test controllers and fakes keep instance members for framework discovery.
+dotnet_diagnostic.CA1822.severity = none
+
+[*.{json,yml,yaml,props,csproj,slnx}]
+indent_size = 2
