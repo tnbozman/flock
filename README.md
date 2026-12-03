@@ -22,8 +22,11 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 7 of the [roadmap](#roadmap). The gate serves **npm**, **PyPI**
-> ([docs/pypi.md](docs/pypi.md)) and **NuGet** ([docs/nuget.md](docs/nuget.md)). Your identity provider sends
+> **Status:** sprint 8 of the [roadmap](#roadmap). The gate serves **npm**, **PyPI**
+> ([docs/pypi.md](docs/pypi.md)), **NuGet** ([docs/nuget.md](docs/nuget.md)) and **container images** by digest,
+> scanned with Trivy, with a sample Kyverno policy that keeps clusters on the flock ([docs/oci.md](docs/oci.md)).
+> Every quarantined version shows its fix path ([docs/advisories.md](docs/advisories.md#fix-paths)), and flock
+> runs as many stateless replicas as you need on one database ([docs/scaling.md](docs/scaling.md)). Your identity provider sends
 > flock its people and teams over SCIM ([docs/provisioning.md](docs/provisioning.md)); a request belongs to a
 > team, its team leads decide it, and its people hear what happens to what it brought in. flock watches its flock on its own: every hour it checks every version
 > against the malware, known-exploited and critical feeds and quarantines what's severe, and every night
@@ -172,6 +175,12 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.Host.Tests` `ProvisioningTests` | SCIM as Entra ID speaks it: people, groups as teams, deprovisioning, provisioning tokens that open nothing else |
 | `Flock.Host.Tests` `TeamWorkflowTests` | Sprint 7's demo: a request is for a team, its leads decide it and its people hear; the green tier's auto-approval switched off |
 | `deploy/e2e/dotnet-restore.sh` | The real dotnet CLI: request, review, then `dotnet restore` through the gate with a personal token, run by CI |
+| `Flock.Providers.Oci.Tests` | The OCI provider against recorded Docker Hub answers (`tests/fixtures/oci`): digests, indexes, tags, token challenges, image lists |
+| `Flock.Host.Tests` `OciGatewayTests` | The Distribution API through the real host: approved digests and their layers, tags that move, registry error codes |
+| `Flock.Host.Tests` `ImageVetCheckTests` | Sprint 8's demo: an image is requested, scanned with Trivy, approved and pulled; a quarantined package shows its fix path |
+| `Flock.Host.Tests` `ReplicaTests` | Two replicas on one database: decisions, tokens and the watch shared; every scheduled job held by one replica |
+| `deploy/e2e/docker-pull.sh` | The real docker and Trivy: request, scan, review, then `docker pull` by digest through the gate with a personal token, run by CI |
+| `deploy/kyverno/test` | `kyverno test`: the sample policy lets in only images pulled through flock by digest, run by CI |
 | `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh
@@ -195,8 +204,9 @@ images to GHCR with an SBOM and build provenance.
 | 5 | Journey tests: every role's main journeys in a real browser, on every PR |
 | 6 | PyPI and the nightly head count |
 | 7 | NuGet and Entra ID provisioning |
-| 8 | OCI images and fix paths |
-| 9 | Insights and v1.0 |
+| 8 | OCI images, fix paths, and running many replicas |
+| 9 | Java and Maven |
+| 10 | Insights and v1.0 |
 
 ## License
 

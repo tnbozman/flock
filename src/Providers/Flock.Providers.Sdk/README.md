@@ -17,3 +17,14 @@ A provider must prove, with recorded upstream fixtures, that:
 - an approved version is visible and downloads with a verified hash;
 - an unapproved version is absent from metadata, and a direct download is denied with a reason;
 - upstream errors surface as 502, never as an allow.
+
+## Content-addressed ecosystems
+
+Some ecosystems name what they serve by its digest, not by package and version: OCI registries,
+where a manifest's or layer's digest is the address. A provider for one sets `UsesDistributionApi`
+(the gate then speaks at `/v2/<ecosystem>/` and answers refusals with registry error codes) and
+implements `OpenApprovedContentAsync`: given a `ContentRequest` and the approved versions of that
+name, it answers `ApprovedContent` (the upstream artifact, the digest to verify it against, and the
+approved version it belongs to) or `ContentRefused` with the reason. The gate still verifies every
+byte, still decides nothing a provider says, and still stores nothing. Ecosystems served from paths
+with a package and version in them, such as Maven repositories, keep to `OpenArtifactAsync`.

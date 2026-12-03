@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: through-flock
+spec:
+  containers:
+    - name: app
+      image: flock.example.com/oci/docker.io/library/hello-world@sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: by-tag
+spec:
+  containers:
+    - name: app
+      image: flock.example.com/oci/docker.io/library/hello-world:latest
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: straight-from-docker-hub
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/hello-world@sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-container-around-flock
+spec:
+  initContainers:
+    - name: setup
+      image: busybox:1.37
+  containers:
+    - name: app
+      image: flock.example.com/oci/docker.io/library/hello-world@sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa

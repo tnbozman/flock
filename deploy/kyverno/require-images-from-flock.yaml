@@ -1,0 +1,39 @@
+# A sample Kyverno policy (sprint 8): every container a pod runs comes through flock, pinned by digest.
+# flock serves only digests in the flock, so a pod that passes this policy runs only approved images.
+#
+# Change flock.example.com to your flock's host. Start with validationFailureAction: Audit to see what
+# would be refused, then switch to Enforce. See docs/oci.md.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-images-from-flock
+  annotations:
+    policies.kyverno.io/title: Require images from flock, by digest
+    policies.kyverno.io/category: Supply chain
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Containers must use an image pulled through flock (flock.example.com/oci/...) and pinned by
+      digest (@sha256:...). A tag can move; a digest can't, and flock serves only digests that were
+      approved and are still in the flock.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: images-come-through-flock-by-digest
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: >-
+          Every image must come through flock and be pinned by digest, such as
+          flock.example.com/oci/docker.io/library/nginx@sha256:<digest>. Ask for it in flock first.
+        pattern:
+          spec:
+            =(ephemeralContainers):
+              - image: "flock.example.com/oci/*@sha256:*"
+            =(initContainers):
+              - image: "flock.example.com/oci/*@sha256:*"
+            containers:
+              - image: "flock.example.com/oci/*@sha256:*"

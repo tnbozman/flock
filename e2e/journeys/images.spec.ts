@@ -61,7 +61,7 @@ test.describe('container images', () => {
     }
   })
 
-  test('Trivy findings make an image red, and its fix path says what to rebuild', async ({ signIn, seed, upstream }) => {
+  test('Trivy findings make an image red and name the packages inside it', async ({ signIn, seed, upstream }) => {
     const [image] = await seed.images('worker')
     await upstream.trivy(image!, [
       { id: 'CVE-2099-7001', pkg: 'libssl3', installed: '3.3.1-r0', fixed: '3.3.2-r0', severity: 'HIGH', title: 'openssl: made-up TLS flaw' },

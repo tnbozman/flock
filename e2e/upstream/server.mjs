@@ -58,12 +58,11 @@ const readBody = (req) =>
     req.on('error', reject)
   })
 
-/** A one-file ustar archive (package/package.json), gzipped: a real npm tarball. */
-function tarball(manifest) {
-  const content = Buffer.from(JSON.stringify(manifest, null, 2) + '\n')
+/** A one-file ustar archive, not yet gzipped. */
+function tar(path, content) {
   const header = Buffer.alloc(512)
   const put = (text, offset, length) => header.write(text, offset, length, 'ascii')
-  put('package/package.json', 0, 100)
+  put(path, 0, 100)
   put('0000644\0', 100, 8)
   put('0000000\0', 108, 8)
   put('0000000\0', 116, 8)
@@ -76,7 +75,12 @@ function tarball(manifest) {
   const sum = header.reduce((total, byte) => total + byte, 0)
   put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8)
   const padding = Buffer.alloc((512 - (content.length % 512)) % 512)
-  return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]))
+  return Buffer.concat([header, content, padding, Buffer.alloc(1024)])
+}
+
+/** package/package.json, gzipped: a real npm tarball. */
+function tarball(manifest) {
+  return gzipSync(tar('package/package.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n')))
 }
 
 /** PyPI projects by normalized name (PEP 503) -> { name, versions: Map<version, { files }> } */
@@ -218,7 +222,7 @@ function addImages({ name, images }) {
   const repo = repositories.get(name) ?? { manifests: new Map(), blobs: new Map(), tags: new Map() }
   const made = []
   for (const image of images) {
-    const file = Buffer.from(`made up for flock's journey tests at ${new Date().toISOString()} ${Math.random()}\n`)
+    const file = tar('hello.txt', Buffer.from(`made up for flock's journey tests at ${new Date().toISOString()} ${Math.random()}\n`))
     const layer = gzipSync(file)
     const config = Buffer.from(
       JSON.stringify({

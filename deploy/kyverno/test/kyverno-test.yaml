@@ -1,0 +1,20 @@
+# kyverno test deploy/kyverno/test (CI runs it in the kyverno job)
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-images-from-flock
+policies:
+  - ../require-images-from-flock.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-images-from-flock
+    rule: images-come-through-flock-by-digest
+    resources: [through-flock]
+    kind: Pod
+    result: pass
+  - policy: require-images-from-flock
+    rule: images-come-through-flock-by-digest
+    resources: [by-tag, straight-from-docker-hub, init-container-around-flock]
+    kind: Pod
+    result: fail
