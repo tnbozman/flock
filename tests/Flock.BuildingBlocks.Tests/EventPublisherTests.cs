@@ -61,7 +61,7 @@ public sealed class EventPublisherTests
     {
         var envelope = CloudEvent<SheepCounted>.Create("/modules/test", new SheepCounted("field-1", 3), "corr-1", TimeProvider.System);
 
-        var json = JsonDocument.Parse(JsonSerializer.Serialize(envelope)).RootElement;
+        var json = JsonElement.Parse(JsonSerializer.Serialize(envelope));
 
         foreach (var name in new[] { "specversion", "id", "source", "type", "time", "subject", "datacontenttype", "correlationid", "data" })
         {
