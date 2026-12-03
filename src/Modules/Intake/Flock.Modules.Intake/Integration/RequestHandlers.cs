@@ -1,0 +1,36 @@
+using Flock.BuildingBlocks.Mediator;
+using Flock.BuildingBlocks.Results;
+using Flock.Modules.Intake.Contracts;
+using Flock.Modules.Intake.Services;
+
+namespace Flock.Modules.Intake.Integration;
+
+internal sealed class GetRequestHandler(IRequestService service) : IRequestHandler<GetRequest, RequestDetail?>
+{
+    public Task<RequestDetail?> HandleAsync(GetRequest request, CancellationToken cancellationToken) =>
+        service.GetAsync(request.Id, cancellationToken);
+}
+
+internal sealed class ListRequestsHandler(IRequestService service) : IRequestHandler<ListRequests, IReadOnlyList<RequestSummary>>
+{
+    public Task<IReadOnlyList<RequestSummary>> HandleAsync(ListRequests request, CancellationToken cancellationToken) =>
+        service.ListAsync(request.Status, null, cancellationToken);
+}
+
+internal sealed class FindPendingRequestHandler(IRequestService service) : IRequestHandler<FindPendingRequest, Guid?>
+{
+    public Task<Guid?> HandleAsync(FindPendingRequest request, CancellationToken cancellationToken) =>
+        service.FindPendingAsync(request, cancellationToken);
+}
+
+internal sealed class CloseRequestHandler(IRequestService service) : IRequestHandler<CloseRequest, Result<RequestDetail>>
+{
+    public Task<Result<RequestDetail>> HandleAsync(CloseRequest request, CancellationToken cancellationToken) =>
+        service.CloseAsync(request, cancellationToken);
+}
+
+internal sealed class ReopenRequestHandler(IRequestService service) : IRequestHandler<ReopenRequest, bool>
+{
+    public Task<bool> HandleAsync(ReopenRequest request, CancellationToken cancellationToken) =>
+        service.ReopenAsync(request.Id, cancellationToken);
+}

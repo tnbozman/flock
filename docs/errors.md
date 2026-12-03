@@ -49,6 +49,93 @@ A warning on `GET /api/v1/me`, not an error. Microsoft Entra ID left the `groups
 person's token because they belong to too many groups, so roles granted through groups couldn't
 be applied. Grant flock roles as app roles instead. See [identity.md](identity.md).
 
+## catalogue.missing-hash
+
+A version can't be approved without the hash upstream serves for it, because the gate verifies
+every download against that hash. Internal: Review reports it when a tree's hashes can't be read.
+
+## catalogue.hash-conflict
+
+The version is already approved at a different hash. An approved hash is never replaced: if
+upstream now serves different bytes, that's an integrity problem to investigate, not a new
+approval. Returned as 409.
+
+## catalogue.needs-vet-check
+
+The version is quarantined or missing upstream. Approving a request can't release it; only a
+risk assessment (a vet check, sprint 4) can. Returned as 409.
+
+## intake.invalid-request
+
+The request is missing its project, justification or lockfile, or the lockfile pins no
+registry packages. Returned as 400.
+
+## intake.invalid-lockfile
+
+flock couldn't read the lockfile. For npm, use a `package-lock.json` from npm 7 or later
+(lockfile version 2 or 3). The detail says what was wrong. Returned as 400.
+
+## intake.unknown-ecosystem
+
+No provider serves that ecosystem. Today flock serves `npm`. Returned as 400.
+
+## intake.upstream-unavailable
+
+flock checks every new version's hash upstream when a request arrives, and upstream couldn't be
+reached. Nothing was saved; send the request again later. Returned as 502.
+
+## intake.not-found
+
+There's no request with that id. Returned as 404.
+
+## intake.not-pending
+
+The request has already been decided. Internal: Review reports it as `review.not-pending`.
+
+## review.not-found
+
+There's no request with that id. Returned as 404.
+
+## review.not-pending
+
+The request has already been approved or rejected, perhaps by another reviewer a moment ago.
+Returned as 409.
+
+## review.own-request
+
+Reviewers can't decide on requests they made themselves (four eyes). Another reviewer has to.
+An installation can allow it with `Review:AllowSelfApproval=true`. Returned as 403.
+
+## review.tree-blocked
+
+The tree holds a version that can't join the flock as it is: quarantined, missing upstream, or
+served upstream with different bytes from the lockfile's. Reject it with a way forward, or ask
+for a vet check. Returned as 409.
+
+## review.reason-required
+
+A rejection needs a reason, because it's shown to everyone who tries to install the version.
+Returned as 400.
+
+## review.invalid-alternative
+
+An alternative is a package URL with a version, such as
+`pkg:npm/dayjs@1.11.13`. Returned as 400.
+
+## gateway.unknown-ecosystem and gateway.invalid-lockfile
+
+Internal answers from the Gateway to Intake, reported to callers as `intake.unknown-ecosystem`
+and `intake.invalid-lockfile`.
+
+## identity.invalid-token-request
+
+A personal access token needs a name of up to 100 characters and lasts 1 to 90 days.
+Returned as 400.
+
+## identity.token-from-token
+
+A personal access token can't make more tokens. Sign in to flock to make one. Returned as 403.
+
 ## unexpected
 
 flock hit an error it didn't expect. Nothing about the internals is returned.

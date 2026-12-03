@@ -177,22 +177,21 @@ internal sealed partial class GatewayService(
     private static string Explain(ArtifactRequest request, PackageStatus status)
     {
         var what = $"{request.Name}@{request.Version}";
-        var reason = string.IsNullOrWhiteSpace(status.Reason) ? string.Empty : $" {status.Reason}";
+        var reason = string.IsNullOrWhiteSpace(status.Reason) ? string.Empty : $" {status.Reason.TrimEnd('.')}.";
+        var instead = status.Alternatives.Count > 0 ? $" Use {status.Alternatives[0]} instead." : string.Empty;
+        var pending = status.PendingRequestId is { } id ? $" A request for it is waiting for review ({id})." : string.Empty;
         return status.State switch
         {
-            PackageState.Quarantined => $"{what} is in quarantine until a risk assessment clears it.{reason}",
-            PackageState.MissingUpstream => $"{what} is gone upstream and is leaving the flock.{reason}",
-            PackageState.Rejected => $"{what} was rejected.{reason}",
+            PackageState.Quarantined => $"{what} is in quarantine until a risk assessment clears it.{reason}{instead}",
+            PackageState.MissingUpstream => $"{what} is gone upstream and is leaving the flock.{reason}{instead}",
+            PackageState.Rejected => $"{what} was rejected.{reason}{instead}",
             PackageState.Approved => $"{what} is approved but has no usable recorded hash, so flock won't serve it.",
-            _ => $"{what} isn't in the flock. Ask for it in flock to have it reviewed.",
+            _ => $"{what} isn't in the flock.{instead}{(pending.Length > 0 ? pending : " Ask for it in flock to have it reviewed.")}",
         };
     }
 
-    internal static string Purl(string ecosystem, string name, string version)
-    {
-        var slash = name.LastIndexOf('/');
-        return new PackageUrl(ecosystem, slash > 0 ? name[..slash] : null, slash > 0 ? name[(slash + 1)..] : name, version).ToString();
-    }
+    internal static string Purl(string ecosystem, string name, string version) =>
+        PackageUrl.Create(ecosystem, name, version).ToString();
 
     [LoggerMessage(EventId = 3001, Level = LogLevel.Information, Message = "Refused {Ecosystem} metadata for {Package}: not in the flock")]
     private static partial void LogNotInFlock(ILogger logger, string ecosystem, string package);

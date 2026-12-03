@@ -158,4 +158,31 @@ public sealed class ModuleBoundaryTests
             Types.InAssembly(AssemblyOf(module)).ShouldNot().HaveDependencyOnAny(concrete).GetResult(),
             "modules see providers only through Flock.Providers.Sdk");
     }
+
+    [Fact]
+    public void Only_the_host_and_the_migrations_reference_modules()
+    {
+        var modules = ModuleCatalog.All.Select(m => m.GetType().Assembly.GetName().Name!).ToHashSet(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Queue<Assembly>([typeof(ModuleCatalog).Assembly]);
+        var offenders = new List<string>();
+        while (pending.TryDequeue(out var assembly))
+        {
+            var name = assembly.GetName().Name!;
+            if (!seen.Add(name))
+            {
+                continue;
+            }
+
+            var references = assembly.GetReferencedAssemblies().Where(r => r.Name!.StartsWith("Flock.", StringComparison.Ordinal)).ToList();
+            var allowed = name == "Flock.Host" || name.StartsWith("Flock.Migrations.", StringComparison.Ordinal);
+            offenders.AddRange(references.Where(r => modules.Contains(r.Name!) && !allowed).Select(r => $"{name} -> {r.Name}"));
+            foreach (var reference in references)
+            {
+                pending.Enqueue(Assembly.Load(reference));
+            }
+        }
+
+        Assert.True(offenders.Count == 0, $"only Flock.Host and src/Migrations may reference modules: {string.Join(", ", offenders)}");
+    }
 }

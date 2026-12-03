@@ -8,3 +8,4 @@ Recorded from registry.npmjs.org on 2026-12-03, so provider tests never touch th
 | `left-pad.install-v1.json` | `GET /left-pad` with `Accept: application/vnd.npm.install-v1+json` |
 | `left-pad-1.3.0.tgz` | `GET /left-pad/-/left-pad-1.3.0.tgz` |
 | `types-node.json` | `GET /@types%2fnode`, trimmed to versions 22.0.0, 22.1.0 and 22.2.0 |
+| `package-lock.json` | Hand-written in npm 10's lockfile v3 shape: two registry packages, a nested older left-pad, a workspace link and a git dependency |

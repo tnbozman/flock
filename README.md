@@ -22,10 +22,12 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 2 of the [roadmap](#roadmap). The gate serves **npm**: only approved
-> versions are visible, every tarball streams from upstream and is verified against its approved
-> hash, and upstream failures are 502, never an allow. Sign-in (Keycloak, Microsoft Entra ID, any
-> OpenID Connect provider) and the web app shell arrived in sprint 1.
+> **Status:** sprint 3 of the [roadmap](#roadmap). Developers ask for packages by handing flock
+> a lockfile; reviewers approve or reject the whole tree in the web app, and a rejection can name
+> an alternative. Decisions live in flock's database with an audit log and a read-only mirror to
+> [`flock-allowlist`](docs/allowlist-mirror.md). People make personal access tokens for npm on
+> their laptops. The gate serves **npm** (sprint 2); sign-in with Keycloak, Microsoft Entra ID or
+> any OpenID Connect provider arrived in sprint 1.
 
 ## The flock, in plain terms
 
@@ -136,7 +138,14 @@ npm run dev                                    # web app on :5173, API calls go 
 | `Flock.Modules.Gateway.Tests` | Hash verification that holds back the last bytes, integrity parsing |
 | `Flock.Host.Tests` `GatewayTests` | The provider contract through the real host: approved, unapproved, quarantined, tampered, lost and upstream-down |
 | `deploy/e2e/sign-in.sh` | Real sign-in against Keycloak and Postgres in containers, run by CI |
-| `deploy/e2e/npm-install.sh` | The real npm client installing through the gate, run by CI |
+| `Flock.Modules.{Catalogue,Intake,Review}.Tests` | Decisions and their audit log, lockfile requests, whole-tree review and four eyes |
+| `Flock.Host.Tests` `RequestAndReviewTests` | Sprint 3's demo: request, review and approve, then the same install passes; a rejection shows its alternative |
+| `Flock.Host.Tests` `MigrationTests` | The EF Core migrations match every module's model, for Postgres and SQL Server |
+| `web` (Vitest) review, requests, tokens | The review queue and its keys, sending a lockfile, tokens shown once |
+| `deploy/e2e/npm-install.sh` | The real npm client: request, review, then `npm ci` through the gate with a personal token, run by CI |
+
+Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh
+Postgres database built by the real migrations, as CI does. See [docs/migrations.md](docs/migrations.md).
 
 Each sprint's demo is added as a regression test and stays in the suite.
 

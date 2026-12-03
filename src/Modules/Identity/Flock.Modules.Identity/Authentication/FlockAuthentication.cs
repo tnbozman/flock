@@ -21,12 +21,14 @@ internal static partial class FlockAuthentication
 {
     public const string Scheme = "flock";
     public const string Unauthenticated = "flock-none";
+    public const string AccessToken = "flock-token";
 
     public static void AddFlockAuthentication(this IServiceCollection services, IdentityProviderRegistry registry)
     {
         var auth = services.AddAuthentication(Scheme);
         auth.AddPolicyScheme(Scheme, "flock", o => o.ForwardDefaultSelector = context => SelectScheme(context, registry));
         auth.AddScheme<AuthenticationSchemeOptions, UnauthenticatedHandler>(Unauthenticated, null);
+        auth.AddScheme<AuthenticationSchemeOptions, AccessTokenHandler>(AccessToken, null);
 
         foreach (var provider in registry.All)
         {
@@ -74,6 +76,11 @@ internal static partial class FlockAuthentication
         }
 
         var token = header["Bearer ".Length..].Trim();
+        if (token.StartsWith(Services.AccessTokenService.TokenPrefix, StringComparison.Ordinal))
+        {
+            return AccessToken;
+        }
+
         var handler = new JsonWebTokenHandler();
         if (!handler.CanReadToken(token))
         {
@@ -112,6 +119,42 @@ internal sealed class UnauthenticatedHandler(
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.WWWAuthenticate = "Bearer";
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Signs in with a personal access token. The token's owner gets <c>flock.reader</c> and nothing
+/// else, whatever roles they hold: a token installs packages and reads status, never decides.
+/// </summary>
+internal sealed class AccessTokenHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    Services.IAccessTokenService tokens) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : string.Empty;
+        if (await tokens.ValidateAsync(token, Context.RequestAborted) is not { } owner)
+        {
+            return AuthenticateResult.Fail("The access token is unknown, revoked or expired.");
+        }
+
+        var identity = new ClaimsIdentity(Scheme.Name, "name", FlockClaimTypes.Role);
+        identity.AddClaim(new Claim("name", owner.Name));
+        identity.AddClaim(new Claim(FlockClaimTypes.Provider, owner.Provider));
+        identity.AddClaim(new Claim(FlockClaimTypes.Subject, owner.Subject));
+        identity.AddClaim(new Claim(FlockClaimTypes.AccessToken, owner.TokenId.ToString()));
+        identity.AddClaim(new Claim(FlockClaimTypes.Role, FlockRoles.Reader));
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
         return Task.CompletedTask;
     }
 }

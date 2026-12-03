@@ -2,6 +2,8 @@ using Flock.BuildingBlocks.Modules;
 using Flock.Modules.Catalogue;
 using Flock.Modules.Gateway;
 using Flock.Modules.Identity;
+using Flock.Modules.Intake;
+using Flock.Modules.Review;
 using Flock.Providers.Npm;
 
 namespace Flock.Host;
@@ -16,6 +18,8 @@ public static class ModuleCatalog
     [
         new IdentityModule(),
         new CatalogueModule(),
+        new IntakeModule(),
+        new ReviewModule(),
         new GatewayModule(),
     ];
 }

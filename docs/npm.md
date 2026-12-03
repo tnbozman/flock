@@ -6,14 +6,38 @@ direct download of an unapproved version is refused with the reason.
 
 ## Developers
 
+Make a personal access token in flock (**Access tokens** in the web app, or
+`POST /api/v1/tokens`), then:
+
 ```sh
 npm config set registry https://flock.example.com/npm/
-npm config set //flock.example.com/npm/:_authToken "<token>"
+npm config set //flock.example.com/npm/:_authToken "flock_..."
 ```
 
-The token is an access token from your identity provider for flock's API audience, for someone
-with any flock role. Long-lived personal tokens for laptops are on the roadmap; for now, tokens
-come from your identity provider.
+A personal token starts with `flock_`, can only read (install what's in the flock), lasts 1 to
+90 days, and can be revoked at any time. flock stores only its SHA-256 hash, so the value is shown
+once. Every token a person has is revoked when they sign in to flock without a flock role.
+An access token from your identity provider for flock's API audience works too.
+
+## Asking for packages
+
+Packages join the flock a whole tree at a time, from a lockfile. Make the lockfile against the
+public registry, so flock can see the versions it doesn't have yet:
+
+```sh
+npm install --package-lock-only --registry=https://registry.npmjs.org
+```
+
+Then send `package-lock.json` from **Requests** in the web app (lockfile version 2 or 3, from
+npm 7 or later). flock reads the whole tree, checks every new version's hash upstream, and shows
+what's already in the flock, what needs a reviewer, and what can't come in (quarantined, missing
+upstream, or served with different bytes from the lockfile's). Links, Git and other non-registry
+dependencies are listed and left out.
+
+A reviewer approves or rejects the tree as a whole. Once it's approved, the same `npm ci` works
+through flock: npm rewrites the lockfile's `registry.npmjs.org` addresses to the configured
+registry. A rejection carries its reason, and often an alternative, which `npm` users see when a
+download is refused and anyone can see with the status check on the Overview page.
 
 ## CI pipelines
 

@@ -39,23 +39,7 @@ public sealed class NpmProvider(IHttpClientFactory clients, IOptions<NpmProvider
     {
         // A version document is cut from the full packument, so one code path filters both.
         var abbreviated = request.Version is null && context.Accept?.Contains(Abbreviated, StringComparison.OrdinalIgnoreCase) == true;
-        using var message = new HttpRequestMessage(HttpMethod.Get, NpmRequestParser.ForUrl(request.Name));
-        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(abbreviated ? Abbreviated : "application/json"));
-
-        JsonObject packument;
-        using (var response = await SendAsync(message, request.Name, cancellationToken))
-        {
-            try
-            {
-                var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                packument = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken) as JsonObject
-                    ?? throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {request.Name} isn't a JSON object.");
-            }
-            catch (JsonException ex)
-            {
-                throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {request.Name} isn't valid JSON.", ex);
-            }
-        }
+        var packument = await FetchPackumentAsync(request.Name, abbreviated, cancellationToken);
 
         var filtered = NpmMetadataFilter.Filter(packument, approved, context.BaseUrl);
         JsonNode body = filtered.Document;
@@ -70,6 +54,45 @@ public sealed class NpmProvider(IHttpClientFactory clients, IOptions<NpmProvider
             abbreviated ? Abbreviated : "application/json",
             filtered.MissingUpstream,
             filtered.Mismatched);
+    }
+
+    public Lockfile ReadLockfile(string content) => NpmLockfileReader.Read(content);
+
+    public async Task<IReadOnlyDictionary<string, Integrity?>> GetUpstreamIntegritiesAsync(
+        string name,
+        IReadOnlyCollection<string> versions,
+        CancellationToken cancellationToken)
+    {
+        var packument = await FetchPackumentAsync(name, abbreviated: true, cancellationToken);
+        var upstream = packument["versions"] as JsonObject
+            ?? throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {name} has no versions.");
+        var hashes = new Dictionary<string, Integrity?>(StringComparer.Ordinal);
+        foreach (var version in versions)
+        {
+            hashes[version] = upstream[version]?["dist"]?["integrity"] is JsonValue integrity && integrity.TryGetValue<string>(out var value)
+                ? Integrity.Strongest(value)
+                : null;
+        }
+
+        return hashes;
+    }
+
+    private async Task<JsonObject> FetchPackumentAsync(string name, bool abbreviated, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Get, NpmRequestParser.ForUrl(name));
+        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(abbreviated ? Abbreviated : "application/json"));
+
+        using var response = await SendAsync(message, name, cancellationToken);
+        try
+        {
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken) as JsonObject
+                ?? throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {name} isn't a JSON object.");
+        }
+        catch (JsonException ex)
+        {
+            throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's answer for {name} isn't valid JSON.", ex);
+        }
     }
 
     public async Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken)

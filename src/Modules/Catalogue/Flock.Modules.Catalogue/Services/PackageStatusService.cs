@@ -1,7 +1,9 @@
+using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Packages;
 using Flock.BuildingBlocks.Results;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
+using Flock.Modules.Intake.Contracts;
 
 namespace Flock.Modules.Catalogue.Services;
 
@@ -12,11 +14,14 @@ public interface IPackageStatusService
 
     /// <summary>The versions of a package that may be installed, with their approved hashes.</summary>
     Task<IReadOnlyList<ApprovedVersion>> GetApprovedVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken);
+
+    /// <summary>The state of many versions at once, for checking a whole tree.</summary>
+    Task<IReadOnlyList<VersionState>> GetStatesAsync(IReadOnlyList<PackageKey> packages, CancellationToken cancellationToken);
 }
 
-internal sealed class PackageStatusService(IPackageVersionRepository repository) : IPackageStatusService
+internal sealed class PackageStatusService(IPackageVersionRepository repository, ISender sender) : IPackageStatusService
 {
-    public static readonly Error InvalidPurl = new("catalogue.invalid-purl", "The purl must look like pkg:<type>/<name>@<version>.");
+    public static readonly Error InvalidPurl = new(CatalogueErrors.InvalidPurl, "The purl must look like pkg:<type>/<name>@<version>.");
 
     public async Task<Result<PackageStatus>> GetStatusAsync(string purl, CancellationToken cancellationToken)
     {
@@ -25,10 +30,44 @@ internal sealed class PackageStatusService(IPackageVersionRepository repository)
             return InvalidPurl;
         }
 
-        var record = await repository.FindAsync(parsed.Type, parsed.FullName, parsed.Version, cancellationToken);
-        return record is null
+        var versions = await repository.ListVersionsAsync(parsed.Type, parsed.FullName, cancellationToken);
+        var record = versions.SingleOrDefault(v => v.Version == parsed.Version);
+
+        var heldBack = versions
+            .Where(v => v.State != PackageState.Approved && VersionOrder.Instance.Compare(v.Version, parsed.Version) > 0)
+            .OrderByDescending(v => v.Version, VersionOrder.Instance)
+            .Select(v => new HeldBackVersion(v.Version, v.State))
+            .ToList();
+
+        var alternatives = new List<string>();
+        if (!string.IsNullOrWhiteSpace(record?.Alternative))
+        {
+            alternatives.Add(record.Alternative);
+        }
+
+        if (record?.State != PackageState.Approved)
+        {
+            alternatives.AddRange(versions
+                .Where(v => v.State == PackageState.Approved && v.Integrity is not null)
+                .OrderByDescending(v => v.Version, VersionOrder.Instance)
+                .Select(v => PackageUrl.Create(parsed.Type, parsed.FullName, v.Version).ToString()));
+        }
+
+        Guid? pending = record?.State is null or PackageState.Unknown or PackageState.Rejected
+            ? await sender.SendAsync(new FindPendingRequest(parsed.Type, parsed.FullName, parsed.Version), cancellationToken)
+            : null;
+
+        var status = record is null
             ? new PackageStatus(parsed.ToString(), PackageState.Unknown, "flock has no record of this version yet.")
             : new PackageStatus(parsed.ToString(), record.State, record.Reason);
+
+        return status with
+        {
+            NewerVersionsHeldBack = heldBack,
+            Alternatives = alternatives,
+            PendingRequestId = pending,
+            Decision = record?.DecidedByName is { } by ? new DecisionInfo(by, record.UpdatedAt, record.RequestId) : null,
+        };
     }
 
     public async Task<IReadOnlyList<ApprovedVersion>> GetApprovedVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken) =>
@@ -36,4 +75,22 @@ internal sealed class PackageStatusService(IPackageVersionRepository repository)
             .Select(r => new ApprovedVersion(r.Version, r.Integrity!))
             .OrderBy(v => v.Version, StringComparer.Ordinal)
             .ToList();
+
+    public async Task<IReadOnlyList<VersionState>> GetStatesAsync(IReadOnlyList<PackageKey> packages, CancellationToken cancellationToken)
+    {
+        var states = new List<VersionState>(packages.Count);
+        foreach (var ecosystem in packages.GroupBy(p => p.Ecosystem.ToLowerInvariant()))
+        {
+            var known = (await repository.FindManyAsync(ecosystem.Key, [.. ecosystem.Select(p => p.Name)], cancellationToken))
+                .ToDictionary(r => (r.Name, r.Version));
+            foreach (var package in ecosystem)
+            {
+                states.Add(known.TryGetValue((package.Name, package.Version), out var r)
+                    ? new VersionState(package, r.State, r.Reason, r.Integrity, r.Alternative)
+                    : new VersionState(package, PackageState.Unknown, null, null, null));
+            }
+        }
+
+        return states;
+    }
 }

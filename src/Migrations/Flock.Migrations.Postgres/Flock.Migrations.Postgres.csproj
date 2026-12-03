@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Postgres migrations of every module. Generated code: see docs/migrations.md. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1062;CA1515;CA1707;CA1812;CA1861;IDE0005;IDE0161;IDE0300</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Catalogue\Flock.Modules.Catalogue\Flock.Modules.Catalogue.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\Flock.Modules.Identity\Flock.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\Intake\Flock.Modules.Intake\Flock.Modules.Intake.csproj" />
+    <ProjectReference Include="..\..\Modules\Review\Flock.Modules.Review\Flock.Modules.Review.csproj" />
+  </ItemGroup>
+
+</Project>

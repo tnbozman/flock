@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import RequestsView from './RequestsView.vue'
+import { useAuth } from '../auth/useAuth'
+import { fakeFetch, problem, render } from '../testing/fakeFetch'
+import { detail, summary } from '../testing/samples'
+
+const lockfile = JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: { 'left-pad': '^1.3.0' } } } })
+
+function signIn(roles: string[]) {
+  useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles: roles as never, warnings: [] }
+}
+
+describe('requests', () => {
+  beforeEach(() => signIn(['flock.requester']))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useAuth().profile.value = null
+  })
+
+  it("lists the person's own requests", async () => {
+    fakeFetch({ 'GET /api/v1/requests?mine=true': [summary()] })
+    const { wrapper } = await render(RequestsView)
+
+    expect(wrapper.find('[data-test=requests]').text()).toContain('payments-web')
+    expect(wrapper.find('[data-test=requests]').text()).toContain('Waiting for review')
+    wrapper.unmount()
+  })
+
+  it('sends a lockfile for review and opens the request', async () => {
+    const created = detail()
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [], 'POST /api/v1/requests': created })
+    const { wrapper, router } = await render(RequestsView)
+
+    await wrapper.find('#project').setValue('payments-web')
+    await wrapper.find('#justification').setValue('Pads the receipts.')
+    await wrapper.find('#lockfile-text').setValue(lockfile)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      ecosystem: 'npm',
+      project: 'payments-web',
+      justification: 'Pads the receipts.',
+      lockfile,
+    })
+    expect(router.currentRoute.value.path).toBe(`/requests/${created.summary.id}`)
+    wrapper.unmount()
+  })
+
+  it('asks for everything before sending', async () => {
+    const calls = fakeFetch({ 'GET /api/v1/requests?mine=true': [] })
+    const { wrapper } = await render(RequestsView)
+
+    await wrapper.find('form').trigger('submit')
+
+    expect(wrapper.find('[data-test=problem]').text()).toContain('package-lock.json')
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('shows why flock turned the lockfile away', async () => {
+    fakeFetch({
+      'GET /api/v1/requests?mine=true': [],
+      'POST /api/v1/requests': problem(400, 'Request not accepted', 'This is a lockfile v1. Use npm 7 or later.'),
+    })
+    const { wrapper } = await render(RequestsView)
+
+    await wrapper.find('#project').setValue('old-app')
+    await wrapper.find('#justification').setValue('Legacy.')
+    await wrapper.find('#lockfile-text').setValue('{}')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test=problem]').text()).toContain('npm 7')
+    wrapper.unmount()
+  })
+
+  it('hides the form from reviewers who are not requesters', async () => {
+    signIn(['flock.reviewer'])
+    fakeFetch({ 'GET /api/v1/requests?mine=true': [] })
+    const { wrapper } = await render(RequestsView)
+
+    expect(wrapper.find('form').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})

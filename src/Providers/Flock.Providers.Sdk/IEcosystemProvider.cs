@@ -29,6 +29,24 @@ public interface IEcosystemProvider
     /// <summary>Opens the artifact upstream, streaming. The gate verifies its hash while copying.</summary>
     /// <exception cref="UpstreamException">The upstream registry failed or doesn't have the artifact.</exception>
     Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the ecosystem's lockfile (for npm, <c>package-lock.json</c>) into the full tree it pins,
+    /// transitive dependencies included. Nothing is fetched.
+    /// </summary>
+    /// <exception cref="InvalidLockfileException">The content isn't a lockfile this provider reads.</exception>
+    Lockfile ReadLockfile(string content);
+
+    /// <summary>
+    /// Asks upstream for the hash it publishes for each of <paramref name="versions"/> of one
+    /// package. A version upstream doesn't have maps to null. Used at intake, so what a reviewer
+    /// approves is what upstream serves, not just what a lockfile claims.
+    /// </summary>
+    /// <exception cref="UpstreamException">The upstream registry failed, or doesn't know the package at all.</exception>
+    Task<IReadOnlyDictionary<string, Integrity?>> GetUpstreamIntegritiesAsync(
+        string name,
+        IReadOnlyCollection<string> versions,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>What a request to the gate is for.</summary>

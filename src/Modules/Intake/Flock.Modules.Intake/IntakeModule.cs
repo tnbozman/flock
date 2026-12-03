@@ -1,0 +1,33 @@
+using Flock.BuildingBlocks.Data;
+using Flock.BuildingBlocks.Mediator;
+using Flock.BuildingBlocks.Modules;
+using Flock.BuildingBlocks.Results;
+using Flock.Modules.Intake.Contracts;
+using Flock.Modules.Intake.Data;
+using Flock.Modules.Intake.Integration;
+using Flock.Modules.Intake.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Flock.Modules.Intake;
+
+/// <summary>
+/// Checking new arrivals: a developer uploads a lockfile, and Intake reads its whole tree, diffs
+/// it against the flock and checks every new version's hash upstream before a reviewer sees it.
+/// </summary>
+public sealed class IntakeModule : IModule
+{
+    public string Name => IntakeDbContext.Schema;
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<IntakeDbContext>(IntakeDbContext.Schema);
+        services.AddScoped<IRequestRepository, RequestRepository>();
+        services.AddScoped<IRequestService, RequestService>();
+        services.AddRequestHandler<GetRequest, RequestDetail?, GetRequestHandler>();
+        services.AddRequestHandler<ListRequests, IReadOnlyList<RequestSummary>, ListRequestsHandler>();
+        services.AddRequestHandler<FindPendingRequest, Guid?, FindPendingRequestHandler>();
+        services.AddRequestHandler<CloseRequest, Result<RequestDetail>, CloseRequestHandler>();
+        services.AddRequestHandler<ReopenRequest, bool, ReopenRequestHandler>();
+    }
+}

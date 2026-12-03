@@ -1,0 +1,40 @@
+using Flock.Modules.Catalogue.Data;
+using Flock.Modules.Identity.Data;
+using Flock.Modules.Intake.Data;
+using Flock.Modules.Review.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Flock.Migrations.Postgres;
+
+/// <summary>Lets <c>dotnet ef</c> build each module's context for Postgres, with no database needed.</summary>
+public static class DesignTimeFactories
+{
+    internal static DbContextOptions<T> Options<T>(string schema)
+        where T : DbContext
+    {
+        var options = new DbContextOptionsBuilder<T>();
+        options.UseNpgsql("Host=localhost", o => o.MigrationsHistoryTable("__ef_migrations", schema).MigrationsAssembly(typeof(DesignTimeFactories).Assembly.GetName().Name));
+        return options.Options;
+    }
+}
+
+public sealed class CatalogueFactory : IDesignTimeDbContextFactory<CatalogueDbContext>
+{
+    public CatalogueDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<CatalogueDbContext>(CatalogueDbContext.Schema));
+}
+
+public sealed class IdentityFactory : IDesignTimeDbContextFactory<IdentityDbContext>
+{
+    public IdentityDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<IdentityDbContext>(IdentityDbContext.Schema));
+}
+
+public sealed class IntakeFactory : IDesignTimeDbContextFactory<IntakeDbContext>
+{
+    public IntakeDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<IntakeDbContext>(IntakeDbContext.Schema));
+}
+
+public sealed class ReviewFactory : IDesignTimeDbContextFactory<ReviewDbContext>
+{
+    public ReviewDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<ReviewDbContext>(ReviewDbContext.Schema));
+}

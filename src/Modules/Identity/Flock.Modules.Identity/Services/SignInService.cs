@@ -28,6 +28,9 @@ public sealed record SignedInPerson(
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Warnings)
 {
+    /// <summary>True when the person is using a personal access token rather than a sign-in.</summary>
+    public bool ViaAccessToken { get; init; }
+
     public static SignedInPerson From(ClaimsPrincipal principal)
     {
         var provider = principal.FindFirst(FlockClaimTypes.Provider)?.Value
@@ -39,7 +42,10 @@ public sealed record SignedInPerson(
             principal.First("email", "preferred_username", "upn"),
             principal.DisplayNameOr(subject),
             principal.FindAll(FlockClaimTypes.Role).Select(c => c.Value).ToList(),
-            principal.FindAll(FlockClaimTypes.Warning).Select(c => c.Value).ToList());
+            principal.FindAll(FlockClaimTypes.Warning).Select(c => c.Value).ToList())
+        {
+            ViaAccessToken = principal.HasClaim(c => c.Type == FlockClaimTypes.AccessToken),
+        };
     }
 }
 
@@ -54,6 +60,7 @@ public interface ISignInService
 internal sealed partial class SignInService(
     IdentityProviderRegistry registry,
     IUserRepository users,
+    IAccessTokenRepository tokens,
     IEventPublisher events,
     TimeProvider clock,
     ILogger<SignInService> logger) : ISignInService
@@ -76,9 +83,19 @@ internal sealed partial class SignInService(
             await events.PublishAsync(EventSource, new UserRegistered(user.Id, person.Provider, person.DisplayName), cancellationToken);
         }
 
+        // Tokens stand in for a sign-in; someone the provider no longer gives a role loses them.
+        if (person.Roles.Count == 0 && !person.ViaAccessToken
+            && await tokens.RevokeAllAsync(person.Provider, person.Subject, clock.GetUtcNow(), cancellationToken) is > 0 and var revoked)
+        {
+            LogTokensRevoked(logger, revoked, person.Provider, person.Subject);
+        }
+
         return new UserProfile(user.Id, user.DisplayName, user.Email, user.Provider, person.Roles, person.Warnings);
     }
 
     [LoggerMessage(EventId = 4001, Level = LogLevel.Information, Message = "Registered user {UserId} on first sign-in from {Provider}")]
     private static partial void LogRegistered(ILogger logger, Guid userId, string provider);
+
+    [LoggerMessage(EventId = 4007, Level = LogLevel.Warning, Message = "Revoked {Count} access tokens of {Provider}:{Subject}, who no longer has a flock role")]
+    private static partial void LogTokensRevoked(ILogger logger, int count, string provider, string subject);
 }

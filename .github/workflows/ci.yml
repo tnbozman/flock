@@ -11,6 +11,16 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: flock
+          POSTGRES_PASSWORD: flock
+          POSTGRES_DB: flock
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U flock" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -23,6 +33,10 @@ jobs:
         run: dotnet build Flock.slnx -c Release --no-restore
       - name: test (unit, integration, architecture, regression)
         run: dotnet test Flock.slnx -c Release --no-build --logger "trx" --collect "XPlat Code Coverage" --results-directory TestResults
+      - name: host tests against Postgres, with the real migrations
+        env:
+          FLOCK_TEST_POSTGRES: Host=localhost;Port=5432;Database=flock;Username=flock;Password=flock
+        run: dotnet test tests/Flock.Host.Tests -c Release --no-build --logger "trx;LogFilePrefix=postgres" --results-directory TestResults
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,7 +75,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: npm install through the gate
+      - name: request, review and npm ci through the gate
         run: deploy/e2e/npm-install.sh
       - name: logs
         if: always()

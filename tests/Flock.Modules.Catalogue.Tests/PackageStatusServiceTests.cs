@@ -1,30 +1,15 @@
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Catalogue.Services;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
+using Flock.Modules.Intake.Contracts;
 
 namespace Flock.Modules.Catalogue.Tests;
 
-public sealed class PackageStatusServiceTests : IAsyncLifetime
+public sealed class PackageStatusServiceTests : CatalogueDatabase
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
-    private CatalogueDbContext _db = null!;
+    private readonly FakeSender _sender = new();
 
-    public async Task InitializeAsync()
-    {
-        await _connection.OpenAsync();
-        _db = new CatalogueDbContext(new DbContextOptionsBuilder<CatalogueDbContext>().UseSqlite(_connection).Options);
-        await _db.Database.EnsureCreatedAsync();
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _db.DisposeAsync();
-        await _connection.DisposeAsync();
-    }
-
-    private PackageStatusService Service() => new(new PackageVersionRepository(_db));
+    private PackageStatusService Service() => new(new PackageVersionRepository(Db), _sender);
 
     [Fact]
     public async Task Unknown_versions_are_reported_as_unknown()
@@ -38,7 +23,7 @@ public sealed class PackageStatusServiceTests : IAsyncLifetime
     [Fact]
     public async Task Known_versions_report_their_state_and_reason()
     {
-        _db.PackageVersions.Add(new PackageVersionRecord
+        Db.PackageVersions.Add(new PackageVersionRecord
         {
             Ecosystem = "npm",
             Name = "@types/node",
@@ -47,7 +32,7 @@ public sealed class PackageStatusServiceTests : IAsyncLifetime
             Reason = "GHSA-xxxx affects this version.",
             UpdatedAt = DateTimeOffset.UnixEpoch,
         });
-        await _db.SaveChangesAsync();
+        await Db.SaveChangesAsync();
 
         var result = await Service().GetStatusAsync("pkg:npm/%40types/node@22.0.0", CancellationToken.None);
 
@@ -78,18 +63,80 @@ public sealed class PackageStatusServiceTests : IAsyncLifetime
             Integrity = integrity,
             UpdatedAt = DateTimeOffset.UnixEpoch,
         };
-        _db.PackageVersions.AddRange(
+        Db.PackageVersions.AddRange(
             Version("1.3.0", PackageState.Approved),
             Version("1.2.0", PackageState.Approved),
             Version("1.1.0", PackageState.Approved, integrity: null),
             Version("1.1.3", PackageState.Quarantined),
             Version("1.0.0", PackageState.MissingUpstream),
             Version("0.0.1", PackageState.Rejected));
-        await _db.SaveChangesAsync();
+        await Db.SaveChangesAsync();
 
         var approved = await Service().GetApprovedVersionsAsync("npm", "left-pad", CancellationToken.None);
 
         Assert.Equal(["1.2.0", "1.3.0"], approved.Select(v => v.Version));
         Assert.Empty(await Service().GetApprovedVersionsAsync("npm", "right-pad", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_rejection_offers_its_alternative_first_then_approved_versions_newest_first()
+    {
+        await SeedAsync("left-pad", "1.1.0", PackageState.Approved);
+        await SeedAsync("left-pad", "1.10.0", PackageState.Approved);
+        await SeedAsync("left-pad", "1.9.0", PackageState.Approved, integrity: null);
+        await SeedAsync("left-pad", "2.0.0", PackageState.Rejected, reason: "Breaks IE11", alternative: "pkg:npm/string.prototype.padstart@3.1.6");
+
+        var status = (await Service().GetStatusAsync("pkg:npm/left-pad@2.0.0", CancellationToken.None)).Value!;
+
+        Assert.Equal(PackageState.Rejected, status.State);
+        Assert.Equal("Breaks IE11", status.Reason);
+        Assert.Equal(["pkg:npm/string.prototype.padstart@3.1.6", "pkg:npm/left-pad@1.10.0", "pkg:npm/left-pad@1.1.0"], status.Alternatives);
+    }
+
+    [Fact]
+    public async Task Newer_versions_that_cannot_be_installed_are_shown_as_held_back()
+    {
+        await SeedAsync("left-pad", "1.3.0", PackageState.Approved);
+        await SeedAsync("left-pad", "1.4.0", PackageState.Quarantined);
+        await SeedAsync("left-pad", "1.10.0", PackageState.Rejected);
+        await SeedAsync("left-pad", "1.12.0", PackageState.Approved);
+        await SeedAsync("left-pad", "1.0.0", PackageState.Rejected);
+
+        var status = (await Service().GetStatusAsync("pkg:npm/left-pad@1.3.0", CancellationToken.None)).Value!;
+
+        Assert.Equal([new HeldBackVersion("1.10.0", PackageState.Rejected), new HeldBackVersion("1.4.0", PackageState.Quarantined)], status.NewerVersionsHeldBack);
+    }
+
+    [Fact]
+    public async Task An_open_request_for_the_version_is_shown()
+    {
+        var request = Guid.NewGuid();
+        _sender.Answer<FindPendingRequest, Guid?>(r => r is { Ecosystem: "npm", Name: "chart-wizard", Version: "3.2.0" } ? request : null);
+
+        var status = (await Service().GetStatusAsync("pkg:npm/chart-wizard@3.2.0", CancellationToken.None)).Value!;
+
+        Assert.Equal(PackageState.Unknown, status.State);
+        Assert.Equal(request, status.PendingRequestId);
+    }
+
+    [Fact]
+    public async Task Who_decided_and_when_is_shown()
+    {
+        Db.PackageVersions.Add(new PackageVersionRecord
+        {
+            Ecosystem = "npm",
+            Name = "left-pad",
+            Version = "1.3.0",
+            State = PackageState.Approved,
+            DecidedByName = "Shepherd",
+            DecidedById = "keycloak:shepherd",
+            RequestId = Guid.Empty,
+            UpdatedAt = new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero),
+        });
+        await Db.SaveChangesAsync();
+
+        var status = (await Service().GetStatusAsync("pkg:npm/left-pad@1.3.0", CancellationToken.None)).Value!;
+
+        Assert.Equal(new DecisionInfo("Shepherd", new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero), Guid.Empty), status.Decision);
     }
 }

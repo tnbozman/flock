@@ -8,10 +8,13 @@ import { ApiError } from '../api/client'
 import type { PackageStatus } from '../api/types'
 import { api, useAuth } from '../auth/useAuth'
 import { looksLikePurl, packageStates } from '../packageStates'
+import { ago } from '../requests'
 
 const auth = useAuth()
 const firstName = computed(() => auth.profile.value?.displayName.split(/\s+/)[0] ?? '')
 const overage = computed(() => auth.profile.value?.warnings.includes('identity.groups-overage') ?? false)
+
+const canRequest = computed(() => auth.roles.value.includes('flock.requester'))
 
 const purl = ref('')
 const checking = ref(false)
@@ -81,6 +84,36 @@ async function check() {
         <span class="font-mono text-sm">{{ result.purl }}</span>
         <span class="text-sm text-surface-500">{{ packageStates[result.state].story }}</span>
         <p v-if="result.reason" class="w-full text-sm text-surface-600 dark:text-surface-300">{{ result.reason }}</p>
+        <p v-if="result.decision" class="w-full text-xs text-surface-500" data-test="decision">
+          Decided by {{ result.decision.by }} {{ ago(result.decision.at) }}<RouterLink
+            v-if="result.decision.requestId"
+            :to="`/requests/${result.decision.requestId}`"
+            class="ml-1 underline"
+            >on this request</RouterLink
+          >
+        </p>
+        <div v-if="result.alternatives.length" class="w-full text-sm" data-test="alternatives">
+          Use instead:
+          <button
+            v-for="alternative in result.alternatives"
+            :key="alternative"
+            type="button"
+            class="ml-2 font-mono text-primary-700 underline dark:text-primary-300"
+            @click="purl = alternative; check()"
+          >
+            {{ alternative }}
+          </button>
+        </div>
+        <p v-if="result.newerVersionsHeldBack.length" class="w-full text-sm text-surface-600 dark:text-surface-300" data-test="held-back">
+          Newer versions held back:
+          <span v-for="held in result.newerVersionsHeldBack" :key="held.version" class="ml-1 font-mono">{{ held.version }} ({{ packageStates[held.state].label.toLowerCase() }})</span>
+        </p>
+        <p v-if="result.pendingRequestId" class="w-full text-sm" data-test="pending">
+          <RouterLink :to="`/requests/${result.pendingRequestId}`" class="underline">A request for it is waiting for review.</RouterLink>
+        </p>
+        <p v-else-if="result.state === 'Unknown' && canRequest" class="w-full text-sm">
+          <RouterLink to="/requests" class="underline">Ask for it with your project's lockfile.</RouterLink>
+        </p>
       </div>
     </section>
 
