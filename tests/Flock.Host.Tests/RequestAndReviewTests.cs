@@ -40,7 +40,7 @@ public sealed class RequestAndReviewTests : IAsyncLifetime
     {
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(expected == response.StatusCode, $"expected {expected}, got {response.StatusCode}: {body}");
-        return JsonDocument.Parse(body).RootElement.Clone();
+        return JsonElement.Parse(body);
     }
 
     [Fact]
