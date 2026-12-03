@@ -19,6 +19,8 @@ to what each role needs.
 | `pypi.spec.ts` | developer, team lead | A hashed requirements.txt becomes a request; approval notifies the developer; pip-style downloads with a token as the Basic password see only approved releases, verified |
 | `watch-and-head-count.spec.ts` | developer, team lead, cyber lead, admin, everyone | A quarantine notifies the developer and cyber leads (and not admins); an admin's head count finds a yanked release and the developer and team leads are told; only cyber leads and admins may count |
 | `roles-and-access.spec.ts` | admin, super admin, reader, everyone | Access denied for the wrong role, in the browser and the API; settings and keys and vaults for admins and super admins; a reader sees but doesn't ask |
+| `provisioning.spec.ts` | super admin, admin, the identity provider | A provisioning token made in Keys and vaults lets an Entra-shaped SCIM client send a group, which appears as a team in Settings with a working team token; someone deactivated leaves it; the token opens SCIM only, and revoking it shuts SCIM |
+| `settings.spec.ts` | admin, developer, team lead | Turning green auto-approval off in Settings makes a clean tree wait for a team lead. It changes a flock-wide setting, so it runs in its own Playwright project after every other journey, and puts the setting back |
 
 ## Running them
 
@@ -62,7 +64,7 @@ needs and files the advisories it needs through its control API, so nothing depe
 internet, and a "critical advisory" is exactly as critical as the test says. It builds real tarballs
 with real hashes, so flock's hash checks run as they do in production.
 
-**Isolation.** Tests run in parallel against one stack. Each makes names nobody else uses
+**Isolation.** Tests run in parallel against one stack. The SCIM journeys provision made-up people, never the realm's test people, so no team changes who decides anyone else's requests. A journey that changes a flock-wide setting goes in `settings.spec.ts`, which runs alone at the end. Each makes names nobody else uses
 (`uniqueName`, `seed.project`), and only ever looks for its own: the review queue is shared, so a
 page object picks a request by its project name, never "the first one".
 

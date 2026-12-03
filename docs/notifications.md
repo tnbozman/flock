@@ -9,17 +9,18 @@ and a notification that can't be sent never fails the change that caused it.
 
 | Event | Notified |
 | --- | --- |
-| A version is quarantined (a severe advisory, from a scan or the hourly watch) | The developers whose requests brought it in, and cyber leads |
-| A version is a lost sheep (deleted or yanked upstream) | The developers whose requests brought it in, and team leads |
-| A request waits for review (amber or red) | Team leads; red also cyber leads, who must assess it first |
+| A version is quarantined (a severe advisory, from a scan or the hourly watch) | The developers whose requests brought it in, everyone in their teams, and cyber leads |
+| A version is a lost sheep (deleted or yanked upstream) | The developers whose requests brought it in, everyone in their teams, and those teams' leads |
+| A request waits for review (amber or red) | Its team's leads (any team lead when it has no team); red also cyber leads, who must assess it first |
 | A request is approved or rejected | The developer who asked |
 | Upstream serves different bytes from an approved version's | Cyber leads |
 | The watch can't read the advisory feeds | Cyber leads, once when it starts failing |
 
 A notification to a role reaches everyone who holds it, and each person marks it read for
 themselves. The same notification about the same thing isn't repeated within
-`Notifications:RepeatWindow` (a day). Teams arrive in sprint 7; until then "its team" is the people
-whose requests brought a version in.
+`Notifications:RepeatWindow` (a day). A notification to a team reaches whoever is in it when they
+look, so someone who joins a team sees what it is still dealing with, and someone who leaves stops
+seeing it. Teams come from your identity provider ([provisioning.md](provisioning.md)).
 
 ## Webhooks
 
