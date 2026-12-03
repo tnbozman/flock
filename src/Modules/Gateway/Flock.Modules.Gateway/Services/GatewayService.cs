@@ -205,7 +205,7 @@ internal sealed partial class GatewayService(
         };
     }
 
-    internal static string Purl(string ecosystem, string name, string version) =>
+    internal static string Purl(string ecosystem, string name, string? version) =>
         PackageUrl.Create(ecosystem, name, version).ToString();
 
     [LoggerMessage(EventId = 3001, Level = LogLevel.Information, Message = "Refused {Ecosystem} metadata for {Package}: not in the flock")]

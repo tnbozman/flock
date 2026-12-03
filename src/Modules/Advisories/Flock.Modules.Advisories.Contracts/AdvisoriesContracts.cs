@@ -103,3 +103,14 @@ public sealed record FlockScanned(int Checked, int Affected, int Quarantined, st
 
     public string Subject => "flock";
 }
+
+/// <summary>
+/// The hourly watch couldn't scan the flock because a feed didn't answer. Raised once when the watch
+/// starts failing, not every hour; <see cref="FlockScanned"/> follows once it recovers.
+/// </summary>
+public sealed record WatchFailed(string Reason, DateTimeOffset Since) : IIntegrationEvent
+{
+    public static string EventType => "flock.advisories.watch-failed.v1";
+
+    public string Subject => "flock";
+}

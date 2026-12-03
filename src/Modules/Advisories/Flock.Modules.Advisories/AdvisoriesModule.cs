@@ -35,6 +35,8 @@ public sealed class AdvisoriesModule : IModule
         services.AddScoped<IAssessmentRepository, AssessmentRepository>();
         services.AddScoped<IAdvisoryService, AdvisoryService>();
         services.AddScoped<IAssessmentService, AssessmentService>();
+        services.AddSingleton<IFlockWatch, FlockWatch>();
+        services.AddHostedService<FlockWatchWorker>();
         services.AddRequestHandler<FindAdvisories, Result<IReadOnlyList<VersionAdvisories>>, FindAdvisoriesHandler>();
     }
 
