@@ -215,7 +215,21 @@ public sealed record RequestSubmitted(Guid RequestId, string Ecosystem, string P
     public static string EventType => "flock.intake.request-submitted.v1";
 
     public string Subject => RequestId.ToString();
+
+    /// <summary>
+    /// The versions to review, with the tier and signal codes the vet check gave each. Insights replays
+    /// proposed review rules against them. Empty from senders before sprint 10.
+    /// </summary>
+    public IReadOnlyList<SubmittedItem> Items { get; init; } = [];
 }
+
+/// <summary>One version on a request that needs a decision, as the vet check saw it on arrival.</summary>
+/// <param name="Name">The package's name.</param>
+/// <param name="Version">The version.</param>
+/// <param name="Tier">The tier the vet check gave it.</param>
+/// <param name="Signals">The codes of the signals behind the tier, such as <c>install-scripts</c> or <c>advisory.severe</c>.</param>
+/// <param name="Direct">Whether the project asked for it, rather than one of its dependencies.</param>
+public sealed record SubmittedItem(string Name, string Version, Tier Tier, IReadOnlyList<string> Signals, bool Direct);
 
 /// <summary>
 /// A pending request was checked again, after a cyber lead's risk assessment or a quarantine

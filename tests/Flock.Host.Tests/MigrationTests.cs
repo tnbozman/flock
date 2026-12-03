@@ -14,9 +14,11 @@ public sealed class MigrationTests
     public static TheoryData<string, Type> Contexts()
     {
         var data = new TheoryData<string, Type>();
+        // Every module's context, and the event outbox's.
         foreach (var context in ModuleCatalog.All
                      .SelectMany(m => m.GetType().Assembly.GetTypes())
-                     .Where(t => typeof(DbContext).IsAssignableFrom(t) && !t.IsAbstract))
+                     .Where(t => typeof(DbContext).IsAssignableFrom(t) && !t.IsAbstract)
+                     .Append(typeof(Flock.BuildingBlocks.Events.EventsDbContext)))
         {
             data.Add("postgres", context);
             data.Add("sqlserver", context);

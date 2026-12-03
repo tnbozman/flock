@@ -2,9 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Flock.BuildingBlocks.Data;
+using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.Modules.Advisories.Services;
 using Flock.Modules.Catalogue.Contracts;
+using Flock.Modules.Review.Contracts;
 using Flock.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -114,6 +116,50 @@ public sealed class ReplicaTests : IAsyncLifetime
 
         Assert.True(await a.ServiceProvider.GetRequiredService<ISender>().SendAsync(new ClaimJob("gateway.head-count", TimeSpan.FromHours(20)), CancellationToken.None));
         Assert.False(await b.ServiceProvider.GetRequiredService<ISender>().SendAsync(new ClaimJob("gateway.head-count", TimeSpan.FromHours(20)), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task The_last_head_count_is_the_same_on_every_replica()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await Dev(_b).GetAsync(Path("/api/v1/head-count"))).StatusCode);
+        using var admin = _a.CreateClient(TestTokens.Keycloak("admin", "flock.admin"));
+        var counted = await Json(await admin.PostAsync(Path("/api/v1/head-count"), null), HttpStatusCode.OK);
+
+        var onB = await Json(await Dev(_b).GetAsync(Path("/api/v1/head-count")), HttpStatusCode.OK);
+        Assert.Equal(counted.GetProperty("finishedAt").GetDateTimeOffset(), onB.GetProperty("finishedAt").GetDateTimeOffset());
+        Assert.Equal("Keycloak admin", onB.GetProperty("by").GetString());
+    }
+
+    [Fact]
+    public async Task A_notification_whose_replica_died_mid_request_is_delivered_by_another_replica()
+    {
+        // Replica A wrote the event down, then died before delivering it: only the outbox row is left.
+        var requestId = Guid.NewGuid();
+        await using (var scope = _a.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+            var envelope = CloudEvent<TreeRejected>.Create("/flock/review", new TreeRejected(requestId, "npm", "Unmaintained", null, "Lead"), "corr-crash", TimeProvider.System);
+            db.Outbox.Add(new OutboxMessage
+            {
+                Id = Guid.NewGuid(),
+                EventId = envelope.Id,
+                Type = envelope.Type,
+                Handler = "Flock.Modules.Insights.Integration.InsightsRecorder",
+                Envelope = JsonSerializer.Serialize(envelope, OutboxJson.Options),
+                CreatedAtMs = DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeMilliseconds(),
+                DueAtMs = DateTimeOffset.UtcNow.AddMinutes(-4).ToUnixTimeMilliseconds(),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(1, await _b.Services.GetRequiredService<OutboxDispatcher>().DispatchDueAsync(CancellationToken.None));
+        Assert.Equal(0, await _a.Services.GetRequiredService<OutboxDispatcher>().DispatchDueAsync(CancellationToken.None));
+
+        using var auditor = _a.CreateClient(TestTokens.Keycloak("admin", "flock.admin"));
+        var audit = await Json(await auditor.GetAsync(Path($"/api/v1/insights/audit?subject={requestId}")), HttpStatusCode.OK);
+        var entry = Assert.Single(audit.GetProperty("entries").EnumerateArray());
+        Assert.Equal("flock.review.tree-rejected.v1", entry.GetProperty("type").GetString());
+        Assert.Equal("Lead", entry.GetProperty("actor").GetString());
     }
 
     [Fact]

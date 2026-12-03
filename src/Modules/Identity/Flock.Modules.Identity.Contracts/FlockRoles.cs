@@ -65,6 +65,9 @@ public static class FlockPolicies
     /// </summary>
     public const string CountFlock = "flock.count";
 
+    /// <summary>Read the audit trail: who did what in flock, and when.</summary>
+    public const string Audit = "flock.audit";
+
     /// <summary>Manage keys and vaults: signing keys, upstream credentials, integration secrets.</summary>
     public const string ManageSecrets = "flock.manage-secrets";
 
@@ -83,6 +86,7 @@ public static class FlockPolicies
         [Assess] = [FlockRoles.CyberLead],
         [CountFlock] = [FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
         [Administer] = [FlockRoles.Admin, FlockRoles.SuperAdmin],
+        [Audit] = [FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
         [ManageSecrets] = [FlockRoles.SuperAdmin],
     };
 

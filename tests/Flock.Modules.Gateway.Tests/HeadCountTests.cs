@@ -22,7 +22,7 @@ public sealed class HeadCountTests
     private HeadCountService Service(CountingProvider provider, params PackageKey[] flock)
     {
         var sender = new Sender(flock);
-        return new HeadCountService([provider], sender, new Events(_published), new HeadCountLedger(),
+        return new HeadCountService([provider], sender, new Events(_published),
             Options.Create(new HeadCountOptions()), _clock, NullLogger<HeadCountService>.Instance);
     }
 
@@ -105,12 +105,16 @@ public sealed class HeadCountTests
 
     private sealed class Sender(PackageKey[] flock) : ISender
     {
+        public Dictionary<string, string> Saved { get; } = [];
+
         public Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) => request switch
         {
             ListApprovedPackages => Task.FromResult((TResponse)(object)(IReadOnlyList<PackageKey>)flock),
             GetApprovedVersions get => Task.FromResult((TResponse)(object)(IReadOnlyList<CatalogueApproved>)[.. flock
                 .Where(p => p.Name == get.Name)
                 .Select(p => new CatalogueApproved(p.Version, Hash))]),
+            SaveJobResult save => Task.FromResult((TResponse)(object)Saved.TryAdd(save.Job, save.Result)),
+            GetJobResult get => Task.FromResult((TResponse)(object?)Saved.GetValueOrDefault(get.Job)!),
             _ => throw new NotSupportedException(request.GetType().Name),
         };
     }

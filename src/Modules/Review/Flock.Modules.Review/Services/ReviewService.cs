@@ -210,7 +210,7 @@ internal sealed partial class ReviewService(
 
         if (outcome == DecisionOutcome.Approved)
         {
-            await events.PublishAsync(EventSource, new TreeApproved(requestId, request.Summary.Ecosystem, recorded.Value, reviewer.Name), cancellationToken);
+            await events.PublishAsync(EventSource, new TreeApproved(requestId, request.Summary.Ecosystem, recorded.Value, reviewer.Name) { ByPolicy = reviewer == Policy }, cancellationToken);
         }
         else
         {

@@ -1,5 +1,7 @@
 using System.Globalization;
+using Flock.BuildingBlocks.Events;
 using Flock.Modules.Identity.Contracts;
+using Flock.Modules.Review.Contracts;
 using Flock.Modules.Review.Data;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -26,6 +28,7 @@ public interface IReviewSettingsService
 internal sealed partial class ReviewSettingsService(
     IReviewSettingsRepository settings,
     IOptions<ReviewOptions> options,
+    IEventPublisher events,
     TimeProvider clock,
     ILogger<ReviewSettingsService> logger) : IReviewSettingsService
 {
@@ -51,6 +54,8 @@ internal sealed partial class ReviewSettingsService(
                 UpdatedAt = clock.GetUtcNow(),
             }, cancellationToken);
             LogChanged(logger, AutoApproveGreenKey, autoApprove, admin.Id);
+            await events.PublishAsync(ReviewService.EventSource,
+                new ReviewPolicyChanged(AutoApproveGreenKey, autoApprove ? "true" : "false", admin.Name), cancellationToken);
         }
 
         return await GetAsync(cancellationToken);

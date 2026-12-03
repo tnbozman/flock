@@ -18,7 +18,7 @@ internal sealed partial class HeadCountWorker(
     ILogger<HeadCountWorker> logger) : BackgroundService
 {
     /// <summary>The head count's lease, kept for it by the Catalogue.</summary>
-    public const string Job = "gateway.head-count";
+    public const string Job = HeadCountService.Job;
 
     // Shorter than a day, so tomorrow night any replica can claim it again.
     private static readonly TimeSpan Lease = TimeSpan.FromHours(20);

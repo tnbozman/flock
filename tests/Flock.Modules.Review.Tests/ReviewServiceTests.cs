@@ -81,7 +81,7 @@ public sealed class ReviewServiceTests : IAsyncLifetime
         Options.Create(new ReviewOptions { AllowSelfApproval = allowSelfApproval, AutoApproveGreen = autoApprove }), NullLogger<ReviewService>.Instance);
 
     private ReviewSettingsService Settings(bool autoApprove) => new(
-        new ReviewSettingsRepository(_db), Options.Create(new ReviewOptions { AutoApproveGreen = autoApprove }), Clock.At(), NullLogger<ReviewSettingsService>.Instance);
+        new ReviewSettingsRepository(_db), Options.Create(new ReviewOptions { AutoApproveGreen = autoApprove }), _events, Clock.At(), NullLogger<ReviewSettingsService>.Instance);
 
     [Fact]
     public async Task A_red_tree_cant_be_approved_until_a_cyber_lead_assesses_it()

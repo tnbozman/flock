@@ -3,6 +3,7 @@ using Flock.Modules.Advisories;
 using Flock.Modules.Catalogue;
 using Flock.Modules.Gateway;
 using Flock.Modules.Identity;
+using Flock.Modules.Insights;
 using Flock.Modules.Intake;
 using Flock.Modules.Notifications;
 using Flock.Modules.Review;
@@ -29,6 +30,7 @@ public static class ModuleCatalog
         new ReviewModule(),
         new GatewayModule(),
         new NotificationsModule(),
+        new InsightsModule(),
     ];
 }
 

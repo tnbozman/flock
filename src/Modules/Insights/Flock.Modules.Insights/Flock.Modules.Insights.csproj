@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Flock.BuildingBlocks\Flock.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Flock.Modules.Insights.Contracts\Flock.Modules.Insights.Contracts.csproj" />
+    <ProjectReference Include="..\..\Advisories\Flock.Modules.Advisories.Contracts\Flock.Modules.Advisories.Contracts.csproj" />
+    <ProjectReference Include="..\..\Catalogue\Flock.Modules.Catalogue.Contracts\Flock.Modules.Catalogue.Contracts.csproj" />
+    <ProjectReference Include="..\..\Gateway\Flock.Modules.Gateway.Contracts\Flock.Modules.Gateway.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\Flock.Modules.Identity.Contracts\Flock.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Intake\Flock.Modules.Intake.Contracts\Flock.Modules.Intake.Contracts.csproj" />
+    <ProjectReference Include="..\..\Review\Flock.Modules.Review.Contracts\Flock.Modules.Review.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Flock.Modules.Insights.Tests" />
+  </ItemGroup>
+
+</Project>

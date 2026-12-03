@@ -153,7 +153,10 @@ internal sealed partial class RequestService(
         if (record.Status == RequestStatus.Pending)
         {
             await events.PublishAsync(EventSource,
-                new RequestSubmitted(record.Id, ecosystem, record.Project, requester.Name, record.ToReviewCount, record.Tier, record.BlockedCount, record.TeamId), cancellationToken);
+                new RequestSubmitted(record.Id, ecosystem, record.Project, requester.Name, record.ToReviewCount, record.Tier, record.BlockedCount, record.TeamId)
+                {
+                    Items = Submitted(record),
+                }, cancellationToken);
 
             // A green tree may have been approved by policy while the event was handled.
             return ToDetail((await repository.GetAsync(record.Id, cancellationToken))!);
@@ -259,6 +262,14 @@ internal sealed partial class RequestService(
         record.Tier = reviewable.Select(i => i.Tier).Where(t => t is not null).DefaultIfEmpty(null).Max();
         record.NeedsAssessmentCount = reviewable.Count(i => i.Tier == Tier.Red);
     }
+
+    /// <summary>The versions to review, with their tiers and signal codes, for the event.</summary>
+    private static List<SubmittedItem> Submitted(RequestRecord record) =>
+        [.. record.Items
+            .Where(i => i.Verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected && i.Tier is not null)
+            .Select(i => new SubmittedItem(i.Name, i.Version, i.Tier!.Value,
+                i.Evidence is { } json && Read(json) is { } evidence ? [.. evidence.Signals.Select(s => s.Code).Distinct(StringComparer.Ordinal)] : [],
+                i.Direct))];
 
     private static ItemEvidence? Read(string json) => JsonSerializer.Deserialize<ItemEvidence>(json, EvidenceJson);
 
