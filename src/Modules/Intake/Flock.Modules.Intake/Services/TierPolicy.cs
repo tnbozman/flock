@@ -106,7 +106,7 @@ public static class TierPolicy
             Signals = [.. signals.OrderByDescending(s => s.Level)],
             Advisories = [.. advisories.Select(a => new ItemAdvisory(
                 a.Id, a.Summary, a.Severity.ToString(), a.Malicious, a.KnownExploited, a.Epss, a.FixedIn, a.Url, a.Severe,
-                a.Accepted?.By, a.Accepted?.Until))],
+                a.Accepted?.By, a.Accepted?.Until) { In = [.. a.Components.Select(c => c.ToString())] })],
         };
     }
 
@@ -131,7 +131,8 @@ public static class TierPolicy
             : Contracts.Lane.SameLineage;
     }
 
-    private static string? Major(string? version) => version?.Split('.', 2)[0];
+    // An image digest has no major version: every digest of an image is the same lineage.
+    private static string? Major(string? version) => version is null || version.Contains(':', StringComparison.Ordinal) ? null : version.Split('.', 2)[0];
 
     private static string Why(Advisory advisory)
     {

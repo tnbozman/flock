@@ -7,6 +7,7 @@ import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import { describeError } from '../api/client'
+import FixPathPanel from '../components/FixPathPanel.vue'
 import type { HistoryEntry, PackageState, PackageVersionView } from '../api/types'
 import { api } from '../auth/useAuth'
 import { packageStates } from '../packageStates'
@@ -21,6 +22,9 @@ const problem = ref<string | null>(null)
 const loading = ref(false)
 
 const opened = ref<{ ecosystem: string; name: string } | null>(null)
+const fixing = ref<string | null>(null)
+
+const purlOf = (v: PackageVersionView) => `pkg:${v.ecosystem}/${v.name}@${v.version}`
 const history = ref<HistoryEntry[]>([])
 
 const stateOptions = states.map((value) => ({
@@ -93,6 +97,16 @@ onMounted(search)
                 <p v-if="v.reason && v.state !== 'Approved'" class="text-xs text-surface-600 dark:text-surface-300">
                   {{ v.reason }}<span v-if="v.alternative"> Use <code>{{ v.alternative }}</code> instead.</span>
                 </p>
+                <button
+                  v-if="v.state === 'Quarantined'"
+                  type="button"
+                  class="mt-1 text-xs text-primary-700 underline dark:text-primary-300"
+                  :aria-expanded="fixing === purlOf(v)"
+                  @click="fixing = fixing === purlOf(v) ? null : purlOf(v)"
+                >
+                  {{ fixing === purlOf(v) ? 'Hide the fix path' : 'How to get it out' }}
+                </button>
+                <FixPathPanel v-if="fixing === purlOf(v)" :purl="purlOf(v)" class="mt-2" />
               </td>
               <td class="px-3 py-2"><Tag :severity="packageStates[v.state].severity" :value="packageStates[v.state].label" /></td>
               <td class="px-3 py-2 text-xs text-surface-500">

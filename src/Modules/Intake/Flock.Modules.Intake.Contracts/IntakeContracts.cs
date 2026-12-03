@@ -87,7 +87,11 @@ public sealed record ItemAdvisory(
     string Url,
     bool Severe,
     string? AcceptedBy,
-    DateTimeOffset? AcceptedUntil);
+    DateTimeOffset? AcceptedUntil)
+{
+    /// <summary>For an image, the packages inside it the advisory affects, such as <c>libssl3 3.0.2 (fixed in 3.0.15)</c>.</summary>
+    public IReadOnlyList<string> In { get; init; } = [];
+}
 
 /// <summary>Everything the vet check found about a version waiting for a decision.</summary>
 public sealed record ItemEvidence(
@@ -164,6 +168,15 @@ public sealed record Requester(string Id, string Name, string Project, Guid? Tea
 /// the people to tell when it is quarantined or lost, and the teams they asked for.
 /// </summary>
 public sealed record FindRequesters(string Ecosystem, string Name, string Version) : IRequest<IReadOnlyList<Requester>>;
+
+/// <summary>How one project uses a version, as its request's lockfile said.</summary>
+public sealed record PackageUsage(string Project, string? TeamName, bool Direct, bool Development);
+
+/// <summary>
+/// How the projects that asked for this version use it (direct or transitive, shipped or development
+/// only), from every request that wasn't rejected. Empty when no request includes it.
+/// </summary>
+public sealed record FindUsage(string Ecosystem, string Name, string Version) : IRequest<IReadOnlyList<PackageUsage>>;
 
 /// <summary>
 /// Closes a pending request with a reviewer's outcome. Fails with <see cref="IntakeErrors.NotPending"/>

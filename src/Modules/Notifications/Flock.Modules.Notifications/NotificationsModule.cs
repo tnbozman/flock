@@ -27,6 +27,7 @@ public sealed class NotificationsModule : IModule
         services.AddOptions<NotificationsOptions>().Bind(configuration.GetSection(NotificationsOptions.Section));
         services.AddModuleDbContext<NotificationsDbContext>(NotificationsDbContext.Schema);
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddJobLeases<NotificationsDbContext>(NotificationsDbContext.Schema);
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IWebhookDelivery, WebhookDelivery>();
         services.AddHttpClient(WebhookDelivery.HttpClientName, c => c.DefaultRequestHeaders.UserAgent.ParseAdd("flock/1.0 (+https://github.com/tnbozman/flock)"));

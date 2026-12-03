@@ -3,6 +3,7 @@ using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Catalogue.Data;
 using Flock.Providers.Npm;
 using Flock.Providers.NuGet;
+using Flock.Providers.Oci;
 using Flock.Providers.PyPI;
 using Flock.Tests.Fixtures;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,14 +28,39 @@ namespace Flock.Host.Tests;
 public sealed class FlockHostFactory : WebApplicationFactory<Program>
 {
     private static readonly string? Postgres = Environment.GetEnvironmentVariable("FLOCK_TEST_POSTGRES");
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
-    private readonly string _database = "flock_test_" + Guid.NewGuid().ToString("N");
+    private readonly FlockHostFactory? _primary;
+    private readonly SqliteConnection _connection;
+    private readonly string _database;
+
+    public FlockHostFactory()
+    {
+        _connection = new SqliteConnection("DataSource=:memory:");
+        _database = "flock_test_" + Guid.NewGuid().ToString("N");
+    }
+
+    private FlockHostFactory(FlockHostFactory primary)
+    {
+        _primary = primary;
+        _connection = primary._connection;
+        _database = primary._database;
+        Settings["Database:MigrateOnStartup"] = "false"; // the first replica (or a release job) migrates
+    }
+
+    /// <summary>
+    /// Another replica of this flock: its own process (DI container, workers, replica id) on the same
+    /// database, as a second pod behind the load balancer would be. Start this host first.
+    /// </summary>
+    public FlockHostFactory Replica() => new(this);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        _connection.Open();
-        builder.UseSetting("ConnectionStrings:Flock", Postgres is null ? "unused" : PostgresDatabase());
-        foreach (var (key, value) in IdentitySettings.Concat(Settings))
+        if (_primary is null)
+        {
+            _connection.Open();
+        }
+
+        builder.UseSetting("ConnectionStrings:Flock", Postgres is null ? "unused" : _primary is null ? PostgresDatabase() : ConnectionString(_database));
+        foreach (var (key, value) in IdentitySettings.Concat(UpstreamSettings).Concat(Settings))
         {
             builder.UseSetting(key, value);
         }
@@ -67,6 +93,14 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             services.Configure<HttpClientFactoryOptions>(NuGetProvider.HttpClientName, o =>
                 o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = NuGet));
 
+            // Docker Hub (and its token service), played back from recorded answers.
+            services.Configure<HttpClientFactoryOptions>(OciProvider.HttpClientName, o =>
+                o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Oci));
+
+            // Trivy: a report server played back from fixtures/oci, so no test runs the trivy command.
+            services.Configure<HttpClientFactoryOptions>("flock-advisories-trivy", o =>
+                o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Trivy));
+
             // OSV, CISA KEV and FIRST EPSS, played back from fixtures/osv.
             foreach (var feed in new[] { "flock-advisories-osv", "flock-advisories-kev", "flock-advisories-epss" })
             {
@@ -86,6 +120,15 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
 
     /// <summary>What the NuGet provider sees upstream (api.nuget.org). Tests can change its routes.</summary>
     public RecordedUpstream NuGet { get; } = RecordedUpstream.NuGet();
+
+    /// <summary>What the OCI provider sees upstream (Docker Hub and its token service). Tests can change its routes.</summary>
+    public RecordedUpstream Oci { get; } = RecordedUpstream.Oci();
+
+    /// <summary>
+    /// The Trivy report server images are scanned with (<c>Advisories:Trivy:ReportServer</c>). It reports
+    /// nothing for an image unless a test files a report for it.
+    /// </summary>
+    public RecordedUpstream Trivy { get; } = RecordedUpstream.TrivyReports();
 
     /// <summary>What the Advisories module sees: OSV, KEV and EPSS. Tests can make them fail.</summary>
     public RecordedUpstream Feeds { get; } = RecordedUpstream.Advisories();
@@ -109,6 +152,12 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
         });
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Upstream services configured by address rather than played back through a named client.</summary>
+    public static readonly Dictionary<string, string> UpstreamSettings = new()
+    {
+        ["Advisories:Trivy:ReportServer"] = RecordedUpstream.TrivyServer,
+    };
 
     /// <summary>A Keycloak realm and an Entra ID tenant, configured the way an operator would.</summary>
     public static readonly Dictionary<string, string> IdentitySettings = new()
@@ -135,6 +184,11 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+        if (_primary is not null)
+        {
+            return; // the primary owns the database
+        }
+
         _connection.Dispose();
         if (Postgres is not null && disposing)
         {
@@ -146,8 +200,10 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     private string PostgresDatabase()
     {
         Admin($"CREATE DATABASE \"{_database}\"");
-        return new Npgsql.NpgsqlConnectionStringBuilder(Postgres) { Database = _database }.ConnectionString;
+        return ConnectionString(_database);
     }
+
+    private static string ConnectionString(string database) => new Npgsql.NpgsqlConnectionStringBuilder(Postgres) { Database = database }.ConnectionString;
 
     private static void Admin(string sql)
     {

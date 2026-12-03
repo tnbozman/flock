@@ -1,5 +1,7 @@
+using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Results;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Advisories.Data;
 using Flock.Modules.Advisories.Integration;
 using Flock.Modules.Advisories.Services;
 using Flock.Modules.Identity.Contracts;
@@ -16,10 +18,52 @@ public sealed class FlockWatchTests
     private readonly FakeEvents _events = new();
     private readonly ScriptedScans _scans = new();
 
+    private readonly SharedState _state = new();
+    private readonly Lease _lease = new();
+
     private FlockWatch Watch(AdvisoriesOptions? options = null)
     {
-        var services = new ServiceCollection().AddScoped<IAdvisoryService>(_ => _scans).AddSingleton<Flock.BuildingBlocks.Events.IEventPublisher>(_events).BuildServiceProvider();
+        var services = new ServiceCollection()
+            .AddScoped<IAdvisoryService>(_ => _scans)
+            .AddSingleton<Flock.BuildingBlocks.Events.IEventPublisher>(_events)
+            .AddSingleton<IWatchStateRepository>(_state)
+            .AddKeyedSingleton<IJobLease>(AdvisoriesDbContext.Schema, _lease)
+            .BuildServiceProvider();
         return new FlockWatch(services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options ?? new AdvisoriesOptions()), _clock, NullLogger<FlockWatch>.Instance);
+    }
+
+    private sealed class SharedState : IWatchStateRepository
+    {
+        private WatchStateRecord? _state;
+
+        public Task<WatchStateRecord?> GetAsync(CancellationToken cancellationToken) => Task.FromResult(_state is null ? null : new WatchStateRecord
+        {
+            LastRunAt = _state.LastRunAt,
+            LastResult = _state.LastResult,
+            FailingSince = _state.FailingSince,
+            Failure = _state.Failure,
+        });
+
+        public Task SaveAsync(WatchStateRecord state, CancellationToken cancellationToken)
+        {
+            _state = state;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class Lease : IJobLease
+    {
+        public bool HeldElsewhere { get; set; }
+
+        public List<(string Job, TimeSpan Ttl)> Claims { get; } = [];
+
+        public Task<bool> TryClaimAsync(string job, TimeSpan ttl, CancellationToken cancellationToken)
+        {
+            Claims.Add((job, ttl));
+            return Task.FromResult(!HeldElsewhere);
+        }
+
+        public Task ReleaseAsync(string job, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     [Fact]
@@ -35,8 +79,10 @@ public sealed class FlockWatchTests
 
         await worker.StopAsync(CancellationToken.None);
         Assert.All(_scans.By, by => Assert.Equal(FlockWatch.Watcher, by));
-        Assert.Equal(_clock.GetUtcNow(), watch.Status.LastRunAt);
-        Assert.Equal(1, watch.Status.LastResult!.Quarantined);
+        var status = await watch.GetStatusAsync(CancellationToken.None);
+        Assert.Equal(_clock.GetUtcNow(), status.LastRunAt);
+        Assert.Equal(1, status.LastResult!.Quarantined);
+        Assert.All(_lease.Claims, c => Assert.Equal((FlockWatch.Job, TimeSpan.FromMinutes(90)), c));
     }
 
     private async Task<int> StepUntil(int rounds)
@@ -64,12 +110,25 @@ public sealed class FlockWatchTests
 
         var failed = Assert.Single(_events.Published.OfType<WatchFailed>());
         Assert.Contains("OSV", failed.Reason, StringComparison.Ordinal);
-        Assert.NotNull(watch.Status.FailingSince);
+        Assert.NotNull((await watch.GetStatusAsync(CancellationToken.None)).FailingSince);
 
         _scans.Fail = false;
         await watch.RunAsync(CancellationToken.None);
-        Assert.Null(watch.Status.FailingSince);
-        Assert.Null(watch.Status.Failure);
+        var status = await watch.GetStatusAsync(CancellationToken.None);
+        Assert.Null(status.FailingSince);
+        Assert.Null(status.Failure);
+    }
+
+    [Fact]
+    public async Task A_replica_that_doesnt_hold_the_watch_skips_the_round()
+    {
+        var watch = Watch();
+        _lease.HeldElsewhere = true;
+
+        Assert.False(await watch.RunAsync(CancellationToken.None));
+
+        Assert.Empty(_scans.By);
+        Assert.Null((await watch.GetStatusAsync(CancellationToken.None)).LastRunAt);
     }
 
     [Fact]

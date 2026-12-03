@@ -23,6 +23,27 @@ test.describe('the sick pen', () => {
     await expect(dana.packages.row(logger.purl)).toContainText('Quarantined')
   })
 
+  test('a quarantined version shows its fix path: the fixed version already in the flock, and the command', async ({ signIn, seed, upstream }) => {
+    const [sick, fixed] = await upstream.publish(seed.project('parser'), { version: '1.0.0' }, { version: '1.1.0' })
+    // One lockfile holds one version of a package, so each joins the flock on its own request.
+    await seed.inTheFlock([sick!])
+    await seed.inTheFlock([fixed!])
+    await upstream.advise([sick!], { severity: 'CRITICAL', fixed: '1.1.0', summary: 'Parser runs code from its input' })
+    await (await seed.api(people.cyberLead)).scan()
+
+    const dana = await signIn(people.developer)
+    await dana.packages.goto()
+    await dana.packages.search(sick!.name)
+    await expect(dana.packages.row(sick!.purl)).toContainText('Quarantined')
+    await dana.packages.openFixPath(sick!.purl)
+
+    const fix = dana.packages.fixPath(sick!.purl)
+    await expect(fix.getByTestId('fix-summary')).toContainText(`Upgrade to ${sick!.name}@1.1.0`)
+    await expect(fix.getByTestId('fix-command')).toHaveText(`npm install ${sick!.name}@1.1.0`)
+    await expect(fix.getByTestId('fix-standing')).toHaveText('In the flock')
+    await expect(fix.getByTestId('fix-reachability')).toHaveText('Shipped directly')
+  })
+
   test('only cyber leads can scan the flock', async ({ signIn }) => {
     for (const person of [people.developer, people.teamLead, people.admin]) {
       const { advisories } = await signIn(person)

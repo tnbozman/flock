@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Flock.BuildingBlocks.Data;
 using Flock.Modules.Notifications.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -131,9 +132,18 @@ internal sealed partial class WebhookDelivery(
     private static partial void LogGaveUp(ILogger logger, string webhook, string kind, string subject, string error);
 }
 
-/// <summary>Sends due webhook deliveries every few seconds.</summary>
+/// <summary>
+/// Sends due webhook deliveries every few seconds. One replica sends at a time: they share a lease,
+/// so two replicas never pick up the same delivery.
+/// </summary>
 internal sealed partial class WebhookWorker(IServiceScopeFactory scopes, IOptions<NotificationsOptions> options, TimeProvider clock, ILogger<WebhookWorker> logger) : BackgroundService
 {
+    /// <summary>The deliverer's lease, in the notifications schema.</summary>
+    public const string Job = "notifications.webhooks";
+
+    // Long enough to cover a round of 50 sends; the holder renews it every 10 seconds.
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (options.Value.Webhooks.Count == 0)
@@ -146,7 +156,11 @@ internal sealed partial class WebhookWorker(IServiceScopeFactory scopes, IOption
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IWebhookDelivery>().DeliverDueAsync(stoppingToken);
+                if (await scope.ServiceProvider.GetRequiredKeyedService<IJobLease>(NotificationsDbContext.Schema).TryClaimAsync(Job, Lease, stoppingToken))
+                {
+                    await scope.ServiceProvider.GetRequiredService<IWebhookDelivery>().DeliverDueAsync(stoppingToken);
+                }
+
                 await Task.Delay(TimeSpan.FromSeconds(10), clock, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

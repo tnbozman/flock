@@ -8,6 +8,7 @@
     <ProjectReference Include="..\Flock.Modules.Advisories.Contracts\Flock.Modules.Advisories.Contracts.csproj" />
     <ProjectReference Include="..\..\Catalogue\Flock.Modules.Catalogue.Contracts\Flock.Modules.Catalogue.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\Flock.Modules.Identity.Contracts\Flock.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Intake\Flock.Modules.Intake.Contracts\Flock.Modules.Intake.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

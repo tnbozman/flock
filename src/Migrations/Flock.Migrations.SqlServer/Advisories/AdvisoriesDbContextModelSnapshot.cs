@@ -23,6 +23,25 @@ namespace Flock.Migrations.SqlServer.Advisories
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Flock.BuildingBlocks.Data.JobLeaseRecord", b =>
+                {
+                    b.Property<string>("Job")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("ExpiresAtMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Holder")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Job");
+
+                    b.ToTable("watch_leases", "advisories");
+                });
+
             modelBuilder.Entity("Flock.Modules.Advisories.Data.AssessmentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -75,6 +94,29 @@ namespace Flock.Migrations.SqlServer.Advisories
                     b.HasIndex("Ecosystem", "Name", "Version");
 
                     b.ToTable("assessments", "advisories");
+                });
+
+            modelBuilder.Entity("Flock.Modules.Advisories.Data.WatchStateRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("FailingSince")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Failure")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("LastResult")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("watch_state", "advisories");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,5 +1,8 @@
+using System.Text.Json;
+using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Advisories.Data;
 using Flock.Modules.Advisories.Integration;
 using Flock.Modules.Identity.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,13 +24,15 @@ public sealed record WatchStatus(bool Enabled, TimeSpan Interval, DateTimeOffset
 /// <summary>
 /// The watch: scans every version in the flock against the advisory feeds on its own, every hour,
 /// so a new malware report, KEV listing or critical advisory quarantines a version within the hour.
+/// However many replicas run, one scans each round: they share a lease on the job, and the watch's
+/// state lives in the database, so every replica reports the same status.
 /// </summary>
 public interface IFlockWatch
 {
-    WatchStatus Status { get; }
+    Task<WatchStatus> GetStatusAsync(CancellationToken cancellationToken);
 
-    /// <summary>One round of the watch. The worker calls it every interval.</summary>
-    Task RunAsync(CancellationToken cancellationToken);
+    /// <summary>One round of the watch. The worker calls it every interval. False when another replica holds the watch.</summary>
+    Task<bool> RunAsync(CancellationToken cancellationToken);
 }
 
 internal sealed partial class FlockWatch(
@@ -36,58 +41,76 @@ internal sealed partial class FlockWatch(
     TimeProvider clock,
     ILogger<FlockWatch> logger) : IFlockWatch
 {
+    /// <summary>The watch's lease, in the advisories schema.</summary>
+    public const string Job = "advisories.watch";
+
     /// <summary>Who the watch acts as in the audit log.</summary>
     public static readonly PersonRef Watcher = new("flock:watch", "flock watch (hourly)");
 
-    private readonly Lock _gate = new();
-    private DateTimeOffset? _lastRunAt;
-    private ScanResult? _lastResult;
-    private DateTimeOffset? _failingSince;
-    private string? _failure;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public WatchStatus Status
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return new WatchStatus(options.Value.Watch, options.Value.WatchInterval, _lastRunAt, _lastResult, _failingSince, _failure);
-            }
-        }
-    }
+    /// <summary>
+    /// How long a replica holds the watch: half a round longer than the interval, so the holder renews it
+    /// each round and, if it goes away, another replica takes over within two rounds.
+    /// </summary>
+    internal static TimeSpan LeaseFor(TimeSpan interval) => interval + (interval / 2);
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    public async Task<WatchStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var scanned = await scope.ServiceProvider.GetRequiredService<IAdvisoryService>().ScanAsync(Watcher, cancellationToken);
-        var now = clock.GetUtcNow();
-        bool startedFailing;
-        lock (_gate)
+        var state = await scope.ServiceProvider.GetRequiredService<IWatchStateRepository>().GetAsync(cancellationToken);
+        return new WatchStatus(
+            options.Value.Watch,
+            options.Value.WatchInterval,
+            state?.LastRunAt,
+            state?.LastResult is { } result ? JsonSerializer.Deserialize<ScanResult>(result, Json) : null,
+            state?.FailingSince,
+            state?.Failure);
+    }
+
+    public async Task<bool> RunAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var lease = scope.ServiceProvider.GetRequiredKeyedService<IJobLease>(AdvisoriesDbContext.Schema);
+        if (!await lease.TryClaimAsync(Job, LeaseFor(options.Value.WatchInterval), cancellationToken))
         {
-            _lastRunAt = now;
-            startedFailing = !scanned.IsSuccess && _failingSince is null;
-            if (scanned.IsSuccess)
-            {
-                _lastResult = scanned.Value;
-                _failingSince = null;
-                _failure = null;
-            }
-            else
-            {
-                _failingSince ??= now;
-                _failure = scanned.Error!.Message;
-            }
+            LogHeldElsewhere(logger);
+            return false;
         }
 
+        var scanned = await scope.ServiceProvider.GetRequiredService<IAdvisoryService>().ScanAsync(Watcher, cancellationToken);
+        var now = clock.GetUtcNow();
+        var states = scope.ServiceProvider.GetRequiredService<IWatchStateRepository>();
+        var state = await states.GetAsync(cancellationToken) ?? new WatchStateRecord();
+        var startedFailing = !scanned.IsSuccess && state.FailingSince is null;
+        state.LastRunAt = now;
+        if (scanned.IsSuccess)
+        {
+            state.LastResult = JsonSerializer.Serialize(scanned.Value, Json);
+            state.FailingSince = null;
+            state.Failure = null;
+        }
+        else
+        {
+            state.FailingSince ??= now;
+            state.Failure = scanned.Error!.Message.Length > 2000 ? scanned.Error.Message[..2000] : scanned.Error.Message;
+        }
+
+        await states.SaveAsync(state, cancellationToken);
         if (startedFailing)
         {
             LogFailing(logger, scanned.Error!.Message);
             await scope.ServiceProvider.GetRequiredService<IEventPublisher>().PublishAsync(AdvisoryService.EventSource, new WatchFailed(scanned.Error.Message, now), cancellationToken);
         }
+
+        return true;
     }
 
     [LoggerMessage(EventId = 7010, Level = LogLevel.Error, Message = "The watch couldn't scan the flock: {Reason}. It will try again next round.")]
     private static partial void LogFailing(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 7012, Level = LogLevel.Debug, Message = "Another replica holds the watch; this one skips the round")]
+    private static partial void LogHeldElsewhere(ILogger logger);
 }
 
 /// <summary>Runs the watch every <see cref="AdvisoriesOptions.WatchInterval"/>, starting one interval after flock starts.</summary>

@@ -1,0 +1,58 @@
+{
+  "SchemaVersion": 2,
+  "CreatedAt": "2026-12-03T09:00:00Z",
+  "ArtifactName": "docker.io/library/hello-world@sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": { "Family": "alpine", "Name": "3.20.3" },
+    "ImageID": "sha256:e2ac70e7319a02c5a477f5825259bd118b94e8b02c279c67afa63adab6d8685b",
+    "RepoDigests": ["docker.io/library/hello-world@sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa"]
+  },
+  "Results": [
+    {
+      "Target": "docker.io/library/hello-world (alpine 3.20.3)",
+      "Class": "os-pkgs",
+      "Type": "alpine",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2099-1000",
+          "VendorIDs": ["ALPINE-2099-1000"],
+          "PkgName": "libssl3",
+          "InstalledVersion": "3.3.1-r0",
+          "FixedVersion": "3.3.2-r0",
+          "Status": "fixed",
+          "SeveritySource": "nvd",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2099-1000",
+          "Title": "openssl: made-up remote code execution in TLS handshakes",
+          "Description": "A made-up flaw for flock's tests.\nSecond line.",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2099-1000",
+          "VendorIDs": ["ALPINE-2099-1000"],
+          "PkgName": "libcrypto3",
+          "InstalledVersion": "3.3.1-r0",
+          "FixedVersion": "3.3.2-r0",
+          "Status": "fixed",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2099-1000",
+          "Title": "openssl: made-up remote code execution in TLS handshakes",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2099-1001",
+          "PkgName": "busybox",
+          "InstalledVersion": "1.36.1-r29",
+          "Status": "affected",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2099-1001",
+          "Description": "busybox: a made-up out-of-bounds read in awk",
+          "Severity": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "Target": "app/package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm"
+    }
+  ]
+}

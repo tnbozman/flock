@@ -40,6 +40,9 @@ public interface IRequestService
 
     Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>How the projects that asked for a version use it.</summary>
+    Task<IReadOnlyList<PackageUsage>> FindUsageAsync(FindUsage request, CancellationToken cancellationToken);
+
     /// <summary>Checks pending requests holding a version again, after a cyber lead accepted its risk.</summary>
     Task<int> ReassessAsync(RiskAccepted accepted, CancellationToken cancellationToken);
 }
@@ -84,7 +87,9 @@ internal sealed partial class RequestService(
         var tree = read.Value!;
         if (tree.Packages.Count == 0)
         {
-            return new Error(IntakeErrors.InvalidRequest, "The lockfile pins no registry packages, so there is nothing to bring into the flock.");
+            return new Error(IntakeErrors.InvalidRequest, tree.Skipped.Count == 0
+                ? "The lockfile pins no registry packages, so there is nothing to bring into the flock."
+                : $"The lockfile pins no registry packages flock can bring in, so there is nothing to bring into the flock. {string.Join(" ", tree.Skipped.Take(5))}");
         }
 
         var states = (await sender.SendAsync(new GetVersionStates([.. tree.Packages.Select(p => new PackageKey(ecosystem, p.Name, p.Version))]), cancellationToken))
@@ -286,6 +291,9 @@ internal sealed partial class RequestService(
     }
 
     public Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken) => repository.ReopenAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<PackageUsage>> FindUsageAsync(FindUsage request, CancellationToken cancellationToken) =>
+        repository.ListUsageAsync(request.Ecosystem.ToLowerInvariant(), request.Name, request.Version, cancellationToken);
 
     /// <summary>The team a request is for: the one named, which must be the requester's, or their only team.</summary>
     private async Task<Result<TeamRef?>> TeamAsync(Guid? teamId, PersonRef requester, CancellationToken cancellationToken)

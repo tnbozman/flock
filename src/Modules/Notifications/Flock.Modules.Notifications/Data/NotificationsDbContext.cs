@@ -1,3 +1,4 @@
+using Flock.BuildingBlocks.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Flock.Modules.Notifications.Data;
@@ -105,5 +106,6 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             e.Property(x => x.LastError).HasMaxLength(1024);
             e.HasIndex(x => new { x.GaveUp, x.NextAttemptAtMs });
         });
+        modelBuilder.HasJobLeases("webhook_leases");
     }
 }

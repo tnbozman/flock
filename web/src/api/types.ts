@@ -137,6 +137,8 @@ export interface ItemAdvisory {
   severe: boolean
   acceptedBy?: string | null
   acceptedUntil?: string | null
+  /** For an image: the packages inside it the advisory is in, with the version that fixes each. */
+  in?: string[]
 }
 
 /** Everything the vet check found about a version waiting for a decision. */
@@ -352,4 +354,35 @@ export interface ReviewPolicy {
   allowSelfApproval: boolean
   updatedBy?: string | null
   updatedAt?: string | null
+}
+
+/** How a fix path gets a version out of the sick pen. */
+export type FixKind = 'NothingToFix' | 'Upgrade' | 'Rebuild' | 'Remove' | 'NoFixYet'
+
+/** Where the fixing version stands in the flock. */
+export type FixStanding = 'InFlock' | 'Requested' | 'NotRequested' | 'Blocked'
+
+/** How exposed the projects using a version are. */
+export type Reachability = 'Unknown' | 'DevelopmentOnly' | 'Transitive' | 'Direct'
+
+/** An open advisory and what fixes it. */
+export interface FixedAdvisory {
+  id: string
+  severe: boolean
+  fixedIn?: string | null
+  in: string[]
+}
+
+/** GET /api/v1/advisories/fix-path?purl=: the way out of the sick pen for one version. */
+export interface FixPath {
+  purl: string
+  kind: FixKind
+  summary: string
+  command?: string | null
+  target?: string | null
+  standing?: FixStanding | null
+  reachability: Reachability
+  reachabilityNote: string
+  projects: string[]
+  advisories: FixedAdvisory[]
 }

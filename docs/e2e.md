@@ -52,14 +52,16 @@ page, network and console at each step.
 
 ```
 e2e/
-  upstream/server.mjs   the upstream double: npm registry, Python Package Index, OSV, KEV and EPSS in one small server
+  upstream/server.mjs   the upstream double: npm registry, Python Package Index, a container registry, Trivy reports, OSV, KEV and EPSS in one small server
   support/              people, the API seeding client, the upstream control client, fixtures
   pages/                one page object per screen
   journeys/             the tests, one file per area, named for what people do
 ```
 
-**The upstream double.** flock reads the npm registry, the Python Package Index, OSV, CISA KEV and
-FIRST EPSS. In the e2e stack all five are `e2e/upstream/server.mjs`, which starts empty. A test publishes the made-up packages it
+**The upstream double.** flock reads the npm registry, the Python Package Index, container registries,
+Trivy, OSV, CISA KEV and FIRST EPSS. In the e2e stack all of them are `e2e/upstream/server.mjs`, which starts empty.
+Its registry is `registry.test` to flock and pushes real (tiny) images; its Trivy report server
+answers with whatever findings a test files for an image, so no journey runs Trivy itself. A test publishes the made-up packages it
 needs and files the advisories it needs through its control API, so nothing depends on the real
 internet, and a "critical advisory" is exactly as critical as the test says. It builds real tarballs
 with real hashes, so flock's hash checks run as they do in production.

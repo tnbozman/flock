@@ -72,6 +72,7 @@ const groups = computed(() =>
               <span v-if="advisory.epss != null">· EPSS {{ percent(advisory.epss) }}</span>
               <span v-if="advisory.fixedIn.length">· fixed in {{ advisory.fixedIn.join(', ') }}</span>
               <span v-if="advisory.acceptedBy" class="text-green-700">· accepted by {{ advisory.acceptedBy }}</span>
+              <span v-if="advisory.in?.length" class="block pl-3 text-surface-500">in {{ advisory.in.join('; ') }}</span>
             </li>
           </ul>
         </li>

@@ -147,3 +147,10 @@ public sealed record PackageVersionsChanged(string Ecosystem, IReadOnlyList<stri
     /// <summary>The exact versions that changed, as package URLs.</summary>
     public IReadOnlyList<string> Purls { get; init; } = [];
 }
+
+/// <summary>
+/// Claims a scheduled job for this replica for <paramref name="For"/>, or renews this replica's claim,
+/// so that a job of a module with no schema of its own (the Gateway's nightly head count) runs on one
+/// replica at a time. True when this replica holds it now. The lease lives in the catalogue schema.
+/// </summary>
+public sealed record ClaimJob(string Job, TimeSpan For) : IRequest<bool>;

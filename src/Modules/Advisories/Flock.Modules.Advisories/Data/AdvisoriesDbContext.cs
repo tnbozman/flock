@@ -1,3 +1,4 @@
+using Flock.BuildingBlocks.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Flock.Modules.Advisories.Data;
@@ -32,12 +33,34 @@ public sealed class AssessmentRecord
     public IReadOnlyList<string> Advisories => AdvisoryIds.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 }
 
+/// <summary>
+/// How the watch is doing, shared by every replica: one row, written by whichever replica holds the
+/// watch's lease, so any replica can say when the flock was last scanned and what was found.
+/// </summary>
+public sealed class WatchStateRecord
+{
+    public const int Only = 1;
+
+    public int Id { get; set; } = Only;
+
+    public DateTimeOffset? LastRunAt { get; set; }
+
+    /// <summary>The last successful scan's result, as JSON.</summary>
+    public string? LastResult { get; set; }
+
+    public DateTimeOffset? FailingSince { get; set; }
+
+    public string? Failure { get; set; }
+}
+
 /// <summary>The Advisories module's data layer. Owns the <c>advisories</c> schema and nothing else.</summary>
 public sealed class AdvisoriesDbContext(DbContextOptions<AdvisoriesDbContext> options) : DbContext(options)
 {
     public const string Schema = "advisories";
 
     public DbSet<AssessmentRecord> Assessments => Set<AssessmentRecord>();
+
+    public DbSet<WatchStateRecord> WatchState => Set<WatchStateRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,5 +79,13 @@ public sealed class AdvisoriesDbContext(DbContextOptions<AdvisoriesDbContext> op
             e.Ignore(x => x.Advisories);
             e.HasIndex(x => new { x.Ecosystem, x.Name, x.Version });
         });
+        modelBuilder.Entity<WatchStateRecord>(e =>
+        {
+            e.ToTable("watch_state");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Failure).HasMaxLength(2000);
+        });
+        modelBuilder.HasJobLeases("watch_leases");
     }
 }

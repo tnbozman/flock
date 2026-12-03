@@ -11,6 +11,7 @@ namespace Flock.Tests.Fixtures;
 public sealed class RecordedUpstream : HttpMessageHandler
 {
     private readonly Dictionary<string, Func<HttpRequestMessage, Task<HttpResponseMessage>>> _routes = new(StringComparer.Ordinal);
+    private Func<HttpRequestMessage, HttpResponseMessage>? _otherwise;
 
     public List<string> Requests { get; } = [];
 
@@ -56,6 +57,73 @@ public sealed class RecordedUpstream : HttpMessageHandler
         return upstream;
     }
 
+    /// <summary>
+    /// A recorded registry serving docker.io/library/hello-world: its multi-platform index, its linux/amd64
+    /// manifest, and that manifest's config and layer, as the Distribution API serves them. Like Docker Hub,
+    /// it answers 401 with a token challenge until asked with the token its token service hands out.
+    /// </summary>
+    public static RecordedUpstream Oci()
+    {
+        var upstream = new RecordedUpstream();
+        var repository = "/v2/library/hello-world";
+        bool Authorized(HttpRequestMessage r) => r.Headers.Authorization is { Scheme: "Bearer", Parameter: OciToken };
+        HttpResponseMessage Challenge()
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{\"errors\":[{\"code\":\"UNAUTHORIZED\"}]}") };
+            response.Headers.WwwAuthenticate.ParseAdd($"Bearer realm=\"https://auth.docker.io/token\",service=\"registry.docker.io\",scope=\"repository:library/hello-world:pull\"");
+            return response;
+        }
+
+        void Serve(string path, byte[] content, string mediaType) =>
+            upstream.Respond(path, r => Task.FromResult(Authorized(r)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(content) { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType) } } }
+                : Challenge()));
+
+        Serve($"{repository}/manifests/{HelloWorldIndex}", File.ReadAllBytes(Fixture("oci", "hello-world.index.json")), "application/vnd.oci.image.index.v1+json");
+        Serve($"{repository}/manifests/latest", File.ReadAllBytes(Fixture("oci", "hello-world.index.json")), "application/vnd.oci.image.index.v1+json");
+        Serve($"{repository}/manifests/{HelloWorldAmd64}", File.ReadAllBytes(Fixture("oci", "hello-world.manifest-amd64.json")), "application/vnd.oci.image.manifest.v1+json");
+        foreach (var blob in new[] { HelloWorldConfig, HelloWorldLayer })
+        {
+            Serve($"{repository}/blobs/{blob}", File.ReadAllBytes(Fixture("oci", "blob-" + blob["sha256:".Length..])), "application/octet-stream");
+        }
+
+        upstream.Respond("/token", r => Task.FromResult(r.RequestUri!.Query.Contains("scope=repository%3Alibrary%2Fhello-world%3Apull", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{{\"token\":\"{OciToken}\",\"expires_in\":300}}", System.Text.Encoding.UTF8, "application/json") }
+            : new HttpResponseMessage(HttpStatusCode.Forbidden)));
+        return upstream;
+    }
+
+    /// <summary>
+    /// A Trivy report server (<c>Advisories:Trivy:ReportServer</c>) at <c>https://trivy.test/</c>: an empty
+    /// report (nothing found) for any image, unless a test files one with <see cref="Report"/>.
+    /// </summary>
+    public static RecordedUpstream TrivyReports() =>
+        new RecordedUpstream().Otherwise(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"SchemaVersion\":2,\"ArtifactType\":\"container_image\",\"Results\":[]}", System.Text.Encoding.UTF8, "application/json"),
+        });
+
+    /// <summary>Files a Trivy report for an image (<c>name@digest</c>).</summary>
+    public RecordedUpstream Report(string image, string file) => Json("/" + image, file);
+
+    /// <summary>Where the recorded Trivy report server lives.</summary>
+    public const string TrivyServer = "https://trivy.test/";
+
+    /// <summary>The pull token the recorded Docker Hub token service hands out.</summary>
+    public const string OciToken = "recorded-pull-token";
+
+    /// <summary>docker.io/library/hello-world's multi-platform image index (what <c>latest</c> pointed at when recorded).</summary>
+    public const string HelloWorldIndex = "sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa";
+
+    /// <summary>Its linux/amd64 image manifest, the first in the index.</summary>
+    public const string HelloWorldAmd64 = "sha256:d1a8d0a4eeb63aff09f5f34d4d80505e0ba81905f36158cc3970d8e07179e59e";
+
+    /// <summary>The linux/amd64 image's config blob.</summary>
+    public const string HelloWorldConfig = "sha256:e2ac70e7319a02c5a477f5825259bd118b94e8b02c279c67afa63adab6d8685b";
+
+    /// <summary>The linux/amd64 image's only layer.</summary>
+    public const string HelloWorldLayer = "sha256:4f55086f7dd096d48b0e49be066971a8ed996521c2e190aa21b2435a847198b4";
+
     /// <summary>The sha512 of Microsoft.Bcl.HashCode 6.0.0's package, as nuget.org's catalog records it.</summary>
     public const string HashCode600Integrity = "sha512-k0mXL9QMC7IN4nRuAHuLWykH8H/ng04IWmGSj72aqlaHztvyA6NNc90Nipuavy1iqByVwiJVoIDkNH/IlcnfLQ==";
 
@@ -89,6 +157,13 @@ public sealed class RecordedUpstream : HttpMessageHandler
     public RecordedUpstream Route(string path, Func<HttpResponseMessage> respond)
     {
         _routes[path] = _ => Task.FromResult(respond());
+        return this;
+    }
+
+    /// <summary>Answers every path that has no route of its own, instead of 404.</summary>
+    public RecordedUpstream Otherwise(Func<HttpRequestMessage, HttpResponseMessage> respond)
+    {
+        _otherwise = respond;
         return this;
     }
 
@@ -154,8 +229,11 @@ public sealed class RecordedUpstream : HttpMessageHandler
             Requests.Add(path);
         }
 
-        return _routes.TryGetValue(path, out var respond)
-            ? respond(request)
-            : Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{\"error\":\"Not found\"}") });
+        if (_routes.TryGetValue(path, out var respond))
+        {
+            return respond(request);
+        }
+
+        return Task.FromResult(_otherwise?.Invoke(request) ?? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{\"error\":\"Not found\"}") });
     }
 }

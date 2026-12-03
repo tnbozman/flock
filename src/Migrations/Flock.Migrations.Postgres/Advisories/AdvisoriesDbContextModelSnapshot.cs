@@ -23,6 +23,25 @@ namespace Flock.Migrations.Postgres.Advisories
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Flock.BuildingBlocks.Data.JobLeaseRecord", b =>
+                {
+                    b.Property<string>("Job")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("ExpiresAtMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Holder")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Job");
+
+                    b.ToTable("watch_leases", "advisories");
+                });
+
             modelBuilder.Entity("Flock.Modules.Advisories.Data.AssessmentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -75,6 +94,29 @@ namespace Flock.Migrations.Postgres.Advisories
                     b.HasIndex("Ecosystem", "Name", "Version");
 
                     b.ToTable("assessments", "advisories");
+                });
+
+            modelBuilder.Entity("Flock.Modules.Advisories.Data.WatchStateRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("FailingSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Failure")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("LastResult")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("watch_state", "advisories");
                 });
 #pragma warning restore 612, 618
         }

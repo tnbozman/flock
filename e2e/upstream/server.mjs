@@ -7,6 +7,8 @@
 //   /osv/v1/...         the OSV API (querybatch, query, vulns)
 //   /kev.json           CISA's Known Exploited Vulnerabilities catalog
 //   /epss/data/v1/epss  FIRST's EPSS API
+//   /v2/...             a container registry (the OCI Distribution API), flock's registry.test
+//   /trivy/<image>      Trivy's JSON report for an image, as a report server would keep it
 //
 // It starts empty. Each test seeds what it needs through the control API under /_e2e, using
 // names of its own, so tests never see each other's packages and can run in parallel:
@@ -16,6 +18,8 @@
 //   POST   /_e2e/pypi         { name, versions: [{ version }] }: a project with one wheel per version
 //   POST   /_e2e/pypi/:name/:version/yank   the index yanks a release (a lost sheep)
 //   POST   /_e2e/advisories   { id, package, versions, severity, summary?, aliases?, fixed?, knownExploited?, epss? }
+//   POST   /_e2e/images       { name, images: [{ tags? }] }: a repository with one small image per entry
+//   POST   /_e2e/trivy        { image: name@digest, vulnerabilities: [{ id, pkg, installed, fixed?, severity, title? }] }
 //
 // No dependencies: plain Node, so CI runs it straight from the node image.
 import { createServer } from 'node:http'
@@ -54,12 +58,11 @@ const readBody = (req) =>
     req.on('error', reject)
   })
 
-/** A one-file ustar archive (package/package.json), gzipped: a real npm tarball. */
-function tarball(manifest) {
-  const content = Buffer.from(JSON.stringify(manifest, null, 2) + '\n')
+/** A one-file ustar archive, not yet gzipped. */
+function tar(path, content) {
   const header = Buffer.alloc(512)
   const put = (text, offset, length) => header.write(text, offset, length, 'ascii')
-  put('package/package.json', 0, 100)
+  put(path, 0, 100)
   put('0000644\0', 100, 8)
   put('0000000\0', 108, 8)
   put('0000000\0', 116, 8)
@@ -72,7 +75,12 @@ function tarball(manifest) {
   const sum = header.reduce((total, byte) => total + byte, 0)
   put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8)
   const padding = Buffer.alloc((512 - (content.length % 512)) % 512)
-  return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]))
+  return Buffer.concat([header, content, padding, Buffer.alloc(1024)])
+}
+
+/** package/package.json, gzipped: a real npm tarball. */
+function tarball(manifest) {
+  return gzipSync(tar('package/package.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n')))
 }
 
 /** PyPI projects by normalized name (PEP 503) -> { name, versions: Map<version, { files }> } */
@@ -201,6 +209,102 @@ function addAdvisory(body) {
   return record
 }
 
+/** Repositories by name -> { manifests: Map<digest, { bytes, mediaType }>, blobs: Map<digest, Buffer>, tags: Map<tag, digest> } */
+const repositories = new Map()
+/** name@digest -> a Trivy report */
+const trivyReports = new Map()
+const sha256 = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+const OCI_MANIFEST = 'application/vnd.oci.image.manifest.v1+json'
+
+/** A one-file layer and its config: a real (tiny) image, different every time. */
+function addImages({ name, images }) {
+  if (typeof name !== 'string' || !Array.isArray(images) || !images.length) throw new Error('name and images are required')
+  const repo = repositories.get(name) ?? { manifests: new Map(), blobs: new Map(), tags: new Map() }
+  const made = []
+  for (const image of images) {
+    const file = tar('hello.txt', Buffer.from(`made up for flock's journey tests at ${new Date().toISOString()} ${Math.random()}\n`))
+    const layer = gzipSync(file)
+    const config = Buffer.from(
+      JSON.stringify({
+        architecture: 'amd64',
+        os: 'linux',
+        created: new Date().toISOString(),
+        config: { Cmd: ['/hello'] },
+        rootfs: { type: 'layers', diff_ids: [sha256(file)] },
+      }),
+    )
+    const manifest = Buffer.from(
+      JSON.stringify({
+        schemaVersion: 2,
+        mediaType: OCI_MANIFEST,
+        config: { mediaType: 'application/vnd.oci.image.config.v1+json', digest: sha256(config), size: config.length },
+        layers: [{ mediaType: 'application/vnd.oci.image.layer.v1.tar+gzip', digest: sha256(layer), size: layer.length }],
+      }),
+    )
+    const digest = sha256(manifest)
+    repo.blobs.set(sha256(config), config)
+    repo.blobs.set(sha256(layer), layer)
+    repo.manifests.set(digest, { bytes: manifest, mediaType: OCI_MANIFEST })
+    for (const tag of image.tags ?? []) repo.tags.set(tag, digest)
+    made.push({ digest, tags: image.tags ?? [] })
+  }
+  repositories.set(name, repo)
+  return { name, images: made }
+}
+
+/** A Trivy (schema 2) report with these findings, all in the image's OS packages. */
+function addTrivyReport({ image, vulnerabilities = [] }) {
+  if (typeof image !== 'string' || !image.includes('@sha256:')) throw new Error('image must be name@sha256:digest')
+  const report = {
+    SchemaVersion: 2,
+    ArtifactName: image,
+    ArtifactType: 'container_image',
+    Metadata: { OS: { Family: 'alpine', Name: '3.20.3' } },
+    Results: [
+      {
+        Target: `${image} (alpine 3.20.3)`,
+        Class: 'os-pkgs',
+        Type: 'alpine',
+        Vulnerabilities: vulnerabilities.map((v) => ({
+          VulnerabilityID: v.id,
+          PkgName: v.pkg,
+          InstalledVersion: v.installed,
+          ...(v.fixed ? { FixedVersion: v.fixed, Status: 'fixed' } : { Status: 'affected' }),
+          PrimaryURL: `https://avd.aquasec.com/nvd/${String(v.id).toLowerCase()}`,
+          Title: v.title ?? `${v.pkg}: ${v.id}`,
+          Severity: v.severity ?? 'HIGH',
+        })),
+      },
+    ],
+  }
+  trivyReports.set(image, report)
+  return report
+}
+
+function registry(req, res, segments) {
+  // /v2/<repository...>/(manifests|blobs)/<reference>
+  const kind = segments.at(-2)
+  const reference = segments.at(-1)
+  const repo = repositories.get(segments.slice(1, -2).join('/'))
+  const head = req.method === 'HEAD'
+  const send = (bytes, type, digest) => {
+    res.writeHead(200, { 'content-type': type, 'content-length': bytes.length, 'docker-content-digest': digest })
+    return res.end(head ? undefined : bytes)
+  }
+  const unknown = (code) => json(res, 404, { errors: [{ code, message: `${code.toLowerCase().replace('_', ' ')}` }] })
+  if (!repo) return unknown('NAME_UNKNOWN')
+  if (kind === 'manifests') {
+    const digest = reference.startsWith('sha256:') ? reference : repo.tags.get(reference)
+    const manifest = digest && repo.manifests.get(digest)
+    return manifest ? send(manifest.bytes, manifest.mediaType, digest) : unknown('MANIFEST_UNKNOWN')
+  }
+  if (kind === 'blobs') {
+    const blob = repo.blobs.get(reference)
+    return blob ? send(blob, 'application/octet-stream', reference) : unknown('BLOB_UNKNOWN')
+  }
+  return json(res, 404, { errors: [{ code: 'UNSUPPORTED', message: 'unsupported' }] })
+}
+
 const affecting = (name, version) =>
   [...advisories.values()].filter((a) => a.package === name && a.versions.has(version)).map((a) => ({ id: a.record.id, modified: a.record.modified }))
 
@@ -227,6 +331,18 @@ async function route(req, res) {
     return json(res, release ? 200 : 404, { yanked: Boolean(release) })
   }
   if (path === '/_e2e/advisories' && req.method === 'POST') return json(res, 201, addAdvisory(await readBody(req)))
+  if (path === '/_e2e/images' && req.method === 'POST') return json(res, 201, addImages(await readBody(req)))
+  if (path === '/_e2e/trivy' && req.method === 'POST') return json(res, 201, addTrivyReport(await readBody(req)))
+
+  // A container registry, anonymous like a public one.
+  if (path === '/v2/' || path === '/v2') return json(res, 200, {})
+  if (segments[0] === 'v2' && segments.length >= 4 && (req.method === 'GET' || req.method === 'HEAD')) return registry(req, res, segments)
+
+  // A Trivy report server: an image nobody filed a report for has no findings.
+  if (segments[0] === 'trivy' && req.method === 'GET') {
+    const image = segments.slice(1).join('/')
+    return json(res, 200, trivyReports.get(image) ?? { SchemaVersion: 2, ArtifactName: image, ArtifactType: 'container_image', Results: [] })
+  }
 
   // The npm registry.
   if (segments[0] === 'npm' && req.method === 'GET') {

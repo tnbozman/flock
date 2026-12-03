@@ -95,13 +95,32 @@ listed as unreachable and left alone. Each count raises `flock.gateway.flock-cou
 Cyber leads and admins can count now with "Count the flock now" on the Advisories page
 (`flock.count`). `Gateway:HeadCount:Enabled=false` turns the nightly count off.
 
+## Fix paths
+
+Every quarantined version has a way out, and flock works it out for you (**How to get it out** on the
+Packages screen, **Fix path** in the sick pen, or `GET /api/v1/advisories/fix-path?purl=`):
+
+| Kind | When | What flock says |
+| --- | --- | --- |
+| Upgrade | A release fixes every open advisory | The lowest such release, preferring one already in the flock; whether it is in the flock, waiting for review, not asked for yet, or blocked itself; and the command (`npm install x@1.2.3`, or an npm override when it comes through another package; `pip install "x==1.2.3"`; `dotnet add package X --version 1.2.3`) |
+| Rebuild | An image's packages have fixed versions | Rebuild on a patched base image or upgrade the named packages (`apk upgrade --no-cache ...`, `apt-get install -y --only-upgrade ...`), then ask for the new digest |
+| Remove | Malware | Remove it everywhere and rotate any secrets it could have read: no version is safe |
+| No fix yet | Nothing fixes an advisory | A cyber lead can assess the risk, or the package can be replaced |
+
+The fix path also says how exposed the projects using the version are, from the requests that
+brought it in: **shipped directly** (a direct, non-development dependency, or an image a project runs),
+**shipped through another package** (transitive), **development only**, or unknown. This is a
+dependency-graph reachability level; flock doesn't analyse whether your code calls the vulnerable
+function.
+
 ## API
 
 | Call | Who | What |
 | --- | --- | --- |
 | `GET /api/v1/advisories?purl=` | everyone | Advisories affecting one version, with KEV, EPSS and acceptances |
 | `POST /api/v1/advisories/scan` | cyber leads | Scan the flock and quarantine severe versions |
-| `GET /api/v1/advisories/watch` | everyone | When the watch last looked, what it found, and whether a feed is failing |
+| `GET /api/v1/advisories/fix-path?purl=` | everyone | How a version gets out of the sick pen: the fix, where it stands, the command, and how exposed its projects are |
+| `GET /api/v1/advisories/watch` | everyone | When the watch last looked, what it found, and whether a feed is failing (the same on every replica) |
 | `GET /api/v1/head-count` | everyone | The last head count since flock started (204 if none) |
 | `POST /api/v1/head-count` | cyber leads, admins | Count the flock now |
 | `GET /api/v1/assessments?purl=` | everyone | Risk assessments, newest first |
