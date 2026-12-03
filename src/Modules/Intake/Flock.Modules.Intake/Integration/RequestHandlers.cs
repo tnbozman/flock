@@ -1,5 +1,7 @@
+using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Results;
+using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Intake.Contracts;
 using Flock.Modules.Intake.Services;
 
@@ -33,4 +35,11 @@ internal sealed class ReopenRequestHandler(IRequestService service) : IRequestHa
 {
     public Task<bool> HandleAsync(ReopenRequest request, CancellationToken cancellationToken) =>
         service.ReopenAsync(request.Id, cancellationToken);
+}
+
+/// <summary>A cyber lead accepted a version's risk: pending requests holding it are checked again.</summary>
+internal sealed class ReassessOnRiskAccepted(IRequestService service) : IIntegrationEventHandler<RiskAccepted>
+{
+    public Task HandleAsync(CloudEvent<RiskAccepted> envelope, CancellationToken cancellationToken) =>
+        service.ReassessAsync(envelope.Data, cancellationToken);
 }

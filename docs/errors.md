@@ -81,8 +81,9 @@ No provider serves that ecosystem. Today flock serves `npm`. Returned as 400.
 
 ## intake.upstream-unavailable
 
-flock checks every new version's hash upstream when a request arrives, and upstream couldn't be
-reached. Nothing was saved; send the request again later. Returned as 502.
+flock checks every new version's hash upstream when a request arrives, and its advisories in OSV,
+CISA KEV and FIRST EPSS, and one of them couldn't be reached. Nothing was saved; send the request
+again later. No answer is never read as "no advisories". Returned as 502.
 
 ## intake.not-found
 
@@ -135,6 +136,46 @@ Returned as 400.
 ## identity.token-from-token
 
 A personal access token can't make more tokens. Sign in to flock to make one. Returned as 403.
+
+## review.needs-assessment
+
+The tree has a red version: a severe advisory (malware, known exploited, high or critical, or an
+EPSS of 10% or more) that no cyber lead has accepted. Nobody can approve it until a cyber lead
+records a risk assessment, which releases the tree on its own when nothing else needs a decision.
+Returned as 409.
+
+## review.not-green
+
+Internal: Review was asked to approve a tree by policy, and the tree isn't pending, green and
+unblocked, or `Review:AutoApproveGreen` is off. A team lead decides it instead.
+
+## advisories.unavailable
+
+OSV, the CISA KEV catalog or FIRST EPSS couldn't be reached or answered with something flock
+couldn't read, so flock can't say the version is safe. Nothing was decided. Returned as 502.
+
+## advisories.invalid-purl
+
+The `purl` isn't a package URL with a version, such as `pkg:npm/left-pad@1.1.3`. Returned as 400.
+
+## advisories.invalid-assessment
+
+A risk assessment needs a rationale of 20 to 4,000 characters and lasts from 1 to
+`Advisories:MaxAssessmentDays` days (180 by default). Returned as 400.
+
+## advisories.unknown-advisory
+
+The assessment names an advisory that doesn't affect that version now. Assess the advisories
+flock shows for it. Returned as 400.
+
+## advisories.nothing-to-assess
+
+No advisory affects the version, so there's no risk to accept. Returned as 409.
+
+## advisories.malware
+
+The version is reported as malware (an OSV `MAL-` report). Malware is never risk-accepted, by
+anyone; use another package. Returned as 409.
 
 ## unexpected
 

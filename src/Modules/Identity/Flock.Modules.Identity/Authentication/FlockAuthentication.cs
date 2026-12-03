@@ -59,12 +59,11 @@ internal static partial class FlockAuthentication
         }
 
         services.AddTransient<IClaimsTransformation, FlockClaimsTransformation>();
-        services.AddAuthorizationBuilder()
-            .AddPolicy(FlockPolicies.ReadFlock, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.All))
-            .AddPolicy(FlockPolicies.Request, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Requester, FlockRoles.Reviewer))
-            .AddPolicy(FlockPolicies.Review, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Reviewer))
-            .AddPolicy(FlockPolicies.Assess, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Assessor))
-            .AddPolicy(FlockPolicies.Administer, p => p.RequireClaim(FlockClaimTypes.Role, FlockRoles.Admin));
+        var authorization = services.AddAuthorizationBuilder();
+        foreach (var (policy, roles) in FlockPolicies.Grants)
+        {
+            authorization.AddPolicy(policy, p => p.RequireClaim(FlockClaimTypes.Role, roles));
+        }
     }
 
     internal static string SelectScheme(HttpContext context, IdentityProviderRegistry registry)

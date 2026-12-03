@@ -47,6 +47,53 @@ public interface IEcosystemProvider
         string name,
         IReadOnlyCollection<string> versions,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Describes versions of one package for the vet check: the hash upstream publishes plus what
+    /// upstream says about how each was published. A version upstream doesn't have maps to null.
+    /// Providers that know nothing beyond the hash can rely on this default.
+    /// </summary>
+    /// <exception cref="UpstreamException">The upstream registry failed, or doesn't know the package at all.</exception>
+    async Task<IReadOnlyDictionary<string, VersionFacts?>> DescribeVersionsAsync(
+        string name,
+        IReadOnlyCollection<string> versions,
+        CancellationToken cancellationToken)
+    {
+        var hashes = await GetUpstreamIntegritiesAsync(name, versions, cancellationToken).ConfigureAwait(false);
+        return hashes.ToDictionary(h => h.Key, h => h.Value is { } integrity ? new VersionFacts(integrity) : null, StringComparer.Ordinal);
+    }
+}
+
+/// <summary>
+/// What upstream says about one published version: evidence for the vet check, never a decision.
+/// Anything the provider can't tell is left null or empty.
+/// </summary>
+/// <param name="Integrity">The hash upstream publishes for it.</param>
+public sealed record VersionFacts(Integrity Integrity)
+{
+    /// <summary>Who published this version, as the registry names them.</summary>
+    public string? Publisher { get; init; }
+
+    /// <summary>The highest earlier version upstream lists, if any.</summary>
+    public string? PreviousVersion { get; init; }
+
+    /// <summary>Who published <see cref="PreviousVersion"/>.</summary>
+    public string? PreviousPublisher { get; init; }
+
+    /// <summary>True when someone other than the previous version's publisher published this one.</summary>
+    public bool PublisherChanged =>
+        Publisher is not null && PreviousPublisher is not null && !string.Equals(Publisher, PreviousPublisher, StringComparison.OrdinalIgnoreCase);
+
+    public DateTimeOffset? PublishedAt { get; init; }
+
+    /// <summary>Scripts that run when the package is installed, such as <c>postinstall: node install.js</c>.</summary>
+    public IReadOnlyList<string> InstallScripts { get; init; } = [];
+
+    /// <summary>True when the registry holds a signed build provenance attestation for it.</summary>
+    public bool HasProvenance { get; init; }
+
+    /// <summary>A popular package whose name this one is a slip away from, a sign of typosquatting.</summary>
+    public string? ResemblesPopular { get; init; }
 }
 
 /// <summary>What a request to the gate is for.</summary>

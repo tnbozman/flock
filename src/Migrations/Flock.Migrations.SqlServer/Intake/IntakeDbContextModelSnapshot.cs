@@ -35,9 +35,16 @@ namespace Flock.Migrations.SqlServer.Intake
                     b.Property<bool>("Direct")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Evidence")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Integrity")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Lane")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -50,6 +57,10 @@ namespace Flock.Migrations.SqlServer.Intake
 
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Tier")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<string>("Verdict")
                         .IsRequired()
@@ -104,6 +115,9 @@ namespace Flock.Migrations.SqlServer.Intake
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int>("NeedsAssessmentCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("Project")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -130,6 +144,10 @@ namespace Flock.Migrations.SqlServer.Intake
 
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Tier")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<int>("ToReviewCount")
                         .HasColumnType("int");

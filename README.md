@@ -22,12 +22,15 @@ Developers and CI point their package managers at flock. It:
 - **reports lost sheep:** when upstream deletes or yanks an approved version,
   flags it and tells the teams that use it to move off.
 
-> **Status:** sprint 3 of the [roadmap](#roadmap). Developers ask for packages by handing flock
-> a lockfile; reviewers approve or reject the whole tree in the web app, and a rejection can name
-> an alternative. Decisions live in flock's database with an audit log and a read-only mirror to
-> [`flock-allowlist`](docs/allowlist-mirror.md). People make personal access tokens for npm on
-> their laptops. The gate serves **npm** (sprint 2); sign-in with Keycloak, Microsoft Entra ID or
-> any OpenID Connect provider arrived in sprint 1.
+> **Status:** sprint 4 of the [roadmap](#roadmap). Every requested version gets a vet check
+> ([docs/advisories.md](docs/advisories.md)): OSV advisories and malware reports, CISA KEV, EPSS,
+> install scripts, publisher changes, provenance and look-alike names. A clean tree goes green and
+> joins on its own; a severe advisory makes it red, and only a cyber lead's risk assessment, which
+> runs out, lets it in. A scan of the flock quarantines at once. Developers ask for packages by
+> handing flock a lockfile; team leads approve or reject the whole tree in the web app. Decisions
+> live in flock's database with an audit log and a read-only mirror to
+> [`flock-allowlist`](docs/allowlist-mirror.md). The gate serves **npm**; sign-in works with
+> Keycloak, Microsoft Entra ID or any OpenID Connect provider.
 
 ## The flock, in plain terms
 
@@ -86,8 +89,9 @@ The database is EF Core with Postgres by default and SQL Server supported
 docker compose up --build              # flock, Postgres, and Keycloak with test people
 ```
 
-Open <http://localhost:8080> and sign in as `shepherd`, `dev` or `newcomer` (each person's
-password is the same as their username). [docs/identity.md](docs/identity.md) explains roles and
+Open <http://localhost:8080> and sign in as `keeper` (super admin), `admin`, `lead` (team lead),
+`cyber` (cyber lead), `dev` (developer) or `newcomer` (no role). Each person's password is the same
+as their username. [docs/identity.md](docs/identity.md) explains roles and
 how to connect Keycloak, Microsoft Entra ID or another OpenID Connect provider.
 
 Point npm at the gate ([docs/npm.md](docs/npm.md) has the details, including CI):

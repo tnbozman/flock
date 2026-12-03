@@ -22,6 +22,13 @@ public sealed class ReviewOptions
     /// two people behind it; a team of one can turn it on.
     /// </summary>
     public bool AllowSelfApproval { get; set; }
+
+    /// <summary>
+    /// Approves a green tree as soon as it's submitted or cleared: every version in the same lineage
+    /// or a trusted scope, with no advisory left unaccepted and nothing else to look at. On by default;
+    /// turn it off to have a team lead approve every tree.
+    /// </summary>
+    public bool AutoApproveGreen { get; set; } = true;
 }
 
 /// <summary>Stable error codes Review returns. Documented in <c>docs/errors.md</c>.</summary>
@@ -33,6 +40,8 @@ public static class ReviewErrors
     public const string TreeBlocked = "review.tree-blocked";
     public const string ReasonRequired = "review.reason-required";
     public const string InvalidAlternative = "review.invalid-alternative";
+    public const string NeedsAssessment = "review.needs-assessment";
+    public const string NotGreen = "review.not-green";
 }
 
 /// <summary>The review queue and the decisions on it.</summary>
@@ -43,6 +52,12 @@ public interface IReviewService
     Task<Result<RequestDetail>> ApproveAsync(Guid requestId, string? reason, PersonRef reviewer, CancellationToken cancellationToken);
 
     Task<Result<RequestDetail>> RejectAsync(Guid requestId, string? reason, string? alternative, PersonRef reviewer, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Approves a green, unblocked tree under the auto-approval policy. Anything else is left for a
+    /// person, and the answer says why (<see cref="ReviewErrors.NotGreen"/>).
+    /// </summary>
+    Task<Result<RequestDetail>> ApproveByPolicyAsync(Guid requestId, CancellationToken cancellationToken);
 }
 
 internal sealed partial class ReviewService(
@@ -54,6 +69,9 @@ internal sealed partial class ReviewService(
     ILogger<ReviewService> logger) : IReviewService
 {
     public const string EventSource = "/flock/review";
+
+    /// <summary>Who decisions made by the auto-approval policy are recorded under.</summary>
+    public static readonly PersonRef Policy = new("flock:policy", "flock policy (green tier)");
 
     public async Task<IReadOnlyList<RequestSummary>> QueueAsync(CancellationToken cancellationToken) =>
         (await sender.SendAsync(new ListRequests(RequestStatus.Pending), cancellationToken))
@@ -81,6 +99,25 @@ internal sealed partial class ReviewService(
         return DecideAsync(requestId, DecisionOutcome.Rejected, reason.Trim(), alternative, reviewer, cancellationToken);
     }
 
+    public async Task<Result<RequestDetail>> ApproveByPolicyAsync(Guid requestId, CancellationToken cancellationToken)
+    {
+        if (!options.Value.AutoApproveGreen)
+        {
+            return new Error(ReviewErrors.NotGreen, "Auto-approval is off, so a team lead decides every tree.");
+        }
+
+        var request = await sender.SendAsync(new GetRequest(requestId), cancellationToken);
+        if (request?.Summary is not { Status: RequestStatus.Pending, Tier: Tier.Green, BlockedCount: 0, NeedsAssessmentCount: 0, ToReviewCount: > 0 })
+        {
+            return new Error(ReviewErrors.NotGreen, "Only a pending, green, unblocked tree is approved by policy.");
+        }
+
+        LogAutoApproving(logger, requestId);
+        return await DecideAsync(requestId, DecisionOutcome.Approved,
+            "Green tier: every version is in the same lineage or a trusted scope, with no advisory or other signal for a person to look at.",
+            null, Policy, cancellationToken);
+    }
+
     private async Task<Result<RequestDetail>> DecideAsync(
         Guid requestId, DecisionOutcome outcome, string reason, string? alternative, PersonRef reviewer, CancellationToken cancellationToken)
     {
@@ -95,7 +132,7 @@ internal sealed partial class ReviewService(
             return new Error(ReviewErrors.NotPending, "This request has already been decided.");
         }
 
-        if (request.Summary.RequestedById == reviewer.Id && !options.Value.AllowSelfApproval)
+        if (request.Summary.RequestedById == reviewer.Id && !options.Value.AllowSelfApproval && reviewer != Policy)
         {
             LogOwnRequest(logger, reviewer.Id, requestId);
             return new Error(ReviewErrors.OwnRequest, "You asked for this one, so another reviewer has to decide it.");
@@ -105,6 +142,12 @@ internal sealed partial class ReviewService(
         {
             return new Error(ReviewErrors.TreeBlocked,
                 "Part of this tree is quarantined, gone upstream or has a hash upstream doesn't serve, so the tree can't be installed. Reject it with what to use instead.");
+        }
+
+        if (outcome == DecisionOutcome.Approved && request.Summary.NeedsAssessmentCount > 0)
+        {
+            return new Error(ReviewErrors.NeedsAssessment,
+                $"{request.Summary.NeedsAssessmentCount} version(s) in this tree have a severe advisory. A cyber lead must record a risk assessment before it can be approved, or reject it with an alternative.");
         }
 
         var closed = await sender.SendAsync(
@@ -117,7 +160,7 @@ internal sealed partial class ReviewService(
 
         var versions = request.Items
             .Where(i => i.Verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected)
-            .Select(i => new DecidedVersion(i.Name, i.Version, i.Integrity))
+            .Select(i => new DecidedVersion(i.Name, i.Version, i.Integrity, RiskAcceptedUntil(i)))
             .ToList();
 
         Result<int> recorded;
@@ -166,6 +209,13 @@ internal sealed partial class ReviewService(
 
         return closed.Value!;
     }
+
+    /// <summary>When the risk a cyber lead accepted on this version's severe advisories runs out; the fold enforces it.</summary>
+    private static DateTimeOffset? RiskAcceptedUntil(RequestItem item) =>
+        item.Evidence?.Advisories.Where(a => a.Severe && a.AcceptedUntil is not null).Select(a => a.AcceptedUntil).Min();
+
+    [LoggerMessage(EventId = 6004, Level = LogLevel.Information, Message = "Request {RequestId} is green: approving it under the auto-approval policy")]
+    private static partial void LogAutoApproving(ILogger logger, Guid requestId);
 
     [LoggerMessage(EventId = 6001, Level = LogLevel.Information, Message = "Request {RequestId} {Outcome} by {Reviewer}: {Count} versions changed")]
     private static partial void LogDecided(ILogger logger, Guid requestId, DecisionOutcome outcome, int count, string reviewer);

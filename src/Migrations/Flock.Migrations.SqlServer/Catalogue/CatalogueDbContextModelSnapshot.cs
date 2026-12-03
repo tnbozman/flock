@@ -62,6 +62,9 @@ namespace Flock.Migrations.SqlServer.Catalogue
                     b.Property<Guid?>("RequestId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("RiskAcceptedUntil")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(32)

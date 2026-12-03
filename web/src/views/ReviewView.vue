@@ -7,7 +7,7 @@ import RequestTree from '../components/RequestTree.vue'
 import { describeError } from '../api/client'
 import type { RequestDetail, RequestSummary } from '../api/types'
 import { api } from '../auth/useAuth'
-import { ago, describeRequest, requestStatuses } from '../requests'
+import { ago, describeRequest, requestStatuses, tiers } from '../requests'
 
 const queue = ref<RequestSummary[]>([])
 const mine = ref(new Set<string>())
@@ -116,7 +116,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <span class="block text-xs text-surface-500">{{ request.requestedByName }} · {{ ago(request.submittedAt) }}</span>
               <span class="mt-1 block text-xs">{{ describeRequest(request) }}</span>
               <Tag v-if="request.blockedCount" severity="danger" value="Blocked" class="mt-1" />
+              <Tag v-else-if="request.needsAssessmentCount" severity="danger" value="Needs assessment" class="mt-1" data-test="needs-assessment" />
               <Tag v-else-if="mine.has(request.id)" severity="secondary" value="Yours" class="mt-1" />
+              <Tag v-else-if="request.tier" :severity="tiers[request.tier].severity" :value="tiers[request.tier].label" class="mt-1" />
             </button>
           </li>
         </ul>

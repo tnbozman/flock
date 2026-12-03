@@ -1,4 +1,4 @@
-import type { RequestDetail, RequestItem, RequestSummary } from '../api/types'
+import type { ItemEvidence, RequestDetail, RequestItem, RequestSummary } from '../api/types'
 
 export function summary(overrides: Partial<RequestSummary> = {}): RequestSummary {
   return {
@@ -27,5 +27,32 @@ export function detail(overrides: Partial<RequestDetail> = {}, items?: RequestIt
     items: items ?? [item('left-pad', '1.3.0', 'New'), item('@types/node', '22.2.0', 'InFlock', { direct: false, development: true })],
     skipped: [],
     ...overrides,
+  }
+}
+
+/** What the vet check found on a version with a known-exploited advisory. */
+export function redEvidence(): ItemEvidence {
+  return {
+    tier: 'Red',
+    lane: 'SameLineage',
+    signals: [
+      { code: 'same-lineage', level: 'Green', message: 'left-pad 1.2.0 is in the flock, from the same publisher.' },
+      { code: 'advisory.severe', level: 'Red', message: 'GHSA-f1ck-kev0-0001 (known exploited, high): left-pad pads forever.' },
+    ],
+    advisories: [
+      {
+        id: 'GHSA-f1ck-kev0-0001',
+        summary: 'left-pad pads forever.',
+        severity: 'High',
+        malicious: false,
+        knownExploited: true,
+        epss: 0.42,
+        fixedIn: ['1.2.0'],
+        url: 'https://osv.dev/vulnerability/GHSA-f1ck-kev0-0001',
+        severe: true,
+      },
+    ],
+    hasProvenance: false,
+    installScripts: [],
   }
 }

@@ -1,4 +1,5 @@
 using Flock.BuildingBlocks.Modules;
+using Flock.Modules.Advisories;
 using Flock.Modules.Catalogue;
 using Flock.Modules.Gateway;
 using Flock.Modules.Identity;
@@ -18,6 +19,7 @@ public static class ModuleCatalog
     [
         new IdentityModule(),
         new CatalogueModule(),
+        new AdvisoriesModule(),
         new IntakeModule(),
         new ReviewModule(),
         new GatewayModule(),

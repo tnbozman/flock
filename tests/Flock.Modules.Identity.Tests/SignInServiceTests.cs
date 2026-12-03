@@ -34,7 +34,7 @@ public sealed class SignInServiceTests : IAsyncLifetime
         new(new IdentityProviderRegistry(providers), new UserRepository(_db), new AccessTokenRepository(_db), _events, _clock, NullLogger<SignInService>.Instance);
 
     private static SignedInPerson Alice(string name = "Alice") =>
-        new("keycloak", "kc-123", "alice@example.com", name, [FlockRoles.Reviewer], []);
+        new("keycloak", "kc-123", "alice@example.com", name, [FlockRoles.TeamLead], []);
 
     [Fact]
     public async Task First_sign_in_registers_the_person_and_announces_it()
@@ -42,7 +42,7 @@ public sealed class SignInServiceTests : IAsyncLifetime
         var profile = await Service().RecordSignInAsync(Alice(), CancellationToken.None);
 
         Assert.Equal("Alice", profile.DisplayName);
-        Assert.Equal([FlockRoles.Reviewer], profile.Roles);
+        Assert.Equal([FlockRoles.TeamLead], profile.Roles);
         var registered = Assert.Single(_events.Published.OfType<UserRegistered>());
         Assert.Equal(profile.Id, registered.UserId);
         Assert.Equal("flock.identity.user-registered.v1", UserRegistered.EventType);

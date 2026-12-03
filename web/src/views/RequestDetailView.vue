@@ -55,6 +55,11 @@ watch(() => props.id, load)
       >
         {{ request.summary.status === 'Approved' ? 'Approved' : 'Rejected' }} by {{ request.decidedByName }} {{ ago(request.decidedAt) }}<span v-if="request.decisionReason">: {{ request.decisionReason }}</span>
       </Message>
+      <Message v-else-if="request.summary.status === 'Pending' && request.summary.needsAssessmentCount" severity="error" :closable="false" data-test="needs-assessment">
+        Waiting for a cyber lead: {{ request.summary.needsAssessmentCount }}
+        {{ request.summary.needsAssessmentCount === 1 ? 'version has' : 'versions have' }} a severe advisory. Their risk assessment releases it,
+        or use a fixed version instead.
+      </Message>
       <Message v-else-if="request.summary.status === 'Pending'" severity="info" :closable="false">
         Waiting for a reviewer. Once it's approved, the same install works through flock.
       </Message>

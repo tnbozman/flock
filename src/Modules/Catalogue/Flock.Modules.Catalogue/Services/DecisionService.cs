@@ -62,6 +62,7 @@ internal sealed partial class DecisionService(
             record.Reason = decision.Reason;
             record.Integrity = approving ? version.Integrity : record.Integrity ?? version.Integrity;
             record.Alternative = approving ? null : decision.Alternative;
+            record.RiskAcceptedUntil = approving ? version.RiskAcceptedUntil : null;
             record.DecidedById = decision.DecidedById;
             record.DecidedByName = decision.DecidedByName;
             record.RequestId = decision.RequestId;

@@ -54,6 +54,12 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             // The npm registry, played back from recorded answers.
             services.Configure<HttpClientFactoryOptions>(NpmProvider.HttpClientName, o =>
                 o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Upstream));
+
+            // OSV, CISA KEV and FIRST EPSS, played back from fixtures/osv.
+            foreach (var feed in new[] { "flock-advisories-osv", "flock-advisories-kev", "flock-advisories-epss" })
+            {
+                services.Configure<HttpClientFactoryOptions>(feed, o => o.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = Feeds));
+            }
         });
     }
 
@@ -63,8 +69,11 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     /// <summary>What the npm provider sees upstream. Tests can change its routes.</summary>
     public RecordedUpstream Upstream { get; } = RecordedUpstream.Npm();
 
+    /// <summary>What the Advisories module sees: OSV, KEV and EPSS. Tests can make them fail.</summary>
+    public RecordedUpstream Feeds { get; } = RecordedUpstream.Advisories();
+
     /// <summary>Records a package version in the Catalogue, as an approval in flock would.</summary>
-    public async Task RecordAsync(string ecosystem, string name, string version, PackageState state, string? integrity = null, string? reason = null)
+    public async Task RecordAsync(string ecosystem, string name, string version, PackageState state, string? integrity = null, string? reason = null, DateTimeOffset? riskAcceptedUntil = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogueDbContext>();
@@ -77,6 +86,7 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             State = state,
             Integrity = integrity,
             Reason = reason,
+            RiskAcceptedUntil = riskAcceptedUntil,
             UpdatedAt = DateTimeOffset.UtcNow,
         });
         await db.SaveChangesAsync();
@@ -92,8 +102,8 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
         ["Identity:Providers:entra:Kind"] = "Entra",
         ["Identity:Providers:entra:TenantId"] = TestTokens.EntraTenant,
         ["Identity:Providers:entra:ClientId"] = TestTokens.EntraClient,
-        ["Identity:Providers:entra:RoleMap:Flock.Reviewer"] = "flock.reviewer",
-        ["Identity:Providers:entra:RoleMap:" + TestTokens.EntraReviewersGroup] = "flock.reviewer",
+        ["Identity:Providers:entra:RoleMap:Flock.Reviewer"] = "flock.team-lead",
+        ["Identity:Providers:entra:RoleMap:" + TestTokens.EntraReviewersGroup] = "flock.team-lead",
     };
 
     /// <summary>A client that sends <paramref name="token"/> as a bearer token.</summary>

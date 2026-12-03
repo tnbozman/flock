@@ -14,7 +14,7 @@ import { ago, describeRequest, requestStatuses } from '../requests'
 
 const auth = useAuth()
 const router = useRouter()
-const canRequest = computed(() => auth.roles.value.includes('flock.requester'))
+const canRequest = computed(() => auth.permissions.value.includes('flock.request'))
 
 const project = ref('')
 const justification = ref('')

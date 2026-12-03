@@ -39,6 +39,12 @@ public sealed class RequestRecord
 
     public string? DecisionReason { get; set; }
 
+    /// <summary>The highest tier among the versions to review; null when there are none.</summary>
+    public Tier? Tier { get; set; }
+
+    /// <summary>Red versions: a cyber lead has to assess them before the tree can be approved.</summary>
+    public int NeedsAssessmentCount { get; set; }
+
     public List<RequestItemRecord> Items { get; set; } = [];
 }
 
@@ -63,6 +69,13 @@ public sealed class RequestItemRecord
     public ItemVerdict Verdict { get; set; }
 
     public string? Note { get; set; }
+
+    public Tier? Tier { get; set; }
+
+    public Lane? Lane { get; set; }
+
+    /// <summary>The vet check's evidence (<see cref="ItemEvidence"/>) as JSON, for versions waiting for a decision.</summary>
+    public string? Evidence { get; set; }
 }
 
 /// <summary>Intake's data layer. Owns the <c>intake</c> schema and nothing else.</summary>
@@ -90,6 +103,7 @@ public sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options) :
             e.Property(x => x.DecidedById).HasMaxLength(330);
             e.Property(x => x.DecidedByName).HasMaxLength(256);
             e.Property(x => x.DecisionReason).HasMaxLength(1024);
+            e.Property(x => x.Tier).HasConversion<string>().HasMaxLength(16);
             e.HasIndex(x => x.Status);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(i => i.RequestId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -102,6 +116,8 @@ public sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options) :
             e.Property(x => x.Integrity).HasMaxLength(256);
             e.Property(x => x.Verdict).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Note).HasMaxLength(1024);
+            e.Property(x => x.Tier).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Lane).HasConversion<string>().HasMaxLength(32);
             e.HasIndex(x => new { x.Name, x.Version });
         });
     }

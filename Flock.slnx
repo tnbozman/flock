@@ -10,6 +10,10 @@
     <Project Path="src/Migrations/Flock.Migrations.SqlServer/Flock.Migrations.SqlServer.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Advisories/">
+    <Project Path="src/Modules/Advisories/Flock.Modules.Advisories.Contracts/Flock.Modules.Advisories.Contracts.csproj" />
+    <Project Path="src/Modules/Advisories/Flock.Modules.Advisories/Flock.Modules.Advisories.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Catalogue/">
     <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue.Contracts/Flock.Modules.Catalogue.Contracts.csproj" />
     <Project Path="src/Modules/Catalogue/Flock.Modules.Catalogue/Flock.Modules.Catalogue.csproj" />
@@ -38,6 +42,7 @@
     <Project Path="tests/Flock.ArchitectureTests/Flock.ArchitectureTests.csproj" />
     <Project Path="tests/Flock.BuildingBlocks.Tests/Flock.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Flock.Host.Tests/Flock.Host.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Advisories.Tests/Flock.Modules.Advisories.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Catalogue.Tests/Flock.Modules.Catalogue.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Gateway.Tests/Flock.Modules.Gateway.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Identity.Tests/Flock.Modules.Identity.Tests.csproj" />

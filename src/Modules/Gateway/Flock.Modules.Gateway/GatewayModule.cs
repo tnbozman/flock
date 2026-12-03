@@ -28,6 +28,7 @@ public sealed class GatewayModule : IModule
         services.AddScoped<IGatewayService, GatewayService>();
         services.AddRequestHandler<ReadLockfile, Result<LockfileTree>, ReadLockfileHandler>();
         services.AddRequestHandler<GetUpstreamIntegrities, Result<IReadOnlyDictionary<string, string?>>, GetUpstreamIntegritiesHandler>();
+        services.AddRequestHandler<DescribeUpstreamVersions, Result<IReadOnlyDictionary<string, UpstreamVersion?>>, DescribeUpstreamVersionsHandler>();
         services.AddRequestHandler<GetEcosystems, IReadOnlyList<string>, GetEcosystemsHandler>();
     }
 }

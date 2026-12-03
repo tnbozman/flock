@@ -16,7 +16,7 @@ public sealed class ClaimsReaderTests
         Authority = "https://id.example.com/realms/flock",
         ClientId = "flock-web",
         Audiences = ["flock-api"],
-        RoleMap = { ["/platform-team"] = FlockRoles.Requester },
+        RoleMap = { ["/platform-team"] = FlockRoles.Developer },
     });
 
     private static readonly IdentityProvider Entra = IdentityProvider.From("entra", new IdentityProviderOptions
@@ -26,7 +26,7 @@ public sealed class ClaimsReaderTests
         ClientId = "22222222-2222-2222-2222-222222222222",
         RoleMap =
         {
-            ["Flock.Reviewer"] = FlockRoles.Reviewer,
+            ["Flock.Reviewer"] = FlockRoles.TeamLead,
             ["9f0b2c1e-0000-4000-8000-000000000001"] = FlockRoles.Reader,
         },
     });
@@ -45,14 +45,14 @@ public sealed class ClaimsReaderTests
     {
         var principal = Principal(("sub", "kc-123"), ("name", "Alice Shepherd"), ("email", "alice@example.com"), ("groups", "/platform-team"));
         Json(principal, "realm_access", """{"roles":["flock.reader","offline_access"]}""");
-        Json(principal, "resource_access", """{"flock-api":{"roles":["flock.reviewer"]},"account":{"roles":["manage-account"]}}""");
+        Json(principal, "resource_access", """{"flock-api":{"roles":["flock.team-lead"]},"account":{"roles":["manage-account"]}}""");
 
         var identity = new KeycloakClaimsReader().Read(principal, Keycloak);
 
         Assert.Equal("kc-123", identity.Subject);
         Assert.Equal("Alice Shepherd", identity.DisplayName);
         Assert.Equal("alice@example.com", identity.Email);
-        Assert.Equal([FlockRoles.Reader, FlockRoles.Requester, FlockRoles.Reviewer], RoleMapper.Map(Keycloak, identity.RoleValues));
+        Assert.Equal([FlockRoles.Developer, FlockRoles.Reader, FlockRoles.TeamLead], RoleMapper.Map(Keycloak, identity.RoleValues));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class ClaimsReaderTests
             ("name", "Bo Peep"),
             ("preferred_username", "bo@contoso.example"),
             ("roles", "Flock.Reviewer"),
-            ("roles", "flock.assessor"),
+            ("roles", "flock.cyber-lead"),
             ("groups", "9f0b2c1e-0000-4000-8000-000000000001"),
             ("groups", "an-unmapped-group"));
 
@@ -74,7 +74,7 @@ public sealed class ClaimsReaderTests
         Assert.Equal("aaaaaaaa-0000-4000-8000-000000000001", identity.Subject);
         Assert.Equal("bo@contoso.example", identity.Email);
         Assert.Empty(identity.Warnings);
-        Assert.Equal([FlockRoles.Assessor, FlockRoles.Reader, FlockRoles.Reviewer], RoleMapper.Map(Entra, identity.RoleValues));
+        Assert.Equal([FlockRoles.CyberLead, FlockRoles.Reader, FlockRoles.TeamLead], RoleMapper.Map(Entra, identity.RoleValues));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class ClaimsReaderTests
         var identity = new EntraClaimsReader().Read(principal, Entra);
 
         Assert.Equal([IdentityWarnings.GroupsOverage], identity.Warnings);
-        Assert.Equal([FlockRoles.Reviewer], RoleMapper.Map(Entra, identity.RoleValues));
+        Assert.Equal([FlockRoles.TeamLead], RoleMapper.Map(Entra, identity.RoleValues));
     }
 
     [Fact]
@@ -107,13 +107,13 @@ public sealed class ClaimsReaderTests
             ClientId = "flock-web",
             Audiences = ["api://flock"],
             RoleClaim = "groups",
-            RoleMap = { ["flock-reviewers"] = FlockRoles.Reviewer },
+            RoleMap = { ["flock-reviewers"] = FlockRoles.TeamLead },
         });
         var principal = Principal(("sub", "00u1"), ("groups", "flock-reviewers"), ("roles", "flock.admin"));
 
         var identity = new OidcClaimsReader().Read(principal, provider);
 
-        Assert.Equal([FlockRoles.Reviewer], RoleMapper.Map(provider, identity.RoleValues));
+        Assert.Equal([FlockRoles.TeamLead], RoleMapper.Map(provider, identity.RoleValues));
     }
 
     [Fact]

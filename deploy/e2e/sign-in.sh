@@ -36,16 +36,24 @@ expect() { # expect <status> <description> <curl args...>
 wait_for "$FLOCK/health/ready"
 wait_for "$REALM/.well-known/openid-configuration"
 
-shepherd=$(token shepherd)
+keeper=$(token keeper)
+lead=$(token lead)
+cyber=$(token cyber)
 dev=$(token dev)
 newcomer=$(token newcomer)
 
 expect 200 "the web app is served" "$FLOCK/"
 expect 200 "sign-in options are public" "$FLOCK/api/v1/auth/providers"
 expect 401 "status needs sign-in" "$FLOCK/api/v1/status?purl=pkg:npm/left-pad@1.3.0"
-expect 200 "shepherd signs in" -H "Authorization: Bearer $shepherd" "$FLOCK/api/v1/me"
-jq -e '.roles | index("flock.reviewer") and index("flock.admin")' /tmp/flock-e2e-body >/dev/null \
-  || { echo "FAIL: shepherd's Keycloak roles weren't mapped"; cat /tmp/flock-e2e-body; exit 1; }
+role_check() { # role_check <who> <token> <jq test>
+  expect 200 "$1 signs in" -H "Authorization: Bearer $2" "$FLOCK/api/v1/me"
+  jq -e "$3" /tmp/flock-e2e-body >/dev/null || { echo "FAIL: $1's Keycloak roles weren't mapped"; cat /tmp/flock-e2e-body; exit 1; }
+}
+role_check keeper "$keeper" '.roles == ["flock.super-admin"] and (.permissions | index("flock.manage-secrets")) and (.permissions | index("flock.review") | not)'
+role_check lead "$lead" '.roles == ["flock.team-lead"] and (.permissions | index("flock.review"))'
+role_check cyber "$cyber" '.roles == ["flock.cyber-lead"] and (.permissions | index("flock.assess"))'
+role_check dev "$dev" '.roles == ["flock.developer"] and (.permissions | index("flock.request")) and (.permissions | index("flock.review") | not)'
+expect 403 "keeper holds the keys but can't approve" -H "Authorization: Bearer $keeper" "$FLOCK/api/v1/review/queue"
 expect 200 "dev can read the flock" -H "Authorization: Bearer $dev" "$FLOCK/api/v1/status?purl=pkg:npm/left-pad@1.3.0"
 expect 200 "newcomer signs in" -H "Authorization: Bearer $newcomer" "$FLOCK/api/v1/me"
 jq -e '.roles == []' /tmp/flock-e2e-body >/dev/null || { echo "FAIL: newcomer has roles"; exit 1; }

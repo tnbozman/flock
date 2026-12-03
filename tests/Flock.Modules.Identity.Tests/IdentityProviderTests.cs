@@ -102,7 +102,7 @@ public sealed class IdentityProviderTests
             ["Identity:Providers:entra:Kind"] = "Entra",
             ["Identity:Providers:entra:TenantId"] = Tenant,
             ["Identity:Providers:entra:ClientId"] = Client,
-            ["Identity:Providers:entra:RoleMap:Flock.Reviewers"] = FlockRoles.Reviewer,
+            ["Identity:Providers:entra:RoleMap:Flock.Reviewers"] = FlockRoles.TeamLead,
         });
 
         Assert.Equal(2, registry.All.Count);

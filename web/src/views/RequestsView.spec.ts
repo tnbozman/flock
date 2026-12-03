@@ -4,15 +4,16 @@ import RequestsView from './RequestsView.vue'
 import { useAuth } from '../auth/useAuth'
 import { fakeFetch, problem, render } from '../testing/fakeFetch'
 import { detail, summary } from '../testing/samples'
+import type { FlockRole, Permission } from '../api/types'
 
 const lockfile = JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: { 'left-pad': '^1.3.0' } } } })
 
-function signIn(roles: string[]) {
-  useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles: roles as never, warnings: [] }
+function signIn(roles: FlockRole[], permissions: Permission[]) {
+  useAuth().profile.value = { id: '1', displayName: 'Dana Dev', provider: 'keycloak', roles, permissions, warnings: [] }
 }
 
 describe('requests', () => {
-  beforeEach(() => signIn(['flock.requester']))
+  beforeEach(() => signIn(['flock.developer'], ['flock.read', 'flock.request']))
   afterEach(() => {
     vi.unstubAllGlobals()
     useAuth().profile.value = null
@@ -76,8 +77,8 @@ describe('requests', () => {
     wrapper.unmount()
   })
 
-  it('hides the form from reviewers who are not requesters', async () => {
-    signIn(['flock.reviewer'])
+  it('hides the form from people who cannot request, such as cyber leads', async () => {
+    signIn(['flock.cyber-lead'], ['flock.assess', 'flock.read'])
     fakeFetch({ 'GET /api/v1/requests?mine=true': [] })
     const { wrapper } = await render(RequestsView)
 

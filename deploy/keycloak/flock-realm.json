@@ -7,24 +7,28 @@
   "roles": {
     "realm": [
       {
-        "name": "flock.reader",
-        "description": "Can see the flock"
-      },
-      {
-        "name": "flock.requester",
-        "description": "Can ask for new packages"
-      },
-      {
-        "name": "flock.reviewer",
-        "description": "Can approve or reject requested versions"
-      },
-      {
-        "name": "flock.assessor",
-        "description": "Can record a risk assessment (the vet check)"
+        "name": "flock.super-admin",
+        "description": "Owns flock's keys and vaults: signing keys, upstream credentials, integration secrets. Also runs settings."
       },
       {
         "name": "flock.admin",
-        "description": "Can manage flock's settings"
+        "description": "Runs flock's settings"
+      },
+      {
+        "name": "flock.team-lead",
+        "description": "Approves or rejects package requests"
+      },
+      {
+        "name": "flock.cyber-lead",
+        "description": "Records risk assessments and decides on CVEs and quarantine"
+      },
+      {
+        "name": "flock.developer",
+        "description": "Installs from the flock and asks for new packages"
+      },
+      {
+        "name": "flock.reader",
+        "description": "Sees the flock and installs from it (CI and service accounts)"
       }
     ]
   },
@@ -89,24 +93,75 @@
   ],
   "users": [
     {
-      "username": "shepherd",
-      "firstName": "Sam",
-      "lastName": "Shepherd",
-      "email": "shepherd@flock.test",
+      "username": "keeper",
+      "firstName": "Kai",
+      "lastName": "Keeper",
+      "email": "keeper@flock.test",
       "emailVerified": true,
       "enabled": true,
       "credentials": [
         {
           "type": "password",
-          "value": "shepherd",
+          "value": "keeper",
           "temporary": false
         }
       ],
       "realmRoles": [
-        "flock.reader",
-        "flock.reviewer",
-        "flock.assessor",
+        "flock.super-admin"
+      ]
+    },
+    {
+      "username": "admin",
+      "firstName": "Ari",
+      "lastName": "Admin",
+      "email": "admin@flock.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
         "flock.admin"
+      ]
+    },
+    {
+      "username": "lead",
+      "firstName": "Lee",
+      "lastName": "Lead",
+      "email": "lead@flock.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "lead",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "flock.team-lead"
+      ]
+    },
+    {
+      "username": "cyber",
+      "firstName": "Cy",
+      "lastName": "Cyberlead",
+      "email": "cyber@flock.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "cyber",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "flock.cyber-lead"
       ]
     },
     {
@@ -124,8 +179,7 @@
         }
       ],
       "realmRoles": [
-        "flock.reader",
-        "flock.requester"
+        "flock.developer"
       ]
     },
     {

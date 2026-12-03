@@ -1,7 +1,9 @@
 using Flock.BuildingBlocks.Data;
+using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
 using Flock.BuildingBlocks.Results;
+using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Intake.Contracts;
 using Flock.Modules.Intake.Data;
 using Flock.Modules.Intake.Integration;
@@ -21,6 +23,7 @@ public sealed class IntakeModule : IModule
 
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<IntakeOptions>().Bind(configuration.GetSection(IntakeOptions.Section));
         services.AddModuleDbContext<IntakeDbContext>(IntakeDbContext.Schema);
         services.AddScoped<IRequestRepository, RequestRepository>();
         services.AddScoped<IRequestService, RequestService>();
@@ -29,5 +32,6 @@ public sealed class IntakeModule : IModule
         services.AddRequestHandler<FindPendingRequest, Guid?, FindPendingRequestHandler>();
         services.AddRequestHandler<CloseRequest, Result<RequestDetail>, CloseRequestHandler>();
         services.AddRequestHandler<ReopenRequest, bool, ReopenRequestHandler>();
+        services.AddScoped<IIntegrationEventHandler<RiskAccepted>, ReassessOnRiskAccepted>();
     }
 }

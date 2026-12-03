@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import RequestDetailView from './RequestDetailView.vue'
 import { fakeFetch, render } from '../testing/fakeFetch'
-import { detail, item, summary } from '../testing/samples'
+import { detail, item, redEvidence, summary } from '../testing/samples'
+import { useAuth } from '../auth/useAuth'
 
 describe('a request', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -35,6 +36,22 @@ describe('a request', () => {
 
     expect(wrapper.find('[data-test=decision]').text()).toContain('Rejected by Sam Shepherd')
     expect(wrapper.find('[data-test=decision]').text()).toContain('string.prototype.padstart')
+    wrapper.unmount()
+  })
+
+  it('shows the vet check: tier, evidence and advisories, and who it waits for', async () => {
+    useAuth().profile.value = { id: '1', displayName: 'Casey', provider: 'keycloak', roles: [], permissions: ['flock.read', 'flock.assess'], warnings: [] }
+    const request = detail({ summary: summary({ tier: 'Red', needsAssessmentCount: 1 }) }, [item('left-pad', '1.1.3', 'New', { evidence: redEvidence() })])
+    fakeFetch({ [`GET /api/v1/requests/${request.summary.id}`]: request })
+    const { wrapper } = await render(RequestDetailView, { id: request.summary.id })
+
+    expect(wrapper.find('[data-test=tier-left-pad]').text()).toBe('Red')
+    expect(wrapper.find('[data-test=signals-left-pad]').text()).toContain('same publisher')
+    expect(wrapper.find('[data-test=advisories-left-pad]').text()).toContain('known exploited')
+    expect(wrapper.find('[data-test=advisories-left-pad]').text()).toContain('EPSS 42%')
+    expect(wrapper.find('[data-test=needs-assessment]').text()).toContain('Waiting for a cyber lead')
+    expect(wrapper.find('[data-test=assess-left-pad]').attributes('href')).toBe('/advisories?purl=pkg:npm/left-pad@1.1.3')
+    useAuth().profile.value = null
     wrapper.unmount()
   })
 })

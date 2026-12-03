@@ -59,6 +59,32 @@ public sealed class ProviderHandlerTests
     }
 
     [Fact]
+    public async Task Versions_are_described_and_a_provider_that_knows_only_hashes_still_answers()
+    {
+        var provider = new FakeProvider { Hashes = new Dictionary<string, Integrity?> { ["1.3.0"] = Integrity.Parse(Hash), ["9.9.9"] = null } };
+
+        var result = await new DescribeUpstreamVersionsHandler(Gateway(provider)).HandleAsync(new DescribeUpstreamVersions("npm", "left-pad", ["1.3.0", "9.9.9"]), CancellationToken.None);
+
+        var described = result.Value!["1.3.0"]!;
+        Assert.Equal(Hash, described.Integrity);
+        Assert.Null(described.Publisher);
+        Assert.Empty(described.InstallScripts);
+        Assert.Null(result.Value["9.9.9"]);
+    }
+
+    [Theory]
+    [InlineData(UpstreamFailure.Unavailable)]
+    [InlineData(UpstreamFailure.Invalid)]
+    public async Task Describing_versions_never_turns_an_upstream_failure_into_a_pass(UpstreamFailure failure)
+    {
+        var provider = new FakeProvider { HashError = new UpstreamException(failure, "down") };
+
+        var result = await new DescribeUpstreamVersionsHandler(Gateway(provider)).HandleAsync(new DescribeUpstreamVersions("npm", "left-pad", ["1.3.0"]), CancellationToken.None);
+
+        Assert.Equal(GatewayErrors.UpstreamUnavailable, result.Error!.Code);
+    }
+
+    [Fact]
     public async Task A_package_upstream_does_not_know_has_no_hashes()
     {
         var provider = new FakeProvider { HashError = new UpstreamException(UpstreamFailure.NotFound, "gone") };

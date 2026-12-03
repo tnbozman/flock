@@ -22,6 +22,12 @@ public interface IRequestRepository
 
     /// <summary>Puts a decided request back to pending. False when it wasn't decided.</summary>
     Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Pending requests holding this version, tracked so <see cref="SaveAsync"/> writes changes to them.</summary>
+    Task<IReadOnlyList<RequestRecord>> ListPendingWithAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
+
+    /// <summary>Saves changes to tracked requests.</summary>
+    Task SaveAsync(CancellationToken cancellationToken);
 }
 
 internal sealed class RequestRepository(IntakeDbContext db) : IRequestRepository
@@ -74,6 +80,14 @@ internal sealed class RequestRepository(IntakeDbContext db) : IRequestRepository
                     .SetProperty(r => r.DecisionReason, reason)
                     .SetProperty(r => r.DecidedAt, at),
                 cancellationToken) == 1;
+
+    public async Task<IReadOnlyList<RequestRecord>> ListPendingWithAsync(string ecosystem, string name, string version, CancellationToken cancellationToken) =>
+        await db.Requests
+            .Include(r => r.Items)
+            .Where(r => r.Ecosystem == ecosystem && r.Status == RequestStatus.Pending && r.Items.Any(i => i.Name == name && i.Version == version))
+            .ToListAsync(cancellationToken);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
     public async Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken) =>
         await db.Requests

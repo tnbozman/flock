@@ -50,11 +50,41 @@ public sealed class SignInTests(FlockHostFactory factory) : IClassFixture<FlockH
     [Fact]
     public async Task Keycloak_realm_roles_become_flock_roles()
     {
-        var me = await Me(TestTokens.Keycloak("alice", "flock.reader", "flock.reviewer", "offline_access"));
+        var me = await Me(TestTokens.Keycloak("alice", "flock.reader", "flock.team-lead", "offline_access"));
 
         Assert.Equal("keycloak", me.GetProperty("provider").GetString());
         Assert.Equal("Keycloak alice", me.GetProperty("displayName").GetString());
-        Assert.Equal(["flock.reader", "flock.reviewer"], Roles(me));
+        Assert.Equal(["flock.reader", "flock.team-lead"], Roles(me));
+    }
+
+    [Theory]
+    [InlineData("flock.super-admin", "flock.administer,flock.manage-secrets,flock.read")]
+    [InlineData("flock.admin", "flock.administer,flock.read")]
+    [InlineData("flock.team-lead", "flock.read,flock.request,flock.review")]
+    [InlineData("flock.cyber-lead", "flock.assess,flock.read")]
+    [InlineData("flock.developer", "flock.read,flock.request")]
+    public async Task Each_of_the_five_roles_signs_in_from_either_provider_with_its_permissions(string role, string permissions)
+    {
+        var keycloak = await Me(TestTokens.Keycloak("kc-" + role, role));
+        var entra = await Me(TestTokens.Entra(Guid.NewGuid().ToString(), appRoles: [role]));
+
+        foreach (var me in new[] { keycloak, entra })
+        {
+            Assert.Equal([role], Roles(me));
+            Assert.Equal(permissions.Split(','), me.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()));
+        }
+    }
+
+    [Fact]
+    public async Task A_super_admin_alone_can_neither_request_nor_review()
+    {
+        var client = factory.CreateClient(TestTokens.Keycloak("root", "flock.super-admin"));
+
+        var queue = await client.GetAsync(new Uri("/api/v1/review/queue", UriKind.Relative));
+        var request = await client.PostAsJsonAsync("/api/v1/requests", new { ecosystem = "npm", project = "x", justification = "y", lockfile = "{}" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, queue.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, request.StatusCode);
     }
 
     [Fact]
@@ -87,7 +117,7 @@ public sealed class SignInTests(FlockHostFactory factory) : IClassFixture<FlockH
             groups: [TestTokens.EntraReviewersGroup, "some-other-group"]));
 
         Assert.Equal("entra", me.GetProperty("provider").GetString());
-        Assert.Equal(["flock.reader", "flock.reviewer"], Roles(me));
+        Assert.Equal(["flock.reader", "flock.team-lead"], Roles(me));
         Assert.Empty(me.GetProperty("warnings").EnumerateArray());
     }
 
@@ -100,7 +130,7 @@ public sealed class SignInTests(FlockHostFactory factory) : IClassFixture<FlockH
             issuer: TestTokens.EntraIssuerV1,
             audience: $"api://{TestTokens.EntraClient}");
 
-        Assert.Equal(["flock.reviewer"], Roles(await Me(token)));
+        Assert.Equal(["flock.team-lead"], Roles(await Me(token)));
     }
 
     [Fact]

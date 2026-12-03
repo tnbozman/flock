@@ -10,7 +10,7 @@ import { visibleNavigation } from '../nav'
 
 const auth = useAuth()
 const menuOpen = ref(false)
-const items = computed(() => visibleNavigation(auth.roles.value))
+const items = computed(() => visibleNavigation(auth.permissions.value))
 const initials = computed(() =>
   (auth.profile.value?.displayName ?? '?')
     .split(/\s+/)

@@ -1,14 +1,17 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Packages;
 using Flock.BuildingBlocks.Results;
+using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
 using Flock.Modules.Identity.Contracts;
 using Flock.Modules.Intake.Contracts;
 using Flock.Modules.Intake.Data;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Flock.Modules.Intake.Services;
 
@@ -33,6 +36,9 @@ public interface IRequestService
     Task<Result<RequestDetail>> CloseAsync(CloseRequest request, CancellationToken cancellationToken);
 
     Task<bool> ReopenAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Checks pending requests holding a version again, after a cyber lead accepted its risk.</summary>
+    Task<int> ReassessAsync(RiskAccepted accepted, CancellationToken cancellationToken);
 }
 
 internal sealed partial class RequestService(
@@ -40,8 +46,11 @@ internal sealed partial class RequestService(
     ISender sender,
     IEventPublisher events,
     TimeProvider clock,
+    IOptions<IntakeOptions> options,
     ILogger<RequestService> logger) : IRequestService
 {
+    private static readonly JsonSerializerOptions EvidenceJson = new(JsonSerializerDefaults.Web);
+
     public const string EventSource = "/flock/intake";
     public const int MaxLockfileLength = 8 * 1024 * 1024;
     private const int ListLimit = 200;
@@ -111,20 +120,129 @@ internal sealed partial class RequestService(
             });
         }
 
-        record.TotalCount = record.Items.Count;
-        record.ToReviewCount = record.Items.Count(i => i.Verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected);
-        record.BlockedCount = record.Items.Count(i => i.Verdict is ItemVerdict.Quarantined or ItemVerdict.MissingUpstream or ItemVerdict.HashMismatch);
+        var vetted = await VetAsync(ecosystem, record.Items, upstream.Value!, cancellationToken);
+        if (!vetted.IsSuccess)
+        {
+            LogUpstreamFailed(logger, ecosystem, vetted.Error!.Message);
+            return new Error(IntakeErrors.UpstreamUnavailable, vetted.Error.Message);
+        }
+
+        Count(record);
         record.Status = record.ToReviewCount == 0 && record.BlockedCount == 0 ? RequestStatus.AlreadyInFlock : RequestStatus.Pending;
 
         await repository.AddAsync(record, cancellationToken);
-        LogSubmitted(logger, record.Id, ecosystem, record.TotalCount, record.ToReviewCount, record.BlockedCount, requester.Id);
+        LogSubmitted(logger, record.Id, ecosystem, record.TotalCount, record.ToReviewCount, record.BlockedCount, record.Tier, requester.Id);
         if (record.Status == RequestStatus.Pending)
         {
-            await events.PublishAsync(EventSource, new RequestSubmitted(record.Id, ecosystem, record.Project, requester.Name, record.ToReviewCount), cancellationToken);
+            await events.PublishAsync(EventSource,
+                new RequestSubmitted(record.Id, ecosystem, record.Project, requester.Name, record.ToReviewCount, record.Tier, record.BlockedCount), cancellationToken);
+
+            // A green tree may have been approved by policy while the event was handled.
+            return ToDetail((await repository.GetAsync(record.Id, cancellationToken))!);
         }
 
         return ToDetail(record);
     }
+
+    public async Task<int> ReassessAsync(RiskAccepted accepted, CancellationToken cancellationToken)
+    {
+        var ecosystem = accepted.Ecosystem.ToLowerInvariant();
+        var requests = await repository.ListPendingWithAsync(ecosystem, accepted.Name, accepted.Version, cancellationToken);
+        if (requests.Count == 0)
+        {
+            return 0;
+        }
+
+        var found = await sender.SendAsync(new FindAdvisories(ecosystem, [new AdvisoryQuery(accepted.Name, accepted.Version)]), cancellationToken);
+        var state = (await sender.SendAsync(new GetVersionStates([new PackageKey(ecosystem, accepted.Name, accepted.Version)]), cancellationToken)).Single();
+        if (!found.IsSuccess)
+        {
+            // Fail closed: leave the requests as they were. A later assessment or scan checks again.
+            LogUpstreamFailed(logger, ecosystem, found.Error!.Message);
+            return 0;
+        }
+
+        var advisories = found.Value!.Single().Advisories;
+        foreach (var request in requests)
+        {
+            foreach (var item in request.Items.Where(i => i.Name == accepted.Name && i.Version == accepted.Version))
+            {
+                if (item.Verdict == ItemVerdict.Quarantined && state.State == PackageState.Approved)
+                {
+                    // The assessment let it back into the flock.
+                    (item.Verdict, item.Note) = (ItemVerdict.InFlock, $"Back in the flock: {state.Reason}");
+                }
+                else if (item.Evidence is not null && Read(item.Evidence) is { } evidence)
+                {
+                    var updated = TierPolicy.WithAdvisories(evidence, advisories);
+                    (item.Tier, item.Evidence) = (updated.Tier, JsonSerializer.Serialize(updated, EvidenceJson));
+                }
+            }
+
+            Count(request);
+        }
+
+        await repository.SaveAsync(cancellationToken);
+        foreach (var request in requests)
+        {
+            LogReassessed(logger, request.Id, request.Tier, request.NeedsAssessmentCount, accepted.AssessmentId);
+            await events.PublishAsync(EventSource,
+                new RequestReassessed(request.Id, ecosystem, request.Tier, request.NeedsAssessmentCount, request.BlockedCount), cancellationToken);
+        }
+
+        return requests.Count;
+    }
+
+    /// <summary>
+    /// The vet check for every version waiting for a decision: advisories, how it was published, and
+    /// its lineage in the flock, weighed into a lane and a tier. Fails closed if advisories can't be checked.
+    /// </summary>
+    private async Task<Result<int>> VetAsync(
+        string ecosystem, List<RequestItemRecord> items, IReadOnlyDictionary<(string, string), UpstreamVersion?> upstream, CancellationToken cancellationToken)
+    {
+        var reviewable = items.Where(i => i.Verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected).ToList();
+        if (reviewable.Count == 0)
+        {
+            return 0;
+        }
+
+        var found = await sender.SendAsync(new FindAdvisories(ecosystem, [.. reviewable.Select(i => new AdvisoryQuery(i.Name, i.Version))]), cancellationToken);
+        if (!found.IsSuccess)
+        {
+            return found.Error!;
+        }
+
+        var advisories = found.Value!.ToDictionary(v => (v.Name, v.Version), v => v.Advisories);
+        var lineage = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var name in reviewable.Select(i => i.Name).Distinct(StringComparer.Ordinal))
+        {
+            lineage[name] = [.. (await sender.SendAsync(new GetApprovedVersions(ecosystem, name), cancellationToken)).Select(v => v.Version)];
+        }
+
+        foreach (var item in reviewable)
+        {
+            var evidence = TierPolicy.Evaluate(
+                item.Name, item.Version, upstream[(item.Name, item.Version)]!, advisories.GetValueOrDefault((item.Name, item.Version), []),
+                lineage[item.Name], options.Value.TrustedScopes);
+            item.Tier = evidence.Tier;
+            item.Lane = evidence.Lane;
+            item.Evidence = JsonSerializer.Serialize(evidence, EvidenceJson);
+        }
+
+        return reviewable.Count;
+    }
+
+    private static void Count(RequestRecord record)
+    {
+        var reviewable = record.Items.Where(i => i.Verdict is ItemVerdict.New or ItemVerdict.PreviouslyRejected).ToList();
+        record.TotalCount = record.Items.Count;
+        record.ToReviewCount = reviewable.Count;
+        record.BlockedCount = record.Items.Count(i => i.Verdict is ItemVerdict.Quarantined or ItemVerdict.MissingUpstream or ItemVerdict.HashMismatch);
+        record.Tier = reviewable.Select(i => i.Tier).Where(t => t is not null).DefaultIfEmpty(null).Max();
+        record.NeedsAssessmentCount = reviewable.Count(i => i.Tier == Tier.Red);
+    }
+
+    private static ItemEvidence? Read(string json) => JsonSerializer.Deserialize<ItemEvidence>(json, EvidenceJson);
 
     public async Task<RequestDetail?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await repository.GetAsync(id, cancellationToken) is { } record ? ToDetail(record) : null;
@@ -177,34 +295,34 @@ internal sealed partial class RequestService(
         return problem is null ? null : new Error(IntakeErrors.InvalidRequest, problem);
     }
 
-    private async Task<Result<IReadOnlyDictionary<(string, string), string?>>> UpstreamAsync(
+    private async Task<Result<IReadOnlyDictionary<(string, string), UpstreamVersion?>>> UpstreamAsync(
         string ecosystem, IReadOnlyList<LockedVersion> packages, CancellationToken cancellationToken)
     {
-        var hashes = new ConcurrentDictionary<(string, string), string?>();
+        var described = new ConcurrentDictionary<(string, string), UpstreamVersion?>();
         Error? failure = null;
         await Parallel.ForEachAsync(
             packages.GroupBy(p => p.Name, StringComparer.Ordinal),
             new ParallelOptions { MaxDegreeOfParallelism = UpstreamConcurrency, CancellationToken = cancellationToken },
             async (package, token) =>
             {
-                var answer = await sender.SendAsync(new GetUpstreamIntegrities(ecosystem, package.Key, [.. package.Select(p => p.Version)]), token);
+                var answer = await sender.SendAsync(new DescribeUpstreamVersions(ecosystem, package.Key, [.. package.Select(p => p.Version)]), token);
                 if (!answer.IsSuccess)
                 {
                     failure ??= answer.Error;
                     return;
                 }
 
-                foreach (var (version, hash) in answer.Value!)
+                foreach (var (version, facts) in answer.Value!)
                 {
-                    hashes[(package.Key, version)] = hash;
+                    described[(package.Key, version)] = facts;
                 }
             });
 
-        return failure is null ? hashes : failure;
+        return failure is null ? described : failure;
     }
 
     private static (ItemVerdict Verdict, string? Integrity, string? Note) Judge(
-        LockedVersion package, VersionState state, IReadOnlyDictionary<(string, string), string?> upstream)
+        LockedVersion package, VersionState state, IReadOnlyDictionary<(string, string), UpstreamVersion?> upstream)
     {
         switch (state.State)
         {
@@ -219,7 +337,7 @@ internal sealed partial class RequestService(
                 return (ItemVerdict.MissingUpstream, state.Integrity, $"Gone upstream: {state.Reason}");
         }
 
-        var published = upstream.GetValueOrDefault((package.Name, package.Version));
+        var published = upstream.GetValueOrDefault((package.Name, package.Version))?.Integrity;
         if (published is null)
         {
             return (ItemVerdict.MissingUpstream, package.Integrity, "The upstream registry doesn't have this version (deleted, yanked or never published).");
@@ -238,17 +356,21 @@ internal sealed partial class RequestService(
     }
 
     private static RequestSummary ToSummary(RequestRecord r) =>
-        new(r.Id, r.Ecosystem, r.Project, r.Justification, r.RequestedById, r.RequestedByName, r.SubmittedAt, r.Status, r.TotalCount, r.ToReviewCount, r.BlockedCount);
+        new(r.Id, r.Ecosystem, r.Project, r.Justification, r.RequestedById, r.RequestedByName, r.SubmittedAt, r.Status, r.TotalCount, r.ToReviewCount, r.BlockedCount,
+            r.Tier, r.NeedsAssessmentCount);
 
     private static RequestDetail ToDetail(RequestRecord r) =>
         new(
             ToSummary(r),
             [.. r.Items
                 .OrderBy(i => i.Verdict is ItemVerdict.InFlock)
+                .ThenByDescending(i => i.Tier)
                 .ThenByDescending(i => i.Direct)
                 .ThenBy(i => i.Name, StringComparer.Ordinal)
                 .ThenBy(i => i.Version, VersionOrder.Instance)
-                .Select(i => new RequestItem(i.Name, i.Version, PackageUrl.Create(r.Ecosystem, i.Name, i.Version).ToString(), i.Integrity, i.Direct, i.Development, i.Verdict, i.Note))],
+                .Select(i => new RequestItem(
+                    i.Name, i.Version, PackageUrl.Create(r.Ecosystem, i.Name, i.Version).ToString(), i.Integrity, i.Direct, i.Development, i.Verdict, i.Note,
+                    i.Evidence is null ? null : Read(i.Evidence)))],
             r.Skipped.Length == 0 ? [] : r.Skipped.Split('\n'),
             r.DecidedById,
             r.DecidedByName,
@@ -256,8 +378,12 @@ internal sealed partial class RequestService(
             r.DecisionReason);
 
     [LoggerMessage(EventId = 5001, Level = LogLevel.Information,
-        Message = "Request {RequestId} for {Ecosystem}: {Total} versions, {ToReview} to review, {Blocked} blocked, from {RequestedBy}")]
-    private static partial void LogSubmitted(ILogger logger, Guid requestId, string ecosystem, int total, int toReview, int blocked, string requestedBy);
+        Message = "Request {RequestId} for {Ecosystem}: {Total} versions, {ToReview} to review ({Tier}), {Blocked} blocked, from {RequestedBy}")]
+    private static partial void LogSubmitted(ILogger logger, Guid requestId, string ecosystem, int total, int toReview, int blocked, Tier? tier, string requestedBy);
+
+    [LoggerMessage(EventId = 5003, Level = LogLevel.Information,
+        Message = "Request {RequestId} checked again after assessment {AssessmentId}: now {Tier}, {NeedsAssessment} still need assessing")]
+    private static partial void LogReassessed(ILogger logger, Guid requestId, Tier? tier, int needsAssessment, Guid assessmentId);
 
     [LoggerMessage(EventId = 5002, Level = LogLevel.Warning, Message = "Couldn't check a {Ecosystem} request upstream: {Reason}")]
     private static partial void LogUpstreamFailed(ILogger logger, string ecosystem, string reason);

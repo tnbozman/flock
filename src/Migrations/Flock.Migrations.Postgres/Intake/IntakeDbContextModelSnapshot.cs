@@ -35,9 +35,16 @@ namespace Flock.Migrations.Postgres.Intake
                     b.Property<bool>("Direct")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Evidence")
+                        .HasColumnType("text");
+
                     b.Property<string>("Integrity")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Lane")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -50,6 +57,10 @@ namespace Flock.Migrations.Postgres.Intake
 
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Tier")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<string>("Verdict")
                         .IsRequired()
@@ -104,6 +115,9 @@ namespace Flock.Migrations.Postgres.Intake
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int>("NeedsAssessmentCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Project")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -130,6 +144,10 @@ namespace Flock.Migrations.Postgres.Intake
 
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Tier")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<int>("ToReviewCount")
                         .HasColumnType("integer");

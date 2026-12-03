@@ -77,6 +77,16 @@ public sealed class NpmProvider(IHttpClientFactory clients, IOptions<NpmProvider
         return hashes;
     }
 
+    public async Task<IReadOnlyDictionary<string, VersionFacts?>> DescribeVersionsAsync(
+        string name,
+        IReadOnlyCollection<string> versions,
+        CancellationToken cancellationToken)
+    {
+        // The full packument: the abbreviated one leaves out publishers, scripts and times.
+        var packument = await FetchPackumentAsync(name, abbreviated: false, cancellationToken);
+        return NpmVersionFacts.Describe(name, packument, versions);
+    }
+
     private async Task<JsonObject> FetchPackumentAsync(string name, bool abbreviated, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Get, NpmRequestParser.ForUrl(name));

@@ -1,3 +1,4 @@
+using Flock.Modules.Advisories.Data;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Identity.Data;
 using Flock.Modules.Intake.Data;
@@ -37,4 +38,9 @@ public sealed class IntakeFactory : IDesignTimeDbContextFactory<IntakeDbContext>
 public sealed class ReviewFactory : IDesignTimeDbContextFactory<ReviewDbContext>
 {
     public ReviewDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<ReviewDbContext>(ReviewDbContext.Schema));
+}
+
+public sealed class AdvisoriesFactory : IDesignTimeDbContextFactory<AdvisoriesDbContext>
+{
+    public AdvisoriesDbContext CreateDbContext(string[] args) => new(DesignTimeFactories.Options<AdvisoriesDbContext>(AdvisoriesDbContext.Schema));
 }
