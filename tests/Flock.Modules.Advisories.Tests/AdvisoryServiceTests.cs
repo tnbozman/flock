@@ -111,9 +111,16 @@ public sealed class AdvisoryServiceTests : Feeds
     {
         Db.Assessments.Add(new AssessmentRecord
         {
-            Id = Guid.NewGuid(), Ecosystem = "npm", Name = "left-pad", Version = "1.1.3", AdvisoryIds = "GHSA-f1ck-kev0-0001",
-            Rationale = "Only used at build time.", AssessorId = "keycloak:cyber", AssessorName = "Cy",
-            At = Clock.GetUtcNow(), ExpiresAt = Clock.GetUtcNow().AddDays(10),
+            Id = Guid.NewGuid(),
+            Ecosystem = "npm",
+            Name = "left-pad",
+            Version = "1.1.3",
+            AdvisoryIds = "GHSA-f1ck-kev0-0001",
+            Rationale = "Only used at build time.",
+            AssessorId = "keycloak:cyber",
+            AssessorName = "Cy",
+            At = Clock.GetUtcNow(),
+            ExpiresAt = Clock.GetUtcNow().AddDays(10),
         });
         await Db.SaveChangesAsync();
 

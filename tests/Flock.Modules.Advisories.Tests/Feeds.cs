@@ -1,8 +1,8 @@
+using Flock.BuildingBlocks.Results;
 using Flock.Modules.Advisories.Data;
 using Flock.Modules.Advisories.Integration;
 using Flock.Modules.Advisories.Services;
 using Flock.Modules.Catalogue.Contracts;
-using Flock.BuildingBlocks.Results;
 using Flock.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;

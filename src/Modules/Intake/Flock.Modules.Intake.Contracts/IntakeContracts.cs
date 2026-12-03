@@ -42,7 +42,72 @@ public enum ItemVerdict
     HashMismatch,
 }
 
-/// <summary>A request in a list.</summary>
+/// <summary>
+/// How much attention a version needs. Green joins on its own (auto-approved); amber needs a team
+/// lead; red needs a cyber lead's risk assessment before anyone can approve it.
+/// </summary>
+public enum Tier
+{
+    Green,
+    Amber,
+    Red,
+}
+
+/// <summary>Which way a version arrives, and so how closely it's looked at.</summary>
+public enum Lane
+{
+    /// <summary>Another version of the package is in the flock, same major version, same publisher.</summary>
+    SameLineage,
+
+    /// <summary>The package is in a scope the organisation trusts (<c>Intake:TrustedScopes</c>), such as its own.</summary>
+    TrustedScope,
+
+    /// <summary>No version of the package is in the flock yet.</summary>
+    NewPackage,
+
+    /// <summary>A new major version, or a new publisher, of a package in the flock.</summary>
+    MajorOrPublisherChange,
+}
+
+/// <summary>
+/// One piece of evidence about a version, and the tier it points to on its own. <c>Code</c> is
+/// stable and machine-readable, such as <c>install-scripts</c> or <c>advisory.severe</c>.
+/// </summary>
+public sealed record Signal(string Code, Tier Level, string Message);
+
+/// <summary>An advisory affecting a requested version, as the vet check saw it.</summary>
+public sealed record ItemAdvisory(
+    string Id,
+    string Summary,
+    string Severity,
+    bool Malicious,
+    bool KnownExploited,
+    double? Epss,
+    IReadOnlyList<string> FixedIn,
+    string Url,
+    bool Severe,
+    string? AcceptedBy,
+    DateTimeOffset? AcceptedUntil);
+
+/// <summary>Everything the vet check found about a version waiting for a decision.</summary>
+public sealed record ItemEvidence(
+    Tier Tier,
+    Lane Lane,
+    IReadOnlyList<Signal> Signals,
+    IReadOnlyList<ItemAdvisory> Advisories,
+    string? Publisher,
+    string? PreviousVersion,
+    string? PreviousPublisher,
+    DateTimeOffset? PublishedAt,
+    bool HasProvenance,
+    IReadOnlyList<string> InstallScripts,
+    string? ResemblesPopular);
+
+/// <summary>
+/// A request in a list. <c>Tier</c> is the highest tier among the versions waiting for a decision
+/// (null when none are); <c>NeedsAssessmentCount</c> counts red versions, which a cyber lead must
+/// assess before the tree can be approved.
+/// </summary>
 public sealed record RequestSummary(
     Guid Id,
     string Ecosystem,
@@ -54,9 +119,11 @@ public sealed record RequestSummary(
     RequestStatus Status,
     int TotalCount,
     int ToReviewCount,
-    int BlockedCount);
+    int BlockedCount,
+    Tier? Tier = null,
+    int NeedsAssessmentCount = 0);
 
-/// <summary>One version in a requested tree.</summary>
+/// <summary>One version in a requested tree. <c>Evidence</c> is what the vet check found, for versions waiting for a decision.</summary>
 public sealed record RequestItem(
     string Name,
     string Version,
@@ -65,7 +132,8 @@ public sealed record RequestItem(
     bool Direct,
     bool Development,
     ItemVerdict Verdict,
-    string? Note);
+    string? Note,
+    ItemEvidence? Evidence = null);
 
 /// <summary>A request with its whole tree and, once decided, the decision.</summary>
 public sealed record RequestDetail(
@@ -107,10 +175,25 @@ public static class IntakeErrors
     public const string NotPending = "intake.not-pending";
 }
 
-/// <summary>Someone asked for a tree to join the flock. Raised only when there is something to review.</summary>
-public sealed record RequestSubmitted(Guid RequestId, string Ecosystem, string Project, string RequestedBy, int ToReviewCount) : IIntegrationEvent
+/// <summary>
+/// Someone asked for a tree to join the flock. Raised only when there is something to review.
+/// <c>Tier</c> is the highest tier among the versions to review; Review auto-approves a green tree.
+/// </summary>
+public sealed record RequestSubmitted(Guid RequestId, string Ecosystem, string Project, string RequestedBy, int ToReviewCount, Tier? Tier = null, int BlockedCount = 0)
+    : IIntegrationEvent
 {
     public static string EventType => "flock.intake.request-submitted.v1";
+
+    public string Subject => RequestId.ToString();
+}
+
+/// <summary>
+/// A pending request was checked again, after a cyber lead's risk assessment or a quarantine
+/// release, and may have changed tier. Review auto-approves it if it is now green and unblocked.
+/// </summary>
+public sealed record RequestReassessed(Guid RequestId, string Ecosystem, Tier? Tier, int NeedsAssessmentCount, int BlockedCount) : IIntegrationEvent
+{
+    public static string EventType => "flock.intake.request-reassessed.v1";
 
     public string Subject => RequestId.ToString();
 }

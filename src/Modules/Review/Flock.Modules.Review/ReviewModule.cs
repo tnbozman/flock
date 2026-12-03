@@ -1,6 +1,9 @@
 using Flock.BuildingBlocks.Data;
+using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Modules;
+using Flock.Modules.Intake.Contracts;
 using Flock.Modules.Review.Data;
+using Flock.Modules.Review.Integration;
 using Flock.Modules.Review.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,5 +24,8 @@ public sealed class ReviewModule : IModule
         services.AddModuleDbContext<ReviewDbContext>(ReviewDbContext.Schema);
         services.AddScoped<IDecisionRepository, DecisionRepository>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<AutoApproval>();
+        services.AddScoped<IIntegrationEventHandler<RequestSubmitted>>(sp => sp.GetRequiredService<AutoApproval>());
+        services.AddScoped<IIntegrationEventHandler<RequestReassessed>>(sp => sp.GetRequiredService<AutoApproval>());
     }
 }
