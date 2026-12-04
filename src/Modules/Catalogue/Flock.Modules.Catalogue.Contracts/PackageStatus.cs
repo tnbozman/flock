@@ -121,6 +121,9 @@ public sealed record RecordDecision(
 /// <summary>Every version in the flock right now (approved, with a hash, risk not expired), optionally of one ecosystem.</summary>
 public sealed record ListApprovedPackages(string? Ecosystem) : IRequest<IReadOnlyList<PackageKey>>;
 
+/// <summary>Every quarantined version, so the watch can look for releases that fix them.</summary>
+public sealed record ListQuarantinedPackages : IRequest<IReadOnlyList<PackageKey>>;
+
 /// <summary>A version to take out of the flock at once, and why.</summary>
 public sealed record VersionToQuarantine(string Name, string Version, string Reason);
 

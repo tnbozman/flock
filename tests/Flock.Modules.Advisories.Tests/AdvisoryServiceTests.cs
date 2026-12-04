@@ -152,7 +152,11 @@ public sealed class AdvisoryServiceTests : Feeds
         Assert.StartsWith("GHSA-f1ck-kev0-0001, known exploited, high, EPSS 91%:", version.Reason, StringComparison.Ordinal);
         Assert.EndsWith("A cyber lead can assess it in flock.", version.Reason, StringComparison.Ordinal);
         Assert.Equal("flock:advisories", quarantine.ActorId);
-        Assert.IsType<FlockScanned>(Assert.Single(Events.Published));
+        Assert.IsType<FlockScanned>(Assert.Single(Events.Published.OfType<FlockScanned>()));
+
+        // The mild one quarantines nothing; @types/node's teams hear about it once.
+        var found = Assert.Single(Events.Published.OfType<AdvisoryFound>());
+        Assert.Equal("pkg:npm/%40types/node@22.1.0", found.Purl);
     }
 
     [Fact]

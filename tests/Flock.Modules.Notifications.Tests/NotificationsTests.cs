@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Flock.BuildingBlocks.Events;
+using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Identity.Contracts;
 using Flock.Modules.Intake.Contracts;
@@ -58,6 +59,37 @@ public sealed class NotificationsTests : IAsyncLifetime
 
     private static PackageVersionsChanged Quarantined(string purl) =>
         new("npm", ["left-pad"], "Quarantined", "flock watch (hourly)", null) { Purls = [purl] };
+
+    [Fact]
+    public async Task A_fix_for_a_quarantined_version_tells_whoever_asked_for_it()
+    {
+        await Notifier().HandleAsync(Event(new FixAvailable("pkg:npm/left-pad@1.1.3", "pkg:npm/left-pad@1.3.0", FixStanding.InFlock, ["GHSA-f1ck-kev0-0001"])), CancellationToken.None);
+
+        var note = Assert.Single((await Service().InboxAsync(Dev, [FlockRoles.Developer], CancellationToken.None)).Items);
+        Assert.Equal((NotificationKinds.FixAvailable, "left-pad 1.3.0 fixes quarantined 1.1.3"), (note.Kind, note.Title));
+        Assert.Contains("move to it now", note.Body, StringComparison.Ordinal);
+        Assert.Empty((await Service().InboxAsync(Cy, [FlockRoles.CyberLead], CancellationToken.None)).Items);
+    }
+
+    [Fact]
+    public async Task A_mild_advisory_tells_whoever_asked_for_the_version_that_it_still_installs()
+    {
+        await Notifier().HandleAsync(Event(new AdvisoryFound("pkg:npm/left-pad@1.1.3", "GHSA-mild-0001", AdvisorySeverity.Low, "A slow regex.", "1.3.0", "https://osv.dev/GHSA-mild-0001")), CancellationToken.None);
+
+        var note = Assert.Single((await Service().InboxAsync(Dev, [FlockRoles.Developer], CancellationToken.None)).Items);
+        Assert.Equal(NotificationKinds.AdvisoryFound, note.Kind);
+        Assert.Contains("it still installs", note.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_accepted_risk_about_to_run_out_tells_the_cyber_leads()
+    {
+        await Notifier().HandleAsync(Event(new RiskExpiring(Guid.NewGuid(), "pkg:npm/left-pad@1.1.3", ["GHSA-f1ck-kev0-0001"], new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero), "Cy")), CancellationToken.None);
+
+        var note = Assert.Single((await Service().InboxAsync(Cy, [FlockRoles.CyberLead], CancellationToken.None)).Items);
+        Assert.Equal((NotificationKinds.RiskExpiring, "The accepted risk on pkg:npm/left-pad@1.1.3 runs out 2026-12-18"), (note.Kind, note.Title));
+        Assert.Empty((await Service().InboxAsync(Dev, [FlockRoles.Developer], CancellationToken.None)).Items);
+    }
 
     [Fact]
     public async Task A_quarantine_tells_whoever_asked_for_the_version_and_the_cyber_leads()

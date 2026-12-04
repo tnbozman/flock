@@ -53,6 +53,21 @@ public sealed class WatchStateRecord
     public string? Failure { get; set; }
 }
 
+/// <summary>
+/// A notice the watch has raised: a fix found, an advisory found, a risk acceptance about to run out. Kept so each is
+/// raised once, however many rounds and replicas see it.
+/// </summary>
+public sealed class NoticeRecord
+{
+    /// <summary>The notice's kind, such as <c>fix-available</c>.</summary>
+    public required string Kind { get; set; }
+
+    /// <summary>What it's about, such as <c>pkg:npm/lodash@4.17.20 pkg:npm/lodash@4.17.21</c>.</summary>
+    public required string Key { get; set; }
+
+    public DateTimeOffset RaisedAt { get; set; }
+}
+
 /// <summary>The Advisories module's data layer. Owns the <c>advisories</c> schema and nothing else.</summary>
 public sealed class AdvisoriesDbContext(DbContextOptions<AdvisoriesDbContext> options) : DbContext(options)
 {
@@ -61,6 +76,8 @@ public sealed class AdvisoriesDbContext(DbContextOptions<AdvisoriesDbContext> op
     public DbSet<AssessmentRecord> Assessments => Set<AssessmentRecord>();
 
     public DbSet<WatchStateRecord> WatchState => Set<WatchStateRecord>();
+
+    public DbSet<NoticeRecord> Notices => Set<NoticeRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,6 +102,13 @@ public sealed class AdvisoriesDbContext(DbContextOptions<AdvisoriesDbContext> op
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Failure).HasMaxLength(2000);
+        });
+        modelBuilder.Entity<NoticeRecord>(e =>
+        {
+            e.ToTable("notices");
+            e.HasKey(x => new { x.Kind, x.Key });
+            e.Property(x => x.Kind).HasMaxLength(32);
+            e.Property(x => x.Key).HasMaxLength(800);
         });
         modelBuilder.HasJobLeases("watch_leases");
     }

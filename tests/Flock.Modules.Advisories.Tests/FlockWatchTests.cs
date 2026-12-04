@@ -20,6 +20,7 @@ public sealed class FlockWatchTests
 
     private readonly SharedState _state = new();
     private readonly Lease _lease = new();
+    private readonly CountedNotices _notices = new();
 
     private FlockWatch Watch(AdvisoriesOptions? options = null)
     {
@@ -27,9 +28,31 @@ public sealed class FlockWatchTests
             .AddScoped<IAdvisoryService>(_ => _scans)
             .AddSingleton<Flock.BuildingBlocks.Events.IEventPublisher>(_events)
             .AddSingleton<IWatchStateRepository>(_state)
+            .AddSingleton<IWatchNotices>(_notices)
             .AddKeyedSingleton<IJobLease>(AdvisoriesDbContext.Schema, _lease)
             .BuildServiceProvider();
         return new FlockWatch(services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options ?? new AdvisoriesOptions()), _clock, NullLogger<FlockWatch>.Instance);
+    }
+
+    private sealed class CountedNotices : IWatchNotices
+    {
+        public int FixRounds { get; private set; }
+
+        public Task<int> RaiseFixesAsync(CancellationToken cancellationToken)
+        {
+            FixRounds++;
+            return Task.FromResult(0);
+        }
+
+        public Task<int> RaiseExpiringAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+    }
+
+    [Fact]
+    public async Task Each_successful_round_looks_for_fixes_to_quarantined_versions()
+    {
+        await Watch().RunAsync(CancellationToken.None);
+
+        Assert.Equal(1, _notices.FixRounds);
     }
 
     private sealed class SharedState : IWatchStateRepository

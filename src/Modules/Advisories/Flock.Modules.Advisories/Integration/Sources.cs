@@ -37,6 +37,12 @@ public sealed class AdvisoriesOptions
     /// <summary>The longest a cyber lead's risk assessment may last, in days.</summary>
     public int MaxAssessmentDays { get; set; } = 180;
 
+    /// <summary>How many days before a risk acceptance runs out cyber leads are told (<c>risk-expiring</c>).</summary>
+    public int ExpiryWarningDays { get; set; } = 14;
+
+    /// <summary>How often flock looks for risk acceptances about to run out.</summary>
+    public TimeSpan ExpiryCheckInterval { get; set; } = TimeSpan.FromDays(1);
+
     /// <summary>How container images are scanned: with Trivy, as OSV has no records for images.</summary>
     public TrivyOptions Trivy { get; } = new();
 }

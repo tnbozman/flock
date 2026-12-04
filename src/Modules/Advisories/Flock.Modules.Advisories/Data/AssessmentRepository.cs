@@ -12,6 +12,9 @@ public interface IAssessmentRepository
 
     /// <summary>The newest assessments first, at most <paramref name="take"/>.</summary>
     Task<IReadOnlyList<AssessmentRecord>> ListRecentAsync(int take, CancellationToken cancellationToken);
+
+    /// <summary>Assessments that run out after <paramref name="from"/> and no later than <paramref name="to"/>.</summary>
+    Task<IReadOnlyList<AssessmentRecord>> ListExpiringAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
 }
 
 internal sealed class AssessmentRepository(AdvisoriesDbContext db) : IAssessmentRepository
@@ -41,4 +44,8 @@ internal sealed class AssessmentRepository(AdvisoriesDbContext db) : IAssessment
             .OrderByDescending(a => a.At)
             .Take(take)
             .ToList();
+
+    public async Task<IReadOnlyList<AssessmentRecord>> ListExpiringAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        // Filtered in memory: SQLite can't compare DateTimeOffset values. Assessments are few.
+        [.. (await db.Assessments.AsNoTracking().ToListAsync(cancellationToken)).Where(a => a.ExpiresAt > from && a.ExpiresAt <= to)];
 }

@@ -26,6 +26,13 @@ internal sealed class ListApprovedPackagesHandler(IQuarantineService service) : 
         service.ListApprovedAsync(request.Ecosystem, cancellationToken);
 }
 
+/// <summary>Lets the Advisories module's watch look for fixes to quarantined versions.</summary>
+internal sealed class ListQuarantinedPackagesHandler(IQuarantineService service) : IRequestHandler<ListQuarantinedPackages, IReadOnlyList<PackageKey>>
+{
+    public Task<IReadOnlyList<PackageKey>> HandleAsync(ListQuarantinedPackages request, CancellationToken cancellationToken) =>
+        service.ListQuarantinedAsync(cancellationToken);
+}
+
 /// <summary>Lets the Advisories module quarantine versions at once.</summary>
 internal sealed class QuarantineVersionsHandler(IQuarantineService service) : IRequestHandler<QuarantineVersions, int>
 {

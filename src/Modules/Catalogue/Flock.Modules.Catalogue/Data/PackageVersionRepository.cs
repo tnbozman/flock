@@ -14,6 +14,9 @@ public interface IPackageVersionRepository
     /// <summary>Every approved version with a recorded hash, optionally of one ecosystem.</summary>
     Task<IReadOnlyList<PackageVersionRecord>> ListAllApprovedAsync(string? ecosystem, CancellationToken cancellationToken);
 
+    /// <summary>Every version recorded as quarantined or approved: the two a quarantine can be read from.</summary>
+    Task<IReadOnlyList<PackageVersionRecord>> ListQuarantinedOrApprovedAsync(CancellationToken cancellationToken);
+
     /// <summary>Every version flock knows of one package.</summary>
     Task<IReadOnlyList<PackageVersionRecord>> ListVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken);
 
@@ -47,6 +50,11 @@ internal sealed class PackageVersionRepository(CatalogueDbContext db) : IPackage
     public async Task<IReadOnlyList<PackageVersionRecord>> ListAllApprovedAsync(string? ecosystem, CancellationToken cancellationToken) =>
         await db.PackageVersions.AsNoTracking()
             .Where(p => (ecosystem == null || p.Ecosystem == ecosystem) && p.State == PackageState.Approved && p.Integrity != null)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PackageVersionRecord>> ListQuarantinedOrApprovedAsync(CancellationToken cancellationToken) =>
+        await db.PackageVersions.AsNoTracking()
+            .Where(p => p.State == PackageState.Quarantined || p.State == PackageState.Approved)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<PackageVersionRecord>> ListVersionsAsync(string ecosystem, string name, CancellationToken cancellationToken) =>

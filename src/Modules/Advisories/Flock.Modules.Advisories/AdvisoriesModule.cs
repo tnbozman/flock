@@ -38,6 +38,9 @@ public sealed class AdvisoriesModule : IModule
         services.AddModuleDbContext<AdvisoriesDbContext>(AdvisoriesDbContext.Schema);
         services.AddScoped<IAssessmentRepository, AssessmentRepository>();
         services.AddScoped<IWatchStateRepository, WatchStateRepository>();
+        services.AddScoped<INoticeRepository, NoticeRepository>();
+        services.AddScoped<IWatchNotices, WatchNotices>();
+        services.AddHostedService<RiskExpiryWorker>();
         services.AddJobLeases<AdvisoriesDbContext>(AdvisoriesDbContext.Schema);
         services.AddScoped<IAdvisoryService, AdvisoryService>();
         services.AddScoped<IAssessmentService, AssessmentService>();

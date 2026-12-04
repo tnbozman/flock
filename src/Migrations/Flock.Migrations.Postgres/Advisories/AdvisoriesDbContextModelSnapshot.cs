@@ -96,6 +96,24 @@ namespace Flock.Migrations.Postgres.Advisories
                     b.ToTable("assessments", "advisories");
                 });
 
+            modelBuilder.Entity("Flock.Modules.Advisories.Data.NoticeRecord", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)");
+
+                    b.Property<DateTimeOffset>("RaisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Kind", "Key");
+
+                    b.ToTable("notices", "advisories");
+                });
+
             modelBuilder.Entity("Flock.Modules.Advisories.Data.WatchStateRecord", b =>
                 {
                     b.Property<int>("Id")

@@ -42,7 +42,16 @@ public static class NotificationKinds
     /// </summary>
     public const string FixOverdue = "fix-overdue";
 
-    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing, EvidenceSealed, EvidenceFailed, FixOverdue];
+    /// <summary>A release fixes a quarantined version. The people who asked for it hear, and their teams.</summary>
+    public const string FixAvailable = "fix-available";
+
+    /// <summary>An advisory below severe was found on an approved version: nothing is blocked, but its teams should know.</summary>
+    public const string AdvisoryFound = "advisory-found";
+
+    /// <summary>A cyber lead's risk acceptance runs out soon; after it, the version is quarantined again. Cyber leads hear.</summary>
+    public const string RiskExpiring = "risk-expiring";
+
+    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing, EvidenceSealed, EvidenceFailed, FixOverdue, FixAvailable, AdvisoryFound, RiskExpiring];
 
     /// <summary>Kinds a webhook gets only when it lists them, because they come every day.</summary>
     public static readonly IReadOnlyList<string> OptIn = [EvidenceSealed];

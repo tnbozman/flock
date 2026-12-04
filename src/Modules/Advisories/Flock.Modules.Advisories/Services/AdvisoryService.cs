@@ -34,6 +34,7 @@ internal sealed partial class AdvisoryService(
     IKnownExploitedCatalog knownExploited,
     IExploitPrediction prediction,
     IAssessmentRepository assessments,
+    INoticeRepository notices,
     ISender sender,
     IEventPublisher events,
     TimeProvider clock,
@@ -132,8 +133,14 @@ internal sealed partial class AdvisoryService(
                     toQuarantine.Add(new VersionToQuarantine(version.Name, version.Version, Reason(severe)));
                 }
 
+                var purl = PackageUrl.Create(ecosystem.Key, version.Name, version.Version).ToString();
+                if (severe.Count == 0)
+                {
+                    await RaiseFoundAsync(purl, version.Advisories.Where(a => a.Accepted is null), cancellationToken);
+                }
+
                 affected.Add(new ScanFinding(
-                    PackageUrl.Create(ecosystem.Key, version.Name, version.Version).ToString(),
+                    purl,
                     [.. version.Advisories.Select(a => a.Id)],
                     severe.Count > 0,
                     severe.Count > 0));
@@ -150,6 +157,21 @@ internal sealed partial class AdvisoryService(
         LogScanned(logger, flock.Count, affected.Count, quarantined, by.Id);
         await events.PublishAsync(EventSource, new FlockScanned(flock.Count, affected.Count, quarantined, by.Name) { SevereFound = severeFound }, cancellationToken);
         return new ScanResult(flock.Count, affected, quarantined);
+    }
+
+    /// <summary>
+    /// Tells an approved version's teams about advisories below severe, once each: not enough to quarantine, but worth
+    /// knowing. (A severe one quarantines the version, which tells them already.)
+    /// </summary>
+    private async Task RaiseFoundAsync(string purl, IEnumerable<Advisory> advisories, CancellationToken cancellationToken)
+    {
+        foreach (var advisory in advisories)
+        {
+            if (await notices.TryRecordAsync(NoticeKinds.AdvisoryFound, $"{purl} {advisory.Id}", clock.GetUtcNow(), cancellationToken))
+            {
+                await events.PublishAsync(EventSource, new AdvisoryFound(purl, advisory.Id, advisory.Severity, advisory.Summary, advisory.FixedIn.Count > 0 ? advisory.FixedIn[0] : null, advisory.Url), cancellationToken);
+            }
+        }
     }
 
     /// <summary>The quarantine reason a developer sees at the gate: what, how bad, and the next step.</summary>
