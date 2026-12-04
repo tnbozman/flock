@@ -6,11 +6,13 @@ import RequestTree from '../components/RequestTree.vue'
 import { describeError } from '../api/client'
 import type { RequestDetail } from '../api/types'
 import { api } from '../auth/useAuth'
+import { applicationsByProject, loadGroups } from '../groups'
 import { ago, describeRequest, requestStatuses } from '../requests'
 
 const props = defineProps<{ id: string }>()
 const request = ref<RequestDetail | null>(null)
 const problem = ref<string | null>(null)
+const applications = ref(new Map<string, string[]>())
 
 async function load() {
   problem.value = null
@@ -22,7 +24,10 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  applications.value = applicationsByProject(await loadGroups())
+})
 watch(() => props.id, load)
 </script>
 
@@ -40,6 +45,7 @@ watch(() => props.id, load)
             :value="requestStatuses[request.summary.status].label"
             data-test="status"
           />
+          <Tag v-for="application in applications.get(request.summary.project) ?? []" :key="application" severity="secondary" icon="pi pi-th-large" :value="application" data-test="application" />
         </div>
         <p class="text-sm text-surface-500">
           {{ request.summary.ecosystem }}<template v-if="request.summary.teamName"> · for {{ request.summary.teamName }}</template> · asked by {{ request.summary.requestedByName }} {{ ago(request.summary.submittedAt) }} · {{ describeRequest(request.summary) }}

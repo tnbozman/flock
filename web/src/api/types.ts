@@ -35,6 +35,7 @@ export type FlockRole =
   | 'flock.cyber-lead'
   | 'flock.developer'
   | 'flock.reader'
+  | 'flock.evidence-collector'
 
 export type Permission =
   | 'flock.read'
@@ -45,6 +46,7 @@ export type Permission =
   | 'flock.administer'
   | 'flock.audit'
   | 'flock.manage-secrets'
+  | 'flock.evidence'
 
 export type PackageState = 'Unknown' | 'Approved' | 'Quarantined' | 'MissingUpstream' | 'Rejected'
 
@@ -435,6 +437,8 @@ export interface Dashboard {
   safety: SafetyTotals
   daily: { day: string; submitted: number; approved: number; rejected: number }[]
   highlights: string[]
+  /** The group the requests were narrowed to; safety counts stay flock-wide. */
+  group?: string | null
 }
 
 /** A proposed auto-approval rule, for POST /api/v1/insights/replay. */
@@ -489,4 +493,100 @@ export interface AuditEntry {
 export interface AuditPage {
   entries: AuditEntry[]
   next: number | null
+}
+
+export type GroupKind = 'application' | 'portfolio'
+export type Criticality = 'low' | 'medium' | 'high' | 'critical'
+
+/** A group from GET /api/v1/groups: an application (projects that ship as one product) or a portfolio of them. */
+export interface Group {
+  key: string
+  name: string
+  kind: GroupKind
+  parent: string | null
+  owner: { id: string; name: string } | null
+  criticality: Criticality
+  internetFacing: boolean
+  environments: string[]
+  projects: string[]
+  repositories: string[]
+  /** Its own projects and those of every group nested in it, each once. */
+  allProjects: string[]
+  /** Whether the signed-in person may change it. */
+  canManage: boolean
+  updatedBy: string
+  updatedAt: string
+}
+
+/** What POST and PUT /api/v1/groups take. */
+export interface GroupInput {
+  key?: string
+  name: string
+  kind: GroupKind
+  parent: string | null
+  ownerTeamId: string | null
+  criticality: Criticality
+  internetFacing: boolean
+  environments: string[]
+  projects: string[]
+  repositories: string[]
+}
+
+export type CheckOutcome = 'pass' | 'fail' | 'manual'
+
+/** One governance check, as the evidence API publishes it. */
+export interface EvidenceCheck {
+  id: string
+  outcome: CheckOutcome
+  observation: string
+  counts: Record<string, number>
+}
+
+/** A day's checks from GET /api/v1/evidence/days/{date}/checks (schema flock.evidence.checks/v1). */
+export interface EvidenceDay {
+  schema: string
+  instance: string
+  date: string
+  scope: { kind: 'enterprise' | 'group' | 'project'; key: string | null }
+  policy: { sha256: string | null }
+  riskProfile: { sha256: string | null }
+  summary: { passed: number; failed: number; manual: number }
+  checks: EvidenceCheck[]
+  counts: Record<string, number>
+  previous?: { date: string; sha256: string } | null
+  sealed: boolean
+  sha256?: string
+  /** On an unsealed result: false while the day is still going. */
+  final?: boolean
+}
+
+/** A sealed day in the list. */
+export interface SealedDay {
+  date: string
+  sha256: string
+  previousSha256: string | null
+  passed: number
+  failed: number
+  changed: boolean
+  keyId: string
+  sealedAt: string
+}
+
+/** GET /api/v1/evidence. */
+export interface EvidenceStatus {
+  schema: string
+  predicateType: string
+  instance: string
+  retentionDays: number
+  signingConfigured: boolean
+  signingEphemeral: boolean
+  keyId: string | null
+  latest: SealedDay | null
+}
+
+/** GET /api/v1/evidence/risk-profile. */
+export interface RiskProfile {
+  live: { sha256: string; document: unknown }
+  approved: { sha256: string; approvedBy: string; approvedAt: string; document: unknown } | null
+  matches: boolean
 }
