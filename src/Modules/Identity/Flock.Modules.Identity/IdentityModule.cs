@@ -26,6 +26,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IProviderClaimsReader, OidcClaimsReader>();
         services.AddSingleton<IProviderClaimsReader, KeycloakClaimsReader>();
         services.AddSingleton<IProviderClaimsReader, EntraClaimsReader>();
+        services.AddSingleton<IProviderClaimsReader, WorkloadClaimsReader>();
         services.AddFlockAuthentication(registry);
 
         services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);

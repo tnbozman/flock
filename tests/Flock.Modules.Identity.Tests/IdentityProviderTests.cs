@@ -120,4 +120,42 @@ public sealed class IdentityProviderTests
         Assert.Empty(registry.All);
         Assert.Null(registry.FindByIssuer("https://id.example.com"));
     }
+
+    [Fact]
+    public void A_CI_workload_identity_needs_no_client_and_names_a_repository_not_a_person()
+    {
+        var registry = Registry(new()
+        {
+            ["Identity:Providers:keycloak:Kind"] = "Keycloak",
+            ["Identity:Providers:keycloak:Authority"] = "https://id.example.com/realms/flock",
+            ["Identity:Providers:keycloak:ClientId"] = "flock-web",
+            ["Identity:Providers:keycloak:Audiences:0"] = "flock-api",
+            ["Identity:Providers:github:Kind"] = "Workload",
+            ["Identity:Providers:github:Authority"] = "https://token.actions.githubusercontent.com",
+            ["Identity:Providers:github:Audiences:0"] = "https://flock.example.com",
+        });
+
+        var github = registry.FindByIssuer("https://token.actions.githubusercontent.com")!;
+        Assert.Equal(IdentityProviderKind.Workload, github.Kind);
+        Assert.Equal("repository", github.RepositoryClaim);
+        Assert.Equal("github.com/", github.RepositoryPrefix);
+
+        // People never sign in with it: it isn't offered on the sign-in page, and provisioning ignores it.
+        Assert.Equal(["keycloak"], registry.People.Select(p => p.Name));
+        Assert.Equal(2, registry.All.Count);
+    }
+
+    [Fact]
+    public void A_CI_workload_identity_can_not_be_given_roles()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => IdentityProvider.From("github", new IdentityProviderOptions
+        {
+            Kind = IdentityProviderKind.Workload,
+            Authority = "https://token.actions.githubusercontent.com",
+            Audiences = ["https://flock.example.com"],
+            RoleMap = { ["acme/payments"] = FlockRoles.Admin },
+        }));
+
+        Assert.Contains("RoleMap", ex.Message, StringComparison.Ordinal);
+    }
 }

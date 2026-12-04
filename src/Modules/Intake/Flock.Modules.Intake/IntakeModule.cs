@@ -32,6 +32,7 @@ public sealed class IntakeModule : IModule
         services.AddRequestHandler<FindPendingRequest, Guid?, FindPendingRequestHandler>();
         services.AddRequestHandler<FindRequesters, IReadOnlyList<Requester>, FindRequestersHandler>();
         services.AddRequestHandler<FindUsage, IReadOnlyList<PackageUsage>, FindUsageHandler>();
+        services.AddRequestHandler<ListProjectPackages, IReadOnlyList<ProjectPackage>, ListProjectPackagesHandler>();
         services.AddRequestHandler<CloseRequest, Result<RequestDetail>, CloseRequestHandler>();
         services.AddRequestHandler<ReopenRequest, bool, ReopenRequestHandler>();
         services.AddScoped<IIntegrationEventHandler<RiskAccepted>, ReassessOnRiskAccepted>();

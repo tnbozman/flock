@@ -44,8 +44,12 @@ portfolio, every application inside it.
 
 The checks need a baseline: what the organisation decided its review policy should be. That's the **risk
 profile**: the review policy in force (green auto-approval, self-approval) plus Assurance's thresholds
-(`Assurance:ReviewSla:MedianHours` 24, `P95Hours` 72, `MaxAcceptanceDays` 180, `DriftGraceHours` 24), as
-canonical JSON, hashed with SHA-256.
+(`Assurance:ReviewSla:MedianHours` 24, `P95Hours` 72, `MaxAcceptanceDays` 180, `DriftGraceHours` 24) and the
+patch windows (`Assurance:Patching:CriticalHours` 48, `InternetFacingDays` 14, `OtherDays` 30; see
+[Products](#products-releases-patch-windows-and-vex)), as canonical JSON, hashed with SHA-256.
+
+Upgrading from a flock without patch windows (before sprint 13) changes the document, so a cyber lead approves
+the risk profile again; until then the day counts it as drift, like any other change.
 
 A cyber lead approves the policy in force as the risk profile (**Evidence**, or
 `POST /api/v1/evidence/risk-profile`); no one else can, so an admin who changes the policy can't also bless
@@ -145,6 +149,109 @@ them), plus the flock-wide ones (policy, advisory watch, leavers). Scoped result
 and are not signed: the sealed enterprise day is the signed record, and a scope is a view onto it.
 Today's checks so far are available the same way, unsealed (`"sealed": false, "final": false`).
 
+## Products: releases, patch windows and VEX
+
+The platform checks say the gate held. Products answer the question patch policies actually run on: **how long
+has a fix been available that this application's release hasn't taken?** Each application is checked against
+what it ships, and a GRC platform can show one line per product instead of a list of CVEs.
+
+### Recording releases from CI
+
+After the build, CI sends the release's [CycloneDX](https://cyclonedx.org/) JSON SBOM (spec 1.4 to 1.6, as Syft,
+cdxgen, Trivy or the CycloneDX tools write it) with the version and the environment it's deployed to:
+
+```yaml
+# .github/workflows/release.yml
+permissions:
+  contents: read
+  id-token: write          # the job's own OIDC token signs it in to flock: no secret to store
+steps:
+  - run: syft . -o cyclonedx-json=bom.json
+  - uses: tnbozman/flock/.github/actions/sbom-push@main   # pin to a release tag or commit
+    with:
+      url: https://flock.example.com
+      app: APP-0042
+      environment: production
+      file: bom.json
+```
+
+Outside GitHub, install the CLI (`dotnet tool install --global Flock.Cli`) and run
+`flock sbom push --url … --app APP-0042 --environment production --file bom.json`, with an OIDC token your CI
+minted for flock in `FLOCK_ID_TOKEN` (GitLab: an `id_tokens:` entry). The call underneath is
+`POST /api/v1/applications/{key}/sboms?version=&environment=` with the SBOM as the body. The environment may be
+left out when the application deploys to one (or names none, which means `production`).
+
+The job signs in as a **workload identity** ([identity.md](identity.md#ci-workload-identities)): a token that names
+its repository and no person. flock grants it no role; it may record releases only for applications whose
+**repositories** list that repository (`github.com/acme/payments-api`), and nothing else, not even a look at the
+flock. Admins, and leads of the owning team, can send an SBOM by hand too (**Groups**, *Record a release*).
+
+flock keeps **package URLs, never the SBOM**: each component's `purl` (without qualifiers) and the SBOM's SHA-256,
+so a collector can match the file it holds. It keeps the current and the previous release per environment;
+sending the same version again replaces it. An SBOM with no package URLs is refused (`assurance.sbom-invalid`):
+generate it from the lockfile or the built image, not from source alone.
+
+**Lean start.** An application with no releases recorded is judged from the lockfiles its projects sent flock
+(the latest request per project and ecosystem that wasn't rejected). `supplychain.app.sbom_current` is then
+`manual`, and the status says `"source": "lockfile"`. Add SBOMs for the products a customer or regulator asks
+about.
+
+### The application checks
+
+| Id | Passes when |
+| --- | --- |
+| `supplychain.app.sbom_current` | Every environment the application deploys to has its deployed release's SBOM (`manual` with no SBOMs) |
+| `supplychain.app.components_approved` | Every component from an ecosystem flock gates is in the flock. One that isn't came in another way (a bypass: see [egress-lockdown.md](egress-lockdown.md)) or was quarantined, rejected or lost since. Components of other ecosystems (OS packages, Go modules) and your own packages (`Assurance:Products:FirstParty`, package URL prefixes such as `pkg:npm/%40acme/`) are counted, not failed |
+| `supplychain.app.fixes_in_window` | No fix has been available longer than its patch window without being deployed |
+| `supplychain.app.no_unsupported_components` | No component is a lost sheep (deleted or yanked upstream). flock doesn't track deprecation or end of life yet |
+| `supplychain.app.exceptions_current` | Every known vulnerability with no fix has an in-date risk acceptance by a cyber lead |
+
+**Patch windows** come from the risk profile: 48 hours for a critical, known exploited (CISA KEV) or malicious
+advisory; otherwise two weeks for an internet-facing application and a month for the rest (the ISM's
+ISM-1876, ISM-1690 and ISM-1693 defaults). The window starts **when flock first sees a fix listed** for that
+advisory on that package, and that start is shared by every application and version: flock doesn't record
+when upstream published the fixed version, so for history before flock watched an application the window
+runs from the first time flock evaluated it. Applications are evaluated every hour
+(`Assurance:Products:EvaluateInterval`) and whenever a release is recorded. A finding closes when every
+environment's current release has left the vulnerable version.
+
+A malware report has no fix: remove the package within the critical window. A risk acceptance stops the
+clock until it ends.
+
+### Reading an application's status
+
+`GET /api/v1/evidence/applications/{key}/status` (schema `flock.evidence.application/v1`,
+`GET /api/v1/evidence/schemas/application-v1.json`) returns the five checks, the releases, and every finding:
+the component, the advisory and its aliases, severity, `fixedIn`, the state (`overdue`, `in-window`, `no-fix`,
+`accepted`), when the window started and closes, an acceptance's end, and the environments that ship it.
+It's computed when asked and not signed. If the advisory feeds don't answer, it's a 503
+(`assurance.advisories-unavailable`), never an empty list.
+
+A collector turns findings into its platform's records: an `overdue` finding into a finding on the asset that
+closes when it leaves the list, an `accepted` one into a security exception with its end date. When an
+application's exposure changes, flock raises `flock.assurance.application-exposure-changed.v1`; a fix that
+goes overdue notifies the owning team and its leads, and webhooks (`fix-overdue`,
+[notifications.md](notifications.md)).
+
+### VEX per release
+
+`GET /api/v1/evidence/applications/{key}/releases/{version}/vex` (optionally `?environment=`) returns a
+[CycloneDX 1.6](https://cyclonedx.org/capabilities/vex/) VEX document for a kept release. Each vulnerability
+`affects` components by package URL, as the release's SBOM names them, and its `analysis` says:
+
+| flock's state | `analysis.state` | `response` |
+| --- | --- | --- |
+| overdue, in-window | `exploitable` | `update`, with the fixed version and the window in `detail` |
+| no-fix | `exploitable` | none |
+| accepted | `exploitable` | `will_not_fix`, with the acceptance's end in `detail` |
+| in the previous release, gone from this one | `resolved` | none |
+
+`exploitable` means the version is affected: flock doesn't know whether the vulnerable code is reached. The
+EU Cyber Resilience Act's vulnerability handling, and many customer questionnaires, ask for this per release.
+
+People with any role read the same at `/api/v1/applications/{key}/status` and
+`/api/v1/applications/{key}/releases/{version}/vex`, and on the **Groups** page.
+
 ## Retention
 
 Facts and sealed days are kept for `Assurance:RetentionDays` (730: two years, an audit period plus a
@@ -169,5 +276,9 @@ role to the collector's service principal ([identity.md](identity.md#roles)).
 | `POST /api/v1/evidence/risk-profile` | cyber leads | Approve the policy in force as the risk profile |
 | `GET /api/v1/evidence/keys` | anyone | The public keys, in PEM, with their key ids |
 | `GET /api/v1/evidence/schemas/checks-v1.json` | anyone | The JSON Schema for the checks |
+| `GET /api/v1/evidence/applications/{key}/status` | evidence readers | An application's checks, releases and findings |
+| `GET /api/v1/evidence/applications/{key}/releases/{version}/vex` | evidence readers | A release's CycloneDX VEX |
+| `GET /api/v1/evidence/schemas/application-v1.json` | anyone | The JSON Schema for an application's status |
+| `POST /api/v1/applications/{key}/sboms` | CI workload identities of the application's repositories; admins; leads of the owning team | Record a release from its CycloneDX SBOM |
 
 Evidence readers are collectors, cyber leads, admins and super admins.

@@ -1,0 +1,58 @@
+name: flock sbom push
+description: >-
+  Records a release's CycloneDX SBOM in flock, so flock can tell how long fixes have been available and not taken
+  in what this application ships. Signs in with the job's own OIDC token: give the job permissions id-token: write.
+inputs:
+  url:
+    description: flock's address, such as https://flock.example.com
+    required: true
+  app:
+    description: The application's key in flock (its group key, such as APP-0042)
+    required: true
+  file:
+    description: The CycloneDX JSON SBOM (spec 1.4 to 1.6), from Syft, cdxgen, Trivy or the CycloneDX tools
+    required: true
+  environment:
+    description: Where this release is deployed, such as production. May be left out when the application has one environment
+    required: false
+    default: ''
+  version:
+    description: The release. Defaults to the SBOM's metadata.component.version
+    required: false
+    default: ''
+  audience:
+    description: The audience of the OIDC token; must be one flock's workload identity provider accepts. Defaults to url
+    required: false
+    default: ''
+  cli-version:
+    description: The Flock.Cli version to install, such as the flock release you run. Latest when left out
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - name: install the flock CLI
+      shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.cli-version }}
+      run: |
+        if [ -n "$CLI_VERSION" ]; then dotnet tool install --global Flock.Cli --version "$CLI_VERSION"
+        else dotnet tool install --global Flock.Cli; fi
+    - name: record the release in flock
+      shell: bash
+      env:
+        FLOCK_URL: ${{ inputs.url }}
+        FLOCK_AUDIENCE: ${{ inputs.audience }}
+        APP: ${{ inputs.app }}
+        FILE: ${{ inputs.file }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        args=(sbom push --app "$APP" --file "$FILE")
+        [ -n "$ENVIRONMENT" ] && args+=(--environment "$ENVIRONMENT")
+        [ -n "$VERSION" ] && args+=(--version "$VERSION")
+        [ -z "$FLOCK_AUDIENCE" ] && unset FLOCK_AUDIENCE
+        flock "${args[@]}"

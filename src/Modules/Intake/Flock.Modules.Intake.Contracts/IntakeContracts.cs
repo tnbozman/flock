@@ -182,6 +182,15 @@ public sealed record PackageUsage(string Project, string? TeamName, bool Direct,
 /// </summary>
 public sealed record FindUsage(string Ecosystem, string Name, string Version) : IRequest<IReadOnlyList<PackageUsage>>;
 
+/// <summary>A package version a project ships, from its latest lockfile that wasn't turned away.</summary>
+public sealed record ProjectPackage(string Project, string Ecosystem, string Name, string Version, bool Direct);
+
+/// <summary>
+/// What these projects ship: for each project and ecosystem, the shipped (not development-only) versions of
+/// its latest request that wasn't rejected. It's the lockfile as flock last saw it, not a build's SBOM.
+/// </summary>
+public sealed record ListProjectPackages(IReadOnlyList<string> Projects) : IRequest<IReadOnlyList<ProjectPackage>>;
+
 /// <summary>
 /// Closes a pending request with a reviewer's outcome. Fails with <see cref="IntakeErrors.NotPending"/>
 /// when someone else decided it first, so a request is decided exactly once.

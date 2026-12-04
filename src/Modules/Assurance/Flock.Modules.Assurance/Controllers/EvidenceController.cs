@@ -19,7 +19,7 @@ public sealed record EvidenceKey(string KeyId, string Algorithm, string PublicKe
 [ApiController]
 [Route("api/v1/evidence")]
 [Authorize(Policy = FlockPolicies.Evidence)]
-public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileService profiles, IEvidenceSigner signer) : ControllerBase
+public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileService profiles, IEvidenceSigner signer, IProductService products) : ControllerBase
 {
     /// <summary>Whether days can be sealed (a signing key is configured), and the latest sealed day.</summary>
     [HttpGet]
@@ -55,6 +55,26 @@ public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileSe
     public async Task<IActionResult> Checks(string date, [FromQuery] string? group, [FromQuery] string? project, CancellationToken cancellationToken) =>
         Answer(await evidence.ChecksAsync(date, group, project, cancellationToken), checks => Content(checks.ToJsonString(), "application/json", Encoding.UTF8));
 
+    /// <summary>
+    /// An application's patching and supply-chain status (schema <c>flock.evidence.application/v1</c>): its five
+    /// checks, releases and known vulnerabilities. Computed when asked, unsigned.
+    /// </summary>
+    [HttpGet("applications/{key}/status")]
+    [ProducesResponseType<ApplicationStatus>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ApplicationStatus(string key, CancellationToken cancellationToken) =>
+        ApplicationsController.Answer(this, await products.StatusAsync(key, cancellationToken), Ok);
+
+    /// <summary>A CycloneDX 1.6 VEX document for one of the application's releases.</summary>
+    [HttpGet("applications/{key}/releases/{version}/vex")]
+    [Produces("application/vnd.cyclonedx+json")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Vex(string key, string version, [FromQuery] string? environment, CancellationToken cancellationToken) =>
+        ApplicationsController.Answer(this, await products.VexAsync(key, version, environment, cancellationToken),
+            vex => Content(vex.ToJsonString(), "application/vnd.cyclonedx+json", Encoding.UTF8));
+
     /// <summary>The review policy in force, the approved risk profile, and whether they match.</summary>
     [HttpGet("risk-profile")]
     [ProducesResponseType<RiskProfileView>(StatusCodes.Status200OK)]
@@ -78,9 +98,17 @@ public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileSe
     [HttpGet("schemas/checks-v1.json")]
     [AllowAnonymous]
     [Produces("application/schema+json")]
-    public IActionResult ChecksSchema()
+    public IActionResult ChecksSchema() => Schema("evidence-checks-v1.schema.json");
+
+    /// <summary>The JSON Schema of an application's status document. Public, like the checks schema.</summary>
+    [HttpGet("schemas/application-v1.json")]
+    [AllowAnonymous]
+    [Produces("application/schema+json")]
+    public IActionResult ApplicationSchema() => Schema("evidence-application-v1.schema.json");
+
+    private ContentResult Schema(string name)
     {
-        using var stream = typeof(EvidenceController).Assembly.GetManifestResourceStream("evidence-checks-v1.schema.json")!;
+        using var stream = typeof(EvidenceController).Assembly.GetManifestResourceStream(name)!;
         using var reader = new StreamReader(stream);
         return Content(reader.ReadToEnd(), "application/schema+json", Encoding.UTF8);
     }

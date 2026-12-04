@@ -127,4 +127,23 @@ public sealed class ClaimsReaderTests
     {
         Assert.Throws<InvalidOperationException>(() => new KeycloakClaimsReader().Read(Principal(("name", "nobody")), Keycloak));
     }
+
+    [Fact]
+    public void A_CI_workload_identity_reads_the_repository_and_no_roles()
+    {
+        var github = IdentityProvider.From("github", new IdentityProviderOptions
+        {
+            Kind = IdentityProviderKind.Workload,
+            Authority = "https://token.actions.githubusercontent.com",
+            Audiences = ["https://flock.example.com"],
+        });
+        var principal = Principal(("sub", "repo:acme/payments-api:environment:production"), ("repository", "acme/payments-api"), ("roles", FlockRoles.Admin));
+
+        var identity = new WorkloadClaimsReader().Read(principal, github);
+
+        Assert.Equal("repo:acme/payments-api:environment:production", identity.Subject);
+        Assert.Equal("github.com/acme/payments-api", identity.Repository);
+        Assert.Empty(identity.RoleValues);
+        Assert.Equal("CI github.com/acme/payments-api", identity.DisplayName);
+    }
 }

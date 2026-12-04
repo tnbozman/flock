@@ -31,7 +31,9 @@ internal sealed class InsightsRecorder(IInsightsService service) :
     IIntegrationEventHandler<FlockCounted>,
     IIntegrationEventHandler<GroupChanged>,
     IIntegrationEventHandler<RiskProfileApproved>,
-    IIntegrationEventHandler<DaySealed>
+    IIntegrationEventHandler<DaySealed>,
+    IIntegrationEventHandler<ReleaseRecorded>,
+    IIntegrationEventHandler<ApplicationExposureChanged>
 {
     public Task HandleAsync(CloudEvent<UserRegistered> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
@@ -70,6 +72,10 @@ internal sealed class InsightsRecorder(IInsightsService service) :
     public Task HandleAsync(CloudEvent<RiskProfileApproved> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
     public Task HandleAsync(CloudEvent<DaySealed> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<ReleaseRecorded> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<ApplicationExposureChanged> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
     /// <summary>Registers the recorder for every event type it records.</summary>
     public static void Register(IServiceCollection services)

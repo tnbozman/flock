@@ -30,4 +30,33 @@ export class GroupsPage {
     await form.getByRole('button', { name: 'Create group' }).click()
     await expect(this.row(key)).toBeVisible()
   }
+
+  /** Opens a group's details by clicking its row. */
+  async open(key: string) {
+    await this.row(key).getByRole('button').first().click()
+    await expect(this.status(key)).toBeVisible()
+  }
+
+  /** An application's patching status panel. */
+  status(key: string) {
+    return this.row(key).getByRole('region', { name: 'Patching status' })
+  }
+
+  /** One known vulnerability in what an application ships, by component. */
+  finding(key: string, component: string) {
+    return this.status(key).getByTestId('finding').filter({ hasText: component })
+  }
+
+  check(key: string, id: string) {
+    return this.status(key).locator(`[data-test=app-check][data-id="${id}"]`)
+  }
+
+  /** Records a release by hand, as CI would with flock sbom push, from a CycloneDX SBOM. */
+  async recordRelease(key: string, version: string, sbom: object) {
+    const status = this.status(key)
+    await status.getByLabel('CycloneDX SBOM (JSON)').setInputFiles({ name: 'bom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sbom)) })
+    await status.getByLabel('Version').fill(version)
+    await status.getByRole('button', { name: 'Record a release' }).click()
+    await expect(status.getByTestId('release').filter({ hasText: version })).toBeVisible()
+  }
 }

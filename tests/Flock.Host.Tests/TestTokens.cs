@@ -48,6 +48,25 @@ public static class TestTokens
             ["realm_access"] = new Dictionary<string, object> { ["roles"] = realmRoles },
         });
 
+    public const string GitHubActionsIssuer = "https://token.actions.githubusercontent.com";
+    public const string GitHubActionsAudience = "https://flock.test";
+
+    /// <summary>
+    /// A GitHub Actions OIDC token, as a workflow with <c>permissions: id-token: write</c> asks for one: it names the
+    /// repository and the job's ref, never a person. flock ignores any roles it carries.
+    /// </summary>
+    public static string GitHubActions(string repository, string environment = "production") =>
+        Create(GitHubActionsIssuer, GitHubActionsAudience, new()
+        {
+            ["sub"] = $"repo:{repository}:environment:{environment}",
+            ["repository"] = repository,
+            ["repository_owner"] = repository.Split('/')[0],
+            ["ref"] = "refs/heads/main",
+            ["environment"] = environment,
+            ["workflow"] = "release",
+            ["roles"] = new[] { "flock.admin" }, // ignored: a workload identity is never given a role
+        });
+
     /// <summary>An Entra ID access token, v2 by default, with app roles and optional groups.</summary>
     public static string Entra(
         string objectId,

@@ -10,7 +10,11 @@ public sealed record ExternalIdentity(
     string? Email,
     string DisplayName,
     IReadOnlyList<string> RoleValues,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>For a CI workload identity, the repository its job runs in, as applications list it.</summary>
+    public string? Repository { get; init; }
+}
 
 /// <summary>Stable warning codes, shown to the person and documented in <c>docs/errors.md</c>.</summary>
 public static class IdentityWarnings
@@ -149,6 +153,22 @@ internal sealed class EntraClaimsReader : IProviderClaimsReader
 
         using var doc = JsonDocument.Parse(names);
         return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("groups", out _);
+    }
+}
+
+/// <summary>
+/// A CI workload identity: the job's repository, and no roles whatever the token carries. The subject is the
+/// token's <c>sub</c>, such as <c>repo:acme/payments-api:environment:production</c>.
+/// </summary>
+internal sealed class WorkloadClaimsReader : IProviderClaimsReader
+{
+    public IdentityProviderKind Kind => IdentityProviderKind.Workload;
+
+    public ExternalIdentity Read(ClaimsPrincipal principal, IdentityProvider provider)
+    {
+        var subject = principal.RequireSubject("sub");
+        var repository = principal.First(provider.RepositoryClaim) is { } value ? provider.RepositoryPrefix + value.Trim('/') : null;
+        return new ExternalIdentity(subject, null, repository is null ? subject : $"CI {repository}", [], []) { Repository = repository };
     }
 }
 

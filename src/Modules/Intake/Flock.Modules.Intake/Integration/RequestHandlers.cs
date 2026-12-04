@@ -55,3 +55,9 @@ internal sealed class FindUsageHandler(IRequestService service) : IRequestHandle
     public Task<IReadOnlyList<PackageUsage>> HandleAsync(FindUsage request, CancellationToken cancellationToken) =>
         service.FindUsageAsync(request, cancellationToken);
 }
+
+internal sealed class ListProjectPackagesHandler(IRequestService service) : IRequestHandler<ListProjectPackages, IReadOnlyList<ProjectPackage>>
+{
+    public Task<IReadOnlyList<ProjectPackage>> HandleAsync(ListProjectPackages request, CancellationToken cancellationToken) =>
+        service.ListProjectPackagesAsync(request, cancellationToken);
+}

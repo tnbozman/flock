@@ -36,7 +36,13 @@ public static class NotificationKinds
     /// <summary>A sealed day has failed checks. Cyber leads hear, and webhooks.</summary>
     public const string EvidenceFailed = "evidence-failed";
 
-    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing, EvidenceSealed, EvidenceFailed];
+    /// <summary>
+    /// A fix in what an application ships went past its patch window. The owning team and its leads hear, and
+    /// webhooks (a GRC platform can open a finding from it).
+    /// </summary>
+    public const string FixOverdue = "fix-overdue";
+
+    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing, EvidenceSealed, EvidenceFailed, FixOverdue];
 
     /// <summary>Kinds a webhook gets only when it lists them, because they come every day.</summary>
     public static readonly IReadOnlyList<string> OptIn = [EvidenceSealed];

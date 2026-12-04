@@ -120,6 +120,76 @@ public sealed class SealedDayRecord
     public long SealedAtMs { get; set; }
 }
 
+/// <summary>
+/// A release of an application, recorded from its SBOM. flock keeps the current and the previous release per
+/// environment, never the SBOM itself: only its components' package URLs.
+/// </summary>
+public sealed class ReleaseRecord
+{
+    public Guid Id { get; set; }
+
+    public required string GroupKey { get; set; }
+
+    /// <summary>Where it's deployed, such as <c>production</c>.</summary>
+    public required string Environment { get; set; }
+
+    public required string Version { get; set; }
+
+    /// <summary>SHA-256 of the SBOM as sent, so a collector can match it to the file it holds.</summary>
+    public required string Sha256 { get; set; }
+
+    /// <summary>Components with a package URL.</summary>
+    public int Components { get; set; }
+
+    /// <summary>Components the SBOM lists without a package URL, which flock can't check.</summary>
+    public int Unidentified { get; set; }
+
+    /// <summary>The CI repository or person that sent it.</summary>
+    public required string RecordedBy { get; set; }
+
+    public long RecordedAtMs { get; set; }
+}
+
+/// <summary>One component of a release: a package version, by package URL. Never its contents.</summary>
+public sealed class ReleaseComponentRecord
+{
+    public Guid ReleaseId { get; set; }
+
+    /// <summary>The package URL without qualifiers, such as <c>pkg:npm/%40types/node@22.1.0</c>.</summary>
+    public required string Purl { get; set; }
+
+    /// <summary>The package URL type, which is flock's ecosystem name where flock governs it.</summary>
+    public required string Type { get; set; }
+
+    /// <summary>The name as the ecosystem writes it, with any namespace.</summary>
+    public required string Name { get; set; }
+
+    public required string Version { get; set; }
+}
+
+/// <summary>
+/// When flock first saw a fix (or a malware report) listed for an advisory on a package: the start of the patch
+/// window for every application that ships an affected version.
+/// </summary>
+public sealed class FixClockRecord
+{
+    /// <summary><c>&lt;type&gt;/&lt;name&gt;#&lt;advisory id&gt;</c>.</summary>
+    public required string Key { get; set; }
+
+    public long SinceMs { get; set; }
+}
+
+/// <summary>An application's exposure when it last changed: enough to tell what changed next time. No history is kept.</summary>
+public sealed class ExposureRecord
+{
+    public required string GroupKey { get; set; }
+
+    /// <summary>Each finding as <c>purl advisory state</c>, and each check as <c>id outcome</c>, one per line, sorted.</summary>
+    public required string Digest { get; set; }
+
+    public long ChangedAtMs { get; set; }
+}
+
 /// <summary>The Assurance module's data layer. Owns the <c>assurance</c> schema and nothing else.</summary>
 public sealed class AssuranceDbContext(DbContextOptions<AssuranceDbContext> options) : DbContext(options)
 {
@@ -134,6 +204,14 @@ public sealed class AssuranceDbContext(DbContextOptions<AssuranceDbContext> opti
     public DbSet<RiskProfileRecord> RiskProfiles => Set<RiskProfileRecord>();
 
     public DbSet<SealedDayRecord> Days => Set<SealedDayRecord>();
+
+    public DbSet<ReleaseRecord> Releases => Set<ReleaseRecord>();
+
+    public DbSet<ReleaseComponentRecord> ReleaseComponents => Set<ReleaseComponentRecord>();
+
+    public DbSet<FixClockRecord> FixClocks => Set<FixClockRecord>();
+
+    public DbSet<ExposureRecord> Exposures => Set<ExposureRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -193,6 +271,38 @@ public sealed class AssuranceDbContext(DbContextOptions<AssuranceDbContext> opti
             e.Property(x => x.Sha256).HasMaxLength(64);
             e.Property(x => x.PreviousSha256).HasMaxLength(64);
             e.Property(x => x.KeyId).HasMaxLength(64);
+        });
+        modelBuilder.Entity<ReleaseRecord>(e =>
+        {
+            e.ToTable("releases");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.GroupKey).HasMaxLength(64);
+            e.Property(x => x.Environment).HasMaxLength(64);
+            e.Property(x => x.Version).HasMaxLength(128);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+            e.Property(x => x.RecordedBy).HasMaxLength(256);
+            e.HasIndex(x => new { x.GroupKey, x.Environment, x.RecordedAtMs });
+        });
+        modelBuilder.Entity<ReleaseComponentRecord>(e =>
+        {
+            e.ToTable("release_components");
+            e.HasKey(x => new { x.ReleaseId, x.Purl });
+            e.Property(x => x.Purl).HasMaxLength(640);
+            e.Property(x => x.Type).HasMaxLength(32);
+            e.Property(x => x.Name).HasMaxLength(400);
+            e.Property(x => x.Version).HasMaxLength(200);
+        });
+        modelBuilder.Entity<FixClockRecord>(e =>
+        {
+            e.ToTable("fix_clocks");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(640);
+        });
+        modelBuilder.Entity<ExposureRecord>(e =>
+        {
+            e.ToTable("exposures");
+            e.HasKey(x => x.GroupKey);
+            e.Property(x => x.GroupKey).HasMaxLength(64);
         });
         modelBuilder.HasJobLeases("assurance_leases");
     }

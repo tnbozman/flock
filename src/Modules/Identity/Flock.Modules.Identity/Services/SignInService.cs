@@ -74,7 +74,7 @@ internal sealed partial class SignInService(
     public const string EventSource = "/flock/identity";
 
     public IReadOnlyList<SignInProvider> GetProviders() =>
-        registry.All
+        registry.People
             .Select(p => new SignInProvider(p.Name, p.DisplayName, p.Kind.ToString().ToLowerInvariant(), p.Issuer, p.ClientId, p.Scopes))
             .ToList();
 

@@ -85,6 +85,13 @@ public static class FlockPolicies
     /// </summary>
     public const string Evidence = "flock.evidence";
 
+    /// <summary>
+    /// Record a release's SBOM for an application (<c>POST /api/v1/applications/{key}/sboms</c>). A CI workload
+    /// identity holds it for the applications that list its repository; people hold it through these roles, and
+    /// Assurance lets a team lead record only for their own team's applications.
+    /// </summary>
+    public const string SbomWrite = "flock.sbom.write";
+
     /// <summary>Manage keys and vaults: signing keys, upstream credentials, integration secrets.</summary>
     public const string ManageSecrets = "flock.manage-secrets";
 
@@ -106,6 +113,7 @@ public static class FlockPolicies
         [Audit] = [FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
         [ManageSecrets] = [FlockRoles.SuperAdmin],
         [Evidence] = [FlockRoles.EvidenceCollector, FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
+        [SbomWrite] = [FlockRoles.TeamLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
     };
 
     /// <summary>The policies a person holding <paramref name="roles"/> satisfies, in a stable order.</summary>
@@ -130,6 +138,12 @@ public static class FlockClaimTypes
 
     /// <summary>Present when the person signed in with a personal access token; its value is the token's id.</summary>
     public const string AccessToken = "flock_token";
+
+    /// <summary>
+    /// Present only on a CI workload identity (a GitHub Actions job, say); its value is the repository the job runs
+    /// in, such as <c>github.com/acme/payments-api</c>. Such a principal holds no role.
+    /// </summary>
+    public const string Repository = "flock_repository";
 
     /// <summary>Present only on a SCIM client signed in with a provisioning token; its value is the token's id.</summary>
     public const string ProvisioningToken = "flock_provisioning";

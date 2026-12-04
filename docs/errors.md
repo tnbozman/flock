@@ -253,6 +253,33 @@ list's `from` is after its `to`, or they're more than 400 days apart. Returned a
 The day isn't sealed: it isn't over yet, it's past the retention period, or flock has no signing key
 ([evidence.md](evidence.md#the-signing-key)). Its checks can still be read unsealed. Returned as 404.
 
+## assurance.not-an-application
+
+The group is a portfolio. Releases, SBOMs and patch status belong to its applications. Returned as 400.
+
+## assurance.sbom-invalid
+
+The SBOM can't be used: it isn't CycloneDX JSON 1.4 to 1.6, it lists no component with a versioned package URL,
+it's larger than `Assurance:Products:MaxSbomBytes` (413) or lists more than `MaxComponents`; or the version is
+missing (give `version`, or the SBOM's `metadata.component.version`), or the environment isn't one the
+application deploys to. Returned as 400.
+
+## assurance.sbom-forbidden
+
+The sender may not record this application's releases: a CI job whose repository the application doesn't list,
+or a team lead of another team. An admin or the owning team's lead adds the repository to the application.
+Returned as 403.
+
+## assurance.release-not-found
+
+The application has no kept release with that version (flock keeps the current and previous release per
+environment). Returned as 404.
+
+## assurance.advisories-unavailable
+
+The advisory feeds didn't answer, so an application's exposure can't be worked out. No answer is never "no
+vulnerabilities"; try again once the feeds answer. Returned as 503.
+
 ## unexpected
 
 flock hit an error it didn't expect. Nothing about the internals is returned.
