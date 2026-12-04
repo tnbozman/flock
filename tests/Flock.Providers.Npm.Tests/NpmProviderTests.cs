@@ -30,6 +30,18 @@ public sealed class NpmProviderTests
     }
 
     [Fact]
+    public async Task An_approved_version_its_maintainers_deprecated_is_reported_with_their_message()
+    {
+        var types = Integrity.Strongest(JsonNode.Parse(File.ReadAllText(RecordedUpstream.Fixture("npm", "types-node.json")))!["versions"]!["22.2.0"]!["dist"]!["integrity"]!.GetValue<string>())!;
+
+        var leftPad = await Provider(RecordedUpstream.Npm()).GetMetadataAsync(new MetadataRequest("left-pad"), [new ApprovedVersion("1.3.0", LeftPad130)], Gate, CancellationToken.None);
+        var node = await Provider(RecordedUpstream.Npm()).GetMetadataAsync(new MetadataRequest("@types/node"), [new ApprovedVersion("22.2.0", types)], Gate, CancellationToken.None);
+
+        Assert.Equal("use String.prototype.padStart()", leftPad.Deprecated["1.3.0"]);
+        Assert.Empty(node.Deprecated);
+    }
+
+    [Fact]
     public async Task Only_approved_versions_are_visible()
     {
         var doc = await Metadata(Provider(RecordedUpstream.Npm()), "left-pad", new ApprovedVersion("1.3.0", LeftPad130));

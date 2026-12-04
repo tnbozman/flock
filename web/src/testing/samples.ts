@@ -1,4 +1,4 @@
-import type { Group, ItemEvidence, RequestDetail, RequestItem, RequestSummary } from '../api/types'
+import type { EvidenceReport, Group, ItemEvidence, RequestDetail, RequestItem, RequestSummary } from '../api/types'
 
 export function summary(overrides: Partial<RequestSummary> = {}): RequestSummary {
   return {
@@ -74,6 +74,60 @@ export function group(key: string, overrides: Partial<Group> = {}): Group {
     canManage: false,
     updatedBy: 'Ada Admin',
     updatedAt: new Date().toISOString(),
+    ...overrides,
+  }
+}
+
+/** A month's board report: Payments has a fix three days late; Cards is fine but carries an accepted risk. */
+export function sampleReport(overrides: Partial<EvidenceReport> = {}): EvidenceReport {
+  return {
+    schema: 'flock.evidence.report/v1',
+    instance: 'flock',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    scope: { kind: 'enterprise', key: null, name: null },
+    generatedAt: '2026-12-01T08:00:00Z',
+    continuity: { expected: 30, sealed: 30, missing: [], brokenLinks: [] },
+    checks: [
+      { id: 'supplychain.gate.hash_verified', passed: 29, failed: 1, manual: 0, lastFailed: '2026-11-14', lastFailedObservation: '1 download did not match its approved hash.' },
+      { id: 'supplychain.egress.bypass_blocked', passed: 0, failed: 0, manual: 30, lastFailed: null, lastFailedObservation: null },
+    ],
+    totals: { requestsSubmitted: 42, treesApprovedByPolicy: 30, treesApprovedByPeople: 10 },
+    days: [],
+    portfolio: { applications: 2, withinWindow: 1, overdue: 1, oldestOverdueDays: 3, acceptedByCriticality: { low: 1 } },
+    products: [
+      {
+        key: 'cards',
+        name: 'Cards, the app',
+        portfolio: 'retail',
+        criticality: 'low',
+        internetFacing: false,
+        source: 'lockfile',
+        checks: { 'supplychain.app.fixes_in_window': 'pass' },
+        overdue: 0,
+        inWindow: 0,
+        noFix: 0,
+        accepted: 1,
+        unsupported: 1,
+        oldestOverdueDays: null,
+      },
+      {
+        key: 'payments',
+        name: 'Payments',
+        portfolio: 'retail',
+        criticality: 'high',
+        internetFacing: true,
+        source: 'sbom',
+        checks: { 'supplychain.app.fixes_in_window': 'fail' },
+        overdue: 1,
+        inWindow: 0,
+        noFix: 0,
+        accepted: 0,
+        unsupported: 0,
+        oldestOverdueDays: 3,
+      },
+    ],
+    productsUnavailable: null,
     ...overrides,
   }
 }

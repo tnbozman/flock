@@ -24,14 +24,18 @@ public sealed class DictionaryEnvironment(IDictionary values) : ICliEnvironment
 }
 
 /// <summary>
-/// flock's command line. One command today: <c>flock sbom push</c>, which records a release's CycloneDX SBOM for an
-/// application. Exit codes: 0 recorded, 1 refused or failed, 2 used wrongly.
+/// flock's command line. <c>flock sbom push</c> records a release's CycloneDX SBOM for an application;
+/// <c>flock evidence pull</c> saves sealed days and <c>flock evidence verify</c> checks them offline. Exit codes: 0
+/// done (or verified), 1 refused, failed or not verified, 2 used wrongly.
 /// </summary>
 public static class Cli
 {
     public const string Usage = """
         Usage: flock sbom push --app <key> --file <bom.json> [--version <release>] [--environment <env>] [--url <flock>] [--audience <aud>]
+               flock evidence pull --out <dir> [--from <yyyy-MM-dd>] [--to <yyyy-MM-dd>] [--url <flock>]
+               flock evidence verify --dir <dir> --key <public key file> [--from <yyyy-MM-dd>] [--to <yyyy-MM-dd>]
 
+        sbom push records a release of an application from its SBOM:
           --app          The application's key in flock (its group key, such as APP-0042).
           --file         A CycloneDX JSON SBOM (spec 1.4 to 1.6), as Syft, cdxgen or Trivy write it.
           --version      The release; defaults to the SBOM's metadata.component.version.
@@ -39,8 +43,16 @@ public static class Cli
           --url          flock's address. Defaults to FLOCK_URL.
           --audience     The audience to ask GitHub Actions' OIDC token for. Defaults to FLOCK_AUDIENCE, then --url.
 
+        evidence pull saves each sealed day of the period (the last 90 days unless asked) as <date>.dsse.json,
+        exactly as flock serves it, and the public key as flock-evidence-<key id>.pub. Days already saved are kept.
+
+        evidence verify needs no network: it checks each day's signature with the key you give (a PEM public key,
+        or several in one file), its statement and digest, and that each day names the one before it, so a missing,
+        replaced or edited day shows. With --from and --to it also reports days missing at either end.
+
         Signs in with, in order: FLOCK_TOKEN (a bearer token), FLOCK_ID_TOKEN (an OIDC token your CI minted for
-        flock), or GitHub Actions' OIDC token (the job needs permissions: id-token: write).
+        flock), or GitHub Actions' OIDC token (the job needs permissions: id-token: write). evidence pull needs a
+        token with the evidence role, such as a collector's client-credentials token in FLOCK_TOKEN.
         """;
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args, ICliEnvironment environment, HttpClient http, TextWriter output, TextWriter error, CancellationToken cancellationToken)
@@ -50,7 +62,8 @@ public static class Cli
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
-        if (args.Count < 2 || args[0] != "sbom" || args[1] != "push")
+        var command = args.Count >= 2 ? $"{args[0]} {args[1]}" : string.Empty;
+        if (command is not ("sbom push" or "evidence pull" or "evidence verify"))
         {
             await error.WriteLineAsync(Usage);
             return 2;
@@ -68,9 +81,28 @@ public static class Cli
             options[args[i][2..]] = args[++i];
         }
 
+        return command switch
+        {
+            "evidence pull" => await EvidenceCommands.PullAsync(options, environment, http, output, error, cancellationToken),
+            "evidence verify" => await EvidenceCommands.VerifyAsync(options, output, error),
+            _ => await SbomPushAsync(options, environment, http, output, error, cancellationToken),
+        };
+    }
+
+    /// <summary>flock's address from <c>--url</c> or <c>FLOCK_URL</c>: https, or http only to this machine.</summary>
+    internal static Uri? FlockUrl(Dictionary<string, string> options, ICliEnvironment environment)
+    {
         var url = options.GetValueOrDefault("url") ?? environment.Get("FLOCK_URL");
-        if (!options.TryGetValue("app", out var app) || !options.TryGetValue("file", out var file) || string.IsNullOrWhiteSpace(url)
-            || !Uri.TryCreate(url, UriKind.Absolute, out var flock) || (flock.Scheme != Uri.UriSchemeHttps && !flock.IsLoopback))
+        return !string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url.EndsWith('/') ? url : url + "/", UriKind.Absolute, out var flock)
+            && (flock.Scheme == Uri.UriSchemeHttps || flock.IsLoopback)
+            ? flock
+            : null;
+    }
+
+    private static async Task<int> SbomPushAsync(Dictionary<string, string> options, ICliEnvironment environment, HttpClient http, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var flock = FlockUrl(options, environment);
+        if (!options.TryGetValue("app", out var app) || !options.TryGetValue("file", out var file) || flock is null)
         {
             await error.WriteLineAsync($"Give --app, --file and flock's https address (--url or FLOCK_URL).\n\n{Usage}");
             return 2;
@@ -154,7 +186,7 @@ public static class Cli
         return json.RootElement.TryGetProperty("value", out var value) ? value.GetString() : null;
     }
 
-    private static string Detail(string body)
+    internal static string Detail(string body)
     {
         try
         {

@@ -33,6 +33,9 @@ public interface IEvidenceRepository
 
     Task<SealedDayRecord?> LatestDayAsync(CancellationToken cancellationToken);
 
+    /// <summary>The oldest sealed day kept, if any: where evidence begins.</summary>
+    Task<string?> FirstDayAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<SealedDayRecord>> DaysAsync(string from, string to, CancellationToken cancellationToken);
 
     /// <summary>Adds a sealed day. False when another replica sealed it first.</summary>
@@ -107,6 +110,9 @@ internal sealed class EvidenceRepository(AssuranceDbContext db) : IEvidenceRepos
 
     public Task<SealedDayRecord?> LatestDayAsync(CancellationToken cancellationToken) =>
         db.Days.AsNoTracking().OrderByDescending(d => d.Date).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<string?> FirstDayAsync(CancellationToken cancellationToken) =>
+        db.Days.AsNoTracking().OrderBy(d => d.Date).Select(d => d.Date).FirstOrDefaultAsync(cancellationToken);
 
 #pragma warning disable CA1309 // yyyy-MM-dd compares the same either way, and EF translates only string.Compare.
     public async Task<IReadOnlyList<SealedDayRecord>> DaysAsync(string from, string to, CancellationToken cancellationToken) =>

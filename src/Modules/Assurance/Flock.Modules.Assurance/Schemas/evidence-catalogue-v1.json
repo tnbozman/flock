@@ -1,0 +1,204 @@
+{
+  "schema": "flock.evidence.catalogue/v1",
+  "description": "Every check flock publishes: what it proves, and what it leaves for a person to assess. flock names no framework: a collector maps these to its platform's requirements, as partial coverage (coverage: part), with leavesOut as the part still to assess.",
+  "themes": [
+    { "id": "allowlist-gate", "title": "Allowlist gate", "about": "Third-party code reaches developers and builds only after a recorded decision." },
+    { "id": "integrity", "title": "Integrity and provenance", "about": "What is installed or shipped is exactly what was approved, and is known per release." },
+    { "id": "vulnerability-watch", "title": "Vulnerability watch", "about": "Approved code is watched for new advisories, and severe ones are acted on." },
+    { "id": "patch-windows", "title": "Patch windows", "about": "Available fixes reach each product within the windows of the risk profile." },
+    { "id": "unsupported-components", "title": "Unsupported components", "about": "Nothing shipped is gone upstream or deprecated by its maintainers." },
+    { "id": "risk-acceptance", "title": "Risk acceptance", "about": "Known risks left in place are accepted by a cyber lead, for a limited time." },
+    { "id": "governed-decisions", "title": "Governed decisions and policy", "about": "Decisions follow an approved risk profile, with separation of duties." },
+    { "id": "access", "title": "Access", "about": "People who leave lose their access to flock." },
+    { "id": "egress", "title": "Egress", "about": "Nobody installs around flock." }
+  ],
+  "checks": [
+    {
+      "id": "supplychain.gate.decision_for_every_download",
+      "scope": "platform",
+      "theme": "allowlist-gate",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "A decision for every version in the flock",
+      "passesWhen": "Every version that joined the flock that day did so through a recorded decision: a person's approval, the approved review policy, or a cyber lead's risk acceptance.",
+      "proves": "Dependencies installed through flock were each allowed by a recorded, attributable decision; nothing is served without one.",
+      "leavesOut": "Software installed without flock (see supplychain.egress.bypass_blocked), and software that isn't a package dependency: operating systems, desktop applications, browser extensions."
+    },
+    {
+      "id": "supplychain.gate.hash_verified",
+      "scope": "platform",
+      "theme": "integrity",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Every download matched its approved hash",
+      "passesWhen": "No download or upstream listing differed from the hash recorded at approval that day; a mismatch is refused and fails the day.",
+      "proves": "Dependency bytes served were the bytes approved: tampering upstream after approval was refused, not served.",
+      "leavesOut": "Whether the approved version itself was trustworthy (that is the review), and build provenance of your own artefacts."
+    },
+    {
+      "id": "supplychain.policy.matches_profile",
+      "scope": "platform",
+      "theme": "governed-decisions",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "The review policy matched the approved risk profile",
+      "passesWhen": "The review policy and thresholds in force matched the risk profile a cyber lead approved, apart from changes awaiting approval within the grace period.",
+      "proves": "Dependency decisions were made under the risk profile the organisation approved.",
+      "leavesOut": "Whether the risk profile itself is appropriate for the organisation: a person approves it."
+    },
+    {
+      "id": "supplychain.policy.changes_approved",
+      "scope": "platform",
+      "theme": "governed-decisions",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Policy changes were approved by someone else",
+      "passesWhen": "Each review policy change was approved as the risk profile by a cyber lead other than the person who made it.",
+      "proves": "Changes to how dependencies are decided went through change approval with separation of duties.",
+      "leavesOut": "Change management outside flock's review policy, such as flock's own deployment and configuration."
+    },
+    {
+      "id": "supplychain.review.separation_of_duties",
+      "scope": "platform",
+      "theme": "governed-decisions",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Nobody approved their own request",
+      "passesWhen": "No dependency tree was approved by the person who asked for it.",
+      "proves": "Separation of duties held for dependency approvals.",
+      "leavesOut": "Separation of duties elsewhere in the development lifecycle, such as code review and deployment."
+    },
+    {
+      "id": "supplychain.review.within_sla",
+      "scope": "platform",
+      "theme": "governed-decisions",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Requests were decided in time",
+      "passesWhen": "The median and 95th percentile wait from request to a person's decision were within the risk profile's.",
+      "proves": "Dependency review kept up, so developers had no reason to go around it.",
+      "leavesOut": "The quality of each review: a person samples decisions from flock's audit trail."
+    },
+    {
+      "id": "supplychain.advisories.watch_current",
+      "scope": "platform",
+      "theme": "vulnerability-watch",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "The advisory watch ran",
+      "passesWhen": "The flock was scanned for advisories at least once that day, and no advisory feed failed.",
+      "proves": "Approved dependencies were checked against current vulnerability and malware advisories every day.",
+      "leavesOut": "Scanning of operating systems, infrastructure and your own code."
+    },
+    {
+      "id": "supplychain.advisories.severe_quarantined",
+      "scope": "platform",
+      "theme": "vulnerability-watch",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Severe advisories were quarantined",
+      "passesWhen": "Every approved version found with a severe advisory (malware, known exploited, high or critical, or a high exploit likelihood) was quarantined by the scan that found it.",
+      "proves": "New installs of a severely affected dependency stopped as soon as the advisory was known.",
+      "leavesOut": "Copies already installed or shipped: the application checks (supplychain.app.*) cover what products ship."
+    },
+    {
+      "id": "supplychain.risk.acceptances_current",
+      "scope": "platform",
+      "theme": "risk-acceptance",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Risk acceptances were time-limited",
+      "passesWhen": "No risk acceptance recorded was longer than the risk profile allows (180 days by default).",
+      "proves": "Accepted dependency risks are revisited within a fixed time.",
+      "leavesOut": "Whether each acceptance's reasoning was sound: a person samples them from flock's audit trail."
+    },
+    {
+      "id": "supplychain.upstream.lost_sheep_removed",
+      "scope": "platform",
+      "theme": "unsupported-components",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Versions gone upstream left the flock",
+      "passesWhen": "Every approved version found deleted or yanked upstream left the flock.",
+      "proves": "flock serves no version its registry withdrew; flock keeps no cache, so a withdrawn version can't live on in it.",
+      "leavesOut": "Copies of withdrawn versions already shipped: supplychain.app.no_unsupported_components covers products."
+    },
+    {
+      "id": "supplychain.access.leavers_removed",
+      "scope": "platform",
+      "theme": "access",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Leavers lost access",
+      "passesWhen": "Nobody acted in flock after being deprovisioned by the identity provider.",
+      "proves": "Access to flock follows the identity provider's leaver process.",
+      "leavesOut": "Access to every other system: the identity provider and its own reviews."
+    },
+    {
+      "id": "supplychain.egress.bypass_blocked",
+      "scope": "platform",
+      "theme": "egress",
+      "evaluation": "manual",
+      "coverage": "part",
+      "title": "Installs can't go around flock",
+      "passesWhen": "Always manual: a person attests, from the network's egress controls, that package registries are reachable only through flock.",
+      "proves": "Nothing on its own: flock can't see traffic that never reaches it.",
+      "leavesOut": "All of it, until a firewall or DNS log collector feeds it (docs/egress-lockdown.md)."
+    },
+    {
+      "id": "supplychain.app.sbom_current",
+      "scope": "application",
+      "theme": "integrity",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "What's deployed has its SBOM",
+      "passesWhen": "Every environment the application deploys to has its deployed release's SBOM recorded from CI. Manual for an application judged from lockfiles.",
+      "proves": "The product's deployed components are known per release and environment.",
+      "leavesOut": "The SBOM's completeness: it is as good as the tool that generated it."
+    },
+    {
+      "id": "supplychain.app.components_approved",
+      "scope": "application",
+      "theme": "allowlist-gate",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Everything shipped came through flock",
+      "passesWhen": "Every component from an ecosystem flock gates is in the flock; one that isn't came in another way or has since been quarantined, rejected or lost.",
+      "proves": "The product ships only governed dependencies, which also catches installs that went around flock.",
+      "leavesOut": "Components of ecosystems flock doesn't gate (operating system packages, Go modules), which are counted, not judged."
+    },
+    {
+      "id": "supplychain.app.fixes_in_window",
+      "scope": "application",
+      "theme": "patch-windows",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Fixes were deployed within their window",
+      "passesWhen": "No fix has been available longer than its patch window (48 hours for critical, known exploited or malicious; otherwise two weeks for internet-facing applications and a month for others) without being deployed.",
+      "proves": "Known vulnerabilities in the product's dependencies are fixed within the risk profile's windows, measured from when flock first saw the fix.",
+      "leavesOut": "Patching of operating systems, runtimes in base images and infrastructure, and vulnerabilities in your own code."
+    },
+    {
+      "id": "supplychain.app.no_unsupported_components",
+      "scope": "application",
+      "theme": "unsupported-components",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Nothing shipped is unsupported",
+      "passesWhen": "No component is a lost sheep (deleted or yanked upstream) or deprecated by its maintainers (npm deprecation, PyPI project status).",
+      "proves": "The product doesn't ship dependencies their registries or maintainers have withdrawn.",
+      "leavesOut": "End of life of runtimes, frameworks and operating systems by vendor schedule, and deprecation in ecosystems that don't publish it (Maven, NuGet, container images)."
+    },
+    {
+      "id": "supplychain.app.exceptions_current",
+      "scope": "application",
+      "theme": "risk-acceptance",
+      "evaluation": "automatic",
+      "coverage": "part",
+      "title": "Unfixable risks are accepted",
+      "passesWhen": "Every known vulnerability with no fix has an in-date risk acceptance by a cyber lead.",
+      "proves": "Vulnerabilities left in the product are known, owned and time-limited.",
+      "leavesOut": "Whether each acceptance's reasoning was sound."
+    }
+  ]
+}

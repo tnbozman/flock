@@ -640,4 +640,58 @@ export interface ApplicationStatus {
   checks: EvidenceCheck[]
   releases: Release[]
   findings: Finding[]
+  /** Components shipped that are lost upstream or deprecated by their maintainers (absent before sprint 14). */
+  unsupported?: UnsupportedComponent[]
+}
+
+/** A component shipped that its registry withdrew (lost) or its maintainers deprecated. */
+export interface UnsupportedComponent {
+  purl: string
+  why: 'lost' | 'deprecated'
+  detail: string | null
+  environments: string[]
+}
+
+/** One check across a report's period. */
+export interface ReportCheck {
+  id: string
+  passed: number
+  failed: number
+  manual: number
+  lastFailed: string | null
+  lastFailedObservation: string | null
+}
+
+/** One product's line in the report. */
+export interface ReportProduct {
+  key: string
+  name: string
+  portfolio: string | null
+  criticality: Criticality
+  internetFacing: boolean
+  source: 'sbom' | 'lockfile'
+  checks: Record<string, CheckOutcome>
+  overdue: number
+  inWindow: number
+  noFix: number
+  accepted: number
+  unsupported: number
+  oldestOverdueDays: number | null
+}
+
+/** GET /api/v1/evidence/report (schema flock.evidence.report/v1). */
+export interface EvidenceReport {
+  schema: string
+  instance: string
+  from: string
+  to: string
+  scope: { kind: 'enterprise' | 'portfolio' | 'application'; key: string | null; name: string | null }
+  generatedAt: string
+  continuity: { expected: number; sealed: number; missing: string[]; brokenLinks: string[] }
+  checks: ReportCheck[]
+  totals: Record<string, number>
+  days: { date: string; sealed: boolean; passed: number; failed: number; manual: number; failedChecks: string[]; counts: Record<string, number> }[]
+  portfolio: { applications: number; withinWindow: number; overdue: number; oldestOverdueDays: number | null; acceptedByCriticality: Record<string, number> }
+  products: ReportProduct[]
+  productsUnavailable: string | null
 }

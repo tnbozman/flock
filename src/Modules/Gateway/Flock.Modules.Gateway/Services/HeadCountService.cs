@@ -49,7 +49,11 @@ public sealed record HeadCountResult(
     IReadOnlyList<string> Lost,
     IReadOnlyList<string> Changed,
     IReadOnlyList<string> Unreachable,
-    string? Halted);
+    string? Halted)
+{
+    /// <summary>Package URLs of approved versions upstream deprecates: still served, but flagged where they ship.</summary>
+    public IReadOnlyList<string> Deprecated { get; init; } = [];
+}
 
 /// <summary>
 /// The head count: looks for every approved version upstream, through the same provider code the
@@ -95,6 +99,8 @@ internal sealed partial class HeadCountService(
         var lost = new ConcurrentBag<(string Ecosystem, string Name, string Version)>();
         var changed = new ConcurrentBag<(string Purl, string Expected)>();
         var unreachable = new ConcurrentBag<string>();
+        var answered = new ConcurrentBag<CheckedPackage>();
+        var deprecated = new ConcurrentBag<DeprecatedVersion>();
         var checkedCount = 0;
 
         // The Catalogue is asked one package at a time (its data layer isn't shared across threads);
@@ -121,6 +127,12 @@ internal sealed partial class HeadCountService(
                     foreach (var version in metadata.MissingUpstream)
                     {
                         lost.Add((ecosystem, name, version));
+                    }
+
+                    answered.Add(new CheckedPackage(ecosystem, name));
+                    foreach (var (version, message) in metadata.Deprecated)
+                    {
+                        deprecated.Add(new DeprecatedVersion(new PackageKey(ecosystem, name, version), message));
                     }
 
                     foreach (var version in metadata.IntegrityMismatches)
@@ -162,6 +174,7 @@ internal sealed partial class HeadCountService(
             await events.PublishAsync(GatewayService.EventSource, new IntegrityMismatch(purl, expected, "head-count"), cancellationToken);
         }
 
+        await sender.SendAsync(new RecordDeprecations([.. answered], [.. deprecated]), cancellationToken);
         var result = new HeadCountResult(
             started,
             clock.GetUtcNow(),
@@ -170,7 +183,10 @@ internal sealed partial class HeadCountService(
             [.. lost.Select(l => GatewayService.Purl(l.Ecosystem, l.Name, l.Version)).Order(StringComparer.Ordinal)],
             [.. changed.Select(c => c.Purl).Order(StringComparer.Ordinal)],
             [.. unreachable.Order(StringComparer.Ordinal)],
-            halted);
+            halted)
+        {
+            Deprecated = [.. deprecated.Select(d => GatewayService.Purl(d.Package.Ecosystem, d.Package.Name, d.Package.Version)).Order(StringComparer.Ordinal)],
+        };
         await sender.SendAsync(new SaveJobResult(Job, JsonSerializer.Serialize(result, ResultJson)), cancellationToken);
         LogCounted(logger, result.Checked, result.Lost.Count, result.Changed.Count, result.Unreachable.Count, by);
         await events.PublishAsync(GatewayService.EventSource, new FlockCounted(result.Checked, halted is null ? result.Lost.Count : 0, result.Changed.Count, result.Unreachable.Count, by), cancellationToken);

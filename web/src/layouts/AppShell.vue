@@ -25,7 +25,7 @@ const initials = computed(() =>
 <template>
   <div class="flex min-h-screen">
     <aside
-      class="hidden w-64 shrink-0 flex-col gap-6 border-r border-surface-200 bg-surface-0 p-4 lg:flex dark:border-surface-800 dark:bg-surface-900"
+      class="hidden w-64 shrink-0 flex-col gap-6 border-r border-surface-200 bg-surface-0 p-4 lg:flex print:hidden dark:border-surface-800 dark:bg-surface-900"
     >
       <RouterLink to="/" class="px-2"><FlockMark /></RouterLink>
       <NavList :items="items" />
@@ -37,7 +37,7 @@ const initials = computed(() =>
 
     <div class="flex min-w-0 flex-1 flex-col">
       <header
-        class="flex items-center gap-3 border-b border-surface-200 bg-surface-0 px-4 py-3 dark:border-surface-800 dark:bg-surface-900"
+        class="flex items-center gap-3 border-b border-surface-200 bg-surface-0 px-4 py-3 print:hidden dark:border-surface-800 dark:bg-surface-900"
       >
         <Button icon="pi pi-bars" text rounded aria-label="Open navigation" class="lg:hidden" @click="menuOpen = true" />
         <RouterLink to="/" class="lg:hidden"><FlockMark /></RouterLink>

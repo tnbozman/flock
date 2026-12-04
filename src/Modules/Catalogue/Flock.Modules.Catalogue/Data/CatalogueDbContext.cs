@@ -31,6 +31,9 @@ public sealed class PackageVersionRecord
     /// <summary>What to use instead, as a package URL, when a reviewer rejected this version.</summary>
     public string? Alternative { get; set; }
 
+    /// <summary>What upstream says when it deprecates this version, as the last head count found; null when it doesn't.</summary>
+    public string? Deprecated { get; set; }
+
     /// <summary>The stable id of the person who last decided this version's state.</summary>
     public string? DecidedById { get; set; }
 
@@ -127,6 +130,7 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
             e.Property(x => x.Name).HasMaxLength(512);
             e.Property(x => x.Version).HasMaxLength(128);
             e.Property(x => x.State).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Deprecated).HasMaxLength(1024);
             e.Property(x => x.Reason).HasMaxLength(1024);
             e.Property(x => x.Integrity).HasMaxLength(256);
             e.Property(x => x.Alternative).HasMaxLength(640);

@@ -70,6 +70,7 @@ internal sealed class PackageStatusService(IPackageVersionRepository repository,
             PendingRequestId = pending,
             Decision = record?.DecidedByName is { } by ? new DecisionInfo(by, record.UpdatedAt, record.RequestId) : null,
             RiskAcceptedUntil = state == PackageState.Approved ? record?.RiskAcceptedUntil : null,
+            Deprecated = record?.Deprecated,
         };
     }
 
@@ -90,7 +91,7 @@ internal sealed class PackageStatusService(IPackageVersionRepository repository,
             foreach (var package in ecosystem)
             {
                 states.Add(known.TryGetValue((package.Name, package.Version), out var r)
-                    ? new VersionState(package, r.StateAt(clock.GetUtcNow()), r.ReasonAt(clock.GetUtcNow()), r.Integrity, r.Alternative)
+                    ? new VersionState(package, r.StateAt(clock.GetUtcNow()), r.ReasonAt(clock.GetUtcNow()), r.Integrity, r.Alternative) { Deprecated = r.Deprecated }
                     : new VersionState(package, PackageState.Unknown, null, null, null));
             }
         }

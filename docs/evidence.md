@@ -126,6 +126,12 @@ openssl dgst -sha256 -verify flock-evidence.pub -signature payload.sig pae.bin
 `cosign verify-blob-attestation --key flock-evidence.pub --type <predicateType>` verifies it too. The
 **Download signed day** button on the Evidence page saves the envelope exactly as served.
 
+### Verifying a period
+
+`flock evidence pull` saves every sealed day of a period, and `flock evidence verify` checks them offline: each
+signature, each statement's digest, and the chain, so a missing, replaced or edited day shows and the command
+fails. [auditing.md](auditing.md) is the auditor's guide.
+
 ### The signing key
 
 The super admin owns it, like flock's other keys. Give an ECDSA P-256 private key in PEM:
@@ -203,7 +209,7 @@ about.
 | `supplychain.app.sbom_current` | Every environment the application deploys to has its deployed release's SBOM (`manual` with no SBOMs) |
 | `supplychain.app.components_approved` | Every component from an ecosystem flock gates is in the flock. One that isn't came in another way (a bypass: see [egress-lockdown.md](egress-lockdown.md)) or was quarantined, rejected or lost since. Components of other ecosystems (OS packages, Go modules) and your own packages (`Assurance:Products:FirstParty`, package URL prefixes such as `pkg:npm/%40acme/`) are counted, not failed |
 | `supplychain.app.fixes_in_window` | No fix has been available longer than its patch window without being deployed |
-| `supplychain.app.no_unsupported_components` | No component is a lost sheep (deleted or yanked upstream). flock doesn't track deprecation or end of life yet |
+| `supplychain.app.no_unsupported_components` | No component is a lost sheep (deleted or yanked upstream) or deprecated by its maintainers ([below](#deprecated-components)) |
 | `supplychain.app.exceptions_current` | Every known vulnerability with no fix has an in-date risk acceptance by a cyber lead |
 
 **Patch windows** come from the risk profile: 48 hours for a critical, known exploited (CISA KEV) or malicious
@@ -218,10 +224,29 @@ environment's current release has left the vulnerable version.
 A malware report has no fix: remove the package within the critical window. A risk acceptance stops the
 clock until it ends.
 
+### Deprecated components
+
+A deprecated version is still served: deprecation is its maintainers' warning, not a withdrawal, and builds
+shouldn't break overnight. The nightly head count reads what upstream says while it looks for every approved
+version, and records it in the Catalogue (the package's status shows `deprecated` with upstream's message, and the
+audit trail has `flock.catalogue.version-deprecated.v1`). An application that ships a deprecated version fails
+`supplychain.app.no_unsupported_components` until it moves off it, or upstream lifts the deprecation and the next
+head count clears it.
+
+| Ecosystem | What counts as deprecated |
+| --- | --- |
+| npm | The version's `deprecated` message (`npm deprecate`) |
+| PyPI | The project's status ([PEP 792](https://peps.python.org/pep-0792/)): `deprecated`, `archived` or `quarantined`, for every version |
+| NuGet, Maven, container images | Not read yet: NuGet's deprecation is in its registration, which the head count doesn't fetch; Maven and OCI registries don't publish one |
+
+End of life of runtimes, frameworks and operating systems on a vendor's schedule (Node 18, .NET 6, a base image's
+distribution) isn't tracked: it isn't in the package registries flock reads.
+
 ### Reading an application's status
 
 `GET /api/v1/evidence/applications/{key}/status` (schema `flock.evidence.application/v1`,
-`GET /api/v1/evidence/schemas/application-v1.json`) returns the five checks, the releases, and every finding:
+`GET /api/v1/evidence/schemas/application-v1.json`) returns the five checks, the releases, the `unsupported`
+components (each with `why`, `lost` or `deprecated`, and upstream's message), and every finding:
 the component, the advisory and its aliases, severity, `fixedIn`, the state (`overdue`, `in-window`, `no-fix`,
 `accepted`), when the window started and closes, an acceptance's end, and the environments that ship it.
 It's computed when asked and not signed. If the advisory feeds don't answer, it's a 503
@@ -252,6 +277,38 @@ EU Cyber Resilience Act's vulnerability handling, and many customer questionnair
 People with any role read the same at `/api/v1/applications/{key}/status` and
 `/api/v1/applications/{key}/releases/{version}/vex`, and on the **Groups** page.
 
+## The check catalogue
+
+`GET /api/v1/evidence/catalogue` (public, `flock.evidence.catalogue/v1`) describes every check: its scope (platform
+or application), a theme (allowlist gate, integrity, vulnerability watch, patch windows, unsupported components, risk
+acceptance, governed decisions, access, egress), when it passes, what it **proves**, and what it **leaves out** for a
+person to assess. Every check is `coverage: part`: flock evidences the dependency slice of a control, never all of
+it.
+
+It names no framework. A collector maps checks to its platform's requirements (ISO 27001, NIST SSDF, SOC 2, NIST
+800-53, Essential Eight, CMMC), with `leavesOut` as the part still to assess, so a new framework never needs a
+change to flock.
+
+## The committee and board report
+
+`GET /api/v1/evidence/report` (schema `flock.evidence.report/v1`, `GET /api/v1/evidence/schemas/report-v1.json`)
+summarises a period, the last 30 finished days unless `?from=&to=` say otherwise (up to 400 days):
+
+- **continuity**: how many days were expected (from the first day flock sealed), how many are sealed, which are
+  missing, and which don't name the sealed day before them;
+- **checks**: for each check, the days it passed, failed or was attested, and the last failure with its
+  observation;
+- **totals** and **days**: the day counts (requests, decisions, quarantines, acceptances…) summed and day by day;
+- **products**: one line per application, with its five checks, fixes overdue, in window and with no fix,
+  accepted risks, unsupported components and how many days the latest fix is past its window; and the
+  **portfolio** roll-up: applications inside their windows, the oldest late fix, accepted risks by criticality.
+
+`?group=` reports for a portfolio (every application inside it) or an application, up to 92 days, with the
+checks evaluated over that group's projects. The report is computed when asked and not signed: the sealed days are
+the record. If the advisory feeds don't answer, `products` is empty and `productsUnavailable` says why (no answer is
+never "nothing found"). In the web app: **Evidence → Report for the committee or board**, with **Print** and
+**Download CSV**.
+
 ## Retention
 
 Facts and sealed days are kept for `Assurance:RetentionDays` (730: two years, an audit period plus a
@@ -279,6 +336,9 @@ role to the collector's service principal ([identity.md](identity.md#roles)).
 | `GET /api/v1/evidence/applications/{key}/status` | evidence readers | An application's checks, releases and findings |
 | `GET /api/v1/evidence/applications/{key}/releases/{version}/vex` | evidence readers | A release's CycloneDX VEX |
 | `GET /api/v1/evidence/schemas/application-v1.json` | anyone | The JSON Schema for an application's status |
+| `GET /api/v1/evidence/report` | evidence readers | The committee and board report (`?from=&to=&group=`) |
+| `GET /api/v1/evidence/schemas/report-v1.json` | anyone | The JSON Schema for the report |
+| `GET /api/v1/evidence/catalogue` | anyone | What each check proves and leaves to people |
 | `POST /api/v1/applications/{key}/sboms` | CI workload identities of the application's repositories; admins; leads of the owning team | Record a release from its CycloneDX SBOM |
 
 Evidence readers are collectors, cyber leads, admins and super admins.

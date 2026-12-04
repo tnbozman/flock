@@ -231,7 +231,15 @@ public sealed record ProviderMetadata(
     byte[] Content,
     string ContentType,
     IReadOnlyList<string> MissingUpstream,
-    IReadOnlyList<string> IntegrityMismatches);
+    IReadOnlyList<string> IntegrityMismatches)
+{
+    /// <summary>
+    /// Approved versions upstream marks as deprecated or no longer maintained, with what it says, such as npm's
+    /// <c>deprecated</c> message or a PyPI project status. Evidence that a version is unsupported, never a decision:
+    /// the gate still serves them. Empty when the ecosystem doesn't publish deprecation, or nothing is deprecated.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Deprecated { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>An artifact being streamed from upstream. Dispose it when done.</summary>
 public sealed class UpstreamArtifact(Stream content, long? length, string contentType, IDisposable? owner = null) : IAsyncDisposable

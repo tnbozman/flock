@@ -78,6 +78,10 @@ namespace Flock.Migrations.Postgres.Catalogue
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<string>("Deprecated")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
                     b.Property<string>("Ecosystem")
                         .IsRequired()
                         .HasMaxLength(32)

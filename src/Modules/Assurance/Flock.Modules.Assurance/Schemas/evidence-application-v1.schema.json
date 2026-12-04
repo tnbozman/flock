@@ -83,6 +83,20 @@
           "url": { "type": "string" }
         }
       }
+    },
+    "unsupported": {
+      "type": "array",
+      "description": "Components shipped that are no longer supported upstream (added in sprint 14; absent from older flocks).",
+      "items": {
+        "type": "object",
+        "required": ["purl", "why", "environments"],
+        "properties": {
+          "purl": { "type": "string" },
+          "why": { "enum": ["lost", "deprecated"], "description": "lost: deleted or yanked upstream. deprecated: its maintainers deprecated it." },
+          "detail": { "type": ["string", "null"], "description": "What upstream said, for a deprecation." },
+          "environments": { "type": "array", "items": { "type": "string" } }
+        }
+      }
     }
   }
 }

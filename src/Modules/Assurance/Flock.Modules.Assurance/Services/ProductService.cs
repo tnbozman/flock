@@ -54,7 +54,11 @@ public sealed record ApplicationStatus(
     StatusSummary Summary,
     IReadOnlyList<CheckResult> Checks,
     IReadOnlyList<ReleaseView> Releases,
-    IReadOnlyList<Finding> Findings);
+    IReadOnlyList<Finding> Findings)
+{
+    /// <summary>Components shipped that are lost upstream or deprecated by their maintainers.</summary>
+    public IReadOnlyList<UnsupportedComponent> Unsupported { get; init; } = [];
+}
 
 /// <summary>
 /// Products: each application's releases (recorded from CI's SBOMs), its exposure to known vulnerabilities against
@@ -347,11 +351,16 @@ internal sealed partial class ProductService(
         var governed = components.Where(c => c.Governance == Governance.Governed).ToList();
 
         var states = new Dictionary<PackageKey, PackageState>();
+        var deprecations = new Dictionary<PackageKey, string>();
         foreach (var chunk in governed.Chunk(500))
         {
             foreach (var state in await sender.SendAsync(new GetVersionStates([.. chunk.Select(c => Key(c.Purl))]), cancellationToken))
             {
                 states[state.Package] = state.State;
+                if (state.Deprecated is { } message)
+                {
+                    deprecations[state.Package] = message;
+                }
             }
         }
 
@@ -394,7 +403,10 @@ internal sealed partial class ProductService(
                 c.Governance == Governance.Governed ? states.GetValueOrDefault(Key(c.Purl), PackageState.Unknown) : null,
                 found,
                 found.Where(ExposureEvaluator.StartsClock).Where(a => clocks.ContainsKey(ExposureEvaluator.ClockKey(c.Purl, a.Id)))
-                    .ToDictionary(a => a.Id, a => clocks[ExposureEvaluator.ClockKey(c.Purl, a.Id)], StringComparer.Ordinal));
+                    .ToDictionary(a => a.Id, a => clocks[ExposureEvaluator.ClockKey(c.Purl, a.Id)], StringComparer.Ordinal))
+            {
+                Deprecated = c.Governance == Governance.Governed ? deprecations.GetValueOrDefault(Key(c.Purl)) : null,
+            };
         }).ToList();
 
         var input = new ExposureInput(
@@ -432,7 +444,10 @@ internal sealed partial class ProductService(
                 findings.Count(f => f.State == FindingStates.Accepted)),
             checks,
             [.. evaluated.Releases.OrderBy(r => r.Environment, StringComparer.Ordinal).ThenByDescending(r => r.RecordedAtMs).Select(r => View(r, current.Contains(r.Id)))],
-            findings);
+            findings)
+        {
+            Unsupported = evaluated.Evaluation.Unsupported,
+        };
     }
 
     /// <summary>A CycloneDX 1.6 VEX for one release. Refers to components by package URL, as the release's SBOM names them.</summary>
