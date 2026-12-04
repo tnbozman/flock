@@ -1,6 +1,7 @@
 using System.Globalization;
 using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
 using Flock.Modules.Identity.Contracts;
@@ -37,6 +38,9 @@ public static class AuditDescriber
         UpstreamMissing e => new(e.NoticedBy, $"{e.Purl} is gone upstream: a lost sheep, leaving the flock."),
         IntegrityMismatch e => new("the gate", $"{e.Purl} no longer matches the hash approved for it ({e.Where}); the gate refused it."),
         FlockCounted e => new(e.By, $"Head count: {Plural(e.Checked, "version")} looked for upstream, {e.Lost} lost, {e.Changed} changed, {e.Unreachable} unreachable."),
+        GroupChanged e => new(e.ChangedBy, $"{e.ChangedBy} {e.Change} the {e.Kind.ToString().ToLowerInvariant()} {e.Name} ({e.Key})" + (e.Change == "updated" && e.Changes.Count > 0 ? $": {string.Join("; ", e.Changes)}." : ".")),
+        RiskProfileApproved e => new(e.ApprovedBy, $"{e.ApprovedBy} approved the review policy in force as the risk profile (sha256 {e.Sha256[..12]})."),
+        DaySealed e => new("flock", $"Evidence for {e.Date} was sealed and signed: {e.Passed} checks passed, {e.Failed} failed" + (e.Failed > 0 ? $" ({string.Join(", ", e.FailedChecks)})." : ".")),
         _ => new("flock", $"{data.GetType().Name} about {data.Subject}."),
     };
 

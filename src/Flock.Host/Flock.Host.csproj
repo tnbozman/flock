@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\Flock.BuildingBlocks\Flock.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Modules\Advisories\Flock.Modules.Advisories\Flock.Modules.Advisories.csproj" />
+    <ProjectReference Include="..\Modules\Assurance\Flock.Modules.Assurance\Flock.Modules.Assurance.csproj" />
     <ProjectReference Include="..\Modules\Catalogue\Flock.Modules.Catalogue\Flock.Modules.Catalogue.csproj" />
     <ProjectReference Include="..\Modules\Identity\Flock.Modules.Identity\Flock.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Gateway\Flock.Modules.Gateway\Flock.Modules.Gateway.csproj" />

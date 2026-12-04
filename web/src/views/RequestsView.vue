@@ -11,6 +11,7 @@ import Textarea from 'primevue/textarea'
 import { describeError } from '../api/client'
 import type { RequestDetail, RequestSummary } from '../api/types'
 import { api, useAuth } from '../auth/useAuth'
+import { applicationsByProject, loadGroups } from '../groups'
 import { ago, describeRequest, requestStatuses } from '../requests'
 
 const auth = useAuth()
@@ -74,6 +75,8 @@ const problem = ref<string | null>(null)
 const scope = ref<'mine' | 'all'>('mine')
 const requests = ref<RequestSummary[]>([])
 const listProblem = ref<string | null>(null)
+/** The applications each project ships in, shown beside its requests. */
+const applications = ref(new Map<string, string[]>())
 
 async function pickFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
@@ -118,7 +121,10 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  applications.value = applicationsByProject(await loadGroups())
+})
 </script>
 
 <template>
@@ -221,6 +227,7 @@ onMounted(load)
               <span class="block font-medium">{{ request.project }}</span>
               <span class="block text-xs text-surface-500"><template v-if="request.teamName">{{ request.teamName }} · </template>{{ request.requestedByName }} · {{ ago(request.submittedAt) }} · {{ describeRequest(request) }}</span>
             </span>
+            <Tag v-for="application in applications.get(request.project) ?? []" :key="application" severity="secondary" icon="pi pi-th-large" :value="application" data-test="application" />
             <Tag :severity="requestStatuses[request.status].severity" :icon="requestStatuses[request.status].icon" :value="requestStatuses[request.status].label" />
           </RouterLink>
         </li>

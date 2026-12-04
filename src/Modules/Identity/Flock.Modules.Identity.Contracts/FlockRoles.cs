@@ -35,7 +35,18 @@ public static class FlockRoles
     /// </summary>
     public const string Reader = "flock.reader";
 
-    public static readonly IReadOnlyList<string> All = [SuperAdmin, Admin, TeamLead, CyberLead, Developer, Reader];
+    /// <summary>
+    /// A machine, not a person: the GRC collector (such as Evidence Hound) that reads flock's governance
+    /// evidence. Grants <see cref="FlockPolicies.Evidence"/> and nothing else, not even a look at the flock,
+    /// so a collector's credentials can't read the audit trail or change anything. Give it to a service
+    /// principal (client credentials), never to a person.
+    /// </summary>
+    public const string EvidenceCollector = "flock.evidence-collector";
+
+    /// <summary>The roles people hold.</summary>
+    public static readonly IReadOnlyList<string> People = [SuperAdmin, Admin, TeamLead, CyberLead, Developer, Reader];
+
+    public static readonly IReadOnlyList<string> All = [.. People, EvidenceCollector];
 }
 
 /// <summary>
@@ -68,6 +79,12 @@ public static class FlockPolicies
     /// <summary>Read the audit trail: who did what in flock, and when.</summary>
     public const string Audit = "flock.audit";
 
+    /// <summary>
+    /// Read flock's governance evidence: the signed day files, the checks behind them and the risk profile.
+    /// Read-only; the collector role holds it alone, and the people who already read the audit trail.
+    /// </summary>
+    public const string Evidence = "flock.evidence";
+
     /// <summary>Manage keys and vaults: signing keys, upstream credentials, integration secrets.</summary>
     public const string ManageSecrets = "flock.manage-secrets";
 
@@ -80,7 +97,7 @@ public static class FlockPolicies
     /// <summary>Which roles satisfy each policy. The single source of truth for the API and the web app.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Grants = new Dictionary<string, IReadOnlyList<string>>
     {
-        [ReadFlock] = FlockRoles.All,
+        [ReadFlock] = FlockRoles.People,
         [Request] = [FlockRoles.Developer, FlockRoles.TeamLead],
         [Review] = [FlockRoles.TeamLead],
         [Assess] = [FlockRoles.CyberLead],
@@ -88,6 +105,7 @@ public static class FlockPolicies
         [Administer] = [FlockRoles.Admin, FlockRoles.SuperAdmin],
         [Audit] = [FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
         [ManageSecrets] = [FlockRoles.SuperAdmin],
+        [Evidence] = [FlockRoles.EvidenceCollector, FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
     };
 
     /// <summary>The policies a person holding <paramref name="roles"/> satisfies, in a stable order.</summary>

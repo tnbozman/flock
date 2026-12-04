@@ -27,5 +27,17 @@ public static class NotificationKinds
     /// <summary>The hourly watch can't scan the flock because an advisory feed isn't answering.</summary>
     public const string WatchFailing = "watch-failing";
 
-    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing];
+    /// <summary>
+    /// A UTC day's governance evidence was sealed and signed, with links to it. For GRC platforms that only accept
+    /// pushes: sent only to webhooks that list it, never to people.
+    /// </summary>
+    public const string EvidenceSealed = "evidence-sealed";
+
+    /// <summary>A sealed day has failed checks. Cyber leads hear, and webhooks.</summary>
+    public const string EvidenceFailed = "evidence-failed";
+
+    public static readonly IReadOnlyList<string> All = [Quarantined, Lost, RequestApproved, RequestRejected, RequestWaiting, UpstreamChanged, WatchFailing, EvidenceSealed, EvidenceFailed];
+
+    /// <summary>Kinds a webhook gets only when it lists them, because they come every day.</summary>
+    public static readonly IReadOnlyList<string> OptIn = [EvidenceSealed];
 }

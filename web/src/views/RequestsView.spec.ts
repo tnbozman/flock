@@ -4,7 +4,7 @@ import Select from 'primevue/select'
 import RequestsView from './RequestsView.vue'
 import { useAuth } from '../auth/useAuth'
 import { fakeFetch, problem, render } from '../testing/fakeFetch'
-import { detail, summary } from '../testing/samples'
+import { detail, group, summary } from '../testing/samples'
 import type { FlockRole, Permission, TeamRef } from '../api/types'
 
 const lockfile = JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: { 'left-pad': '^1.3.0' } } } })
@@ -35,6 +35,17 @@ describe('requests', () => {
 
     expect(wrapper.find('[data-test=requests]').text()).toContain('payments-web')
     expect(wrapper.find('[data-test=requests]').text()).toContain('Waiting for review')
+    wrapper.unmount()
+  })
+
+  it('shows the applications a request\'s project ships in', async () => {
+    fakeFetch({
+      'GET /api/v1/requests?mine=true': [summary()],
+      'GET /api/v1/groups': [group('pay', { name: 'Payments', projects: ['payments-web'] }), group('other', { projects: ['elsewhere'] })],
+    })
+    const { wrapper } = await render(RequestsView)
+
+    expect(wrapper.findAll('[data-test=application]').map((t) => t.text())).toEqual(['Payments'])
     wrapper.unmount()
   })
 

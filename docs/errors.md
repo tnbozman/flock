@@ -215,6 +215,44 @@ The dashboard's `days`, or a replayed rule's `days`, isn't between 1 and 365. Re
 A rule to replay names no tiers to auto-approve, or a tier that isn't green, amber or red.
 Returned as 400.
 
+## assurance.group-not-found
+
+No group has that key ([evidence.md](evidence.md#groups-applications-and-portfolios)). Also returned by
+Insights and the evidence API when asked to scope by an unknown group. Returned as 404.
+
+## assurance.group-exists
+
+A group already has that key. Keys are set once and never reused while the group exists. Returned as 409.
+
+## assurance.invalid-group
+
+The group isn't valid: a key that isn't 1 to 64 letters, digits, `.`, `_` or `-`; no name; a kind other
+than application or portfolio; a criticality other than low, medium, high or critical; a parent that isn't
+a portfolio; an owning team flock doesn't know; or projects or repositories on a portfolio. Returned as 400.
+
+## assurance.group-cycle
+
+Putting the portfolio there would put it inside itself. Returned as 400.
+
+## assurance.group-not-empty
+
+Applications or portfolios still sit inside it. Move or delete them first. Returned as 409.
+
+## assurance.group-forbidden
+
+Only admins create and delete groups, or change an application's kind, portfolio or owner. A team lead
+changes the rest of their own team's application. Returned as 403.
+
+## assurance.invalid-date
+
+The date isn't a UTC day written `yyyy-MM-dd`, is in the future, or is past the retention period; or a
+list's `from` is after its `to`, or they're more than 400 days apart. Returned as 400.
+
+## assurance.day-not-sealed
+
+The day isn't sealed: it isn't over yet, it's past the retention period, or flock has no signing key
+([evidence.md](evidence.md#the-signing-key)). Its checks can still be read unsealed. Returned as 404.
+
 ## unexpected
 
 flock hit an error it didn't expect. Nothing about the internals is returned.

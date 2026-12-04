@@ -47,4 +47,10 @@ describe('navigation', () => {
     expect(labels(['flock.read', 'flock.audit'])).toContain('Audit trail')
     expect(navigation.every((item) => item.arrives === undefined)).toBe(true)
   })
+
+  it('shows groups to everyone and evidence to those who collect or govern it in sprint 12', () => {
+    expect(labels(['flock.read'])).toContain('Groups')
+    expect(labels(['flock.read', 'flock.request'])).not.toContain('Evidence')
+    expect(labels(['flock.evidence'])).toEqual(['Evidence'])
+  })
 })

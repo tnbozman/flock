@@ -1,5 +1,6 @@
 using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
 using Flock.Modules.Identity.Contracts;
@@ -27,7 +28,10 @@ internal sealed class InsightsRecorder(IInsightsService service) :
     IIntegrationEventHandler<PackageVersionsChanged>,
     IIntegrationEventHandler<UpstreamMissing>,
     IIntegrationEventHandler<IntegrityMismatch>,
-    IIntegrationEventHandler<FlockCounted>
+    IIntegrationEventHandler<FlockCounted>,
+    IIntegrationEventHandler<GroupChanged>,
+    IIntegrationEventHandler<RiskProfileApproved>,
+    IIntegrationEventHandler<DaySealed>
 {
     public Task HandleAsync(CloudEvent<UserRegistered> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
@@ -60,6 +64,12 @@ internal sealed class InsightsRecorder(IInsightsService service) :
     public Task HandleAsync(CloudEvent<IntegrityMismatch> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
     public Task HandleAsync(CloudEvent<FlockCounted> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<GroupChanged> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<RiskProfileApproved> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<DaySealed> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
     /// <summary>Registers the recorder for every event type it records.</summary>
     public static void Register(IServiceCollection services)

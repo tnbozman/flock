@@ -31,7 +31,9 @@ Developers and CI point their package managers at flock. It:
 > [bringing an organisation onto flock](docs/onboarding.md), [making flock the only way in](docs/egress-lockdown.md)
 > and [running flock](docs/operations.md) (Helm chart, Grafana dashboards, alerts). Insights shows what the flock is
 > doing, replays a proposed review rule against 90 days of history before you turn it on, and keeps an audit
-> trail of who did what ([docs/insights.md](docs/insights.md)). The gate serves **npm**, **PyPI**
+> trail of who did what ([docs/insights.md](docs/insights.md)). Each day flock seals signed, chained evidence that
+> the supply chain was governed, for any GRC platform to collect, and reports by application and portfolio
+> ([docs/evidence.md](docs/evidence.md)). The gate serves **npm**, **PyPI**
 > ([docs/pypi.md](docs/pypi.md)), **NuGet** ([docs/nuget.md](docs/nuget.md)), **Maven** for mvn and Gradle, with every
 > file of every version hashed by flock itself ([docs/maven.md](docs/maven.md)), and **container images** by digest,
 > scanned with Trivy, with a sample Kyverno policy that keeps clusters on the flock ([docs/oci.md](docs/oci.md)).
@@ -207,6 +209,7 @@ npm run dev                                    # web app on :5173, API calls go 
 | `tests/load` (k6) | The gate under load, weekly and on demand, with a soak option ([docs/load-testing.md](docs/load-testing.md)) |
 | `e2e` (Playwright) | Every role's main journeys in a real browser against the whole stack, on every PR ([docs/e2e.md](docs/e2e.md)) |
 | `Flock.Maintenance.Tests` | Sprint 11's demo: a simulated upstream break fails only its provider's contract and becomes one issue asking Claude for a fix; a changed hash for a published version goes to people; every provider has a canary that passes against its recorded registry |
+| `Flock.Host.Tests` `EvidenceAndGroupsTests` | Sprint 12's demo: an admin registers an application that Insights reports by; a cyber lead approves the risk profile; a tampered download seals as a failed check, signed, which a collector that can read nothing else fetches and verifies |
 | `nightly` (workflow) | Every provider's canary against the live registries and the real clients at their latest releases, every night; failures open issues that Claude fixes by PR ([docs/maintenance.md](docs/maintenance.md)) |
 
 Set `FLOCK_TEST_POSTGRES` to a Postgres connection string to run the host tests against a fresh
@@ -237,6 +240,10 @@ NuGet.org ([docs/releasing.md](docs/releasing.md)).
 | 9 | Java and Maven |
 | 10 | Insights and v1.0: dashboard, rule replay, audit trail, Helm chart, Grafana, load tests, signed releases |
 | 11 | Long-term maintenance: nightly live provider tests, upstream change watch, Claude auto-fix PRs, weekly security innovation scan |
+| 12 | GRC 1, platform evidence: groups (applications and portfolios), daily signed and chained governance checks, the risk profile, a collector role, signed webhooks |
+| 13 | GRC 2, products: SBOMs from CI and per-application checks |
+| 14 | GRC 3, frameworks and reporting |
+| 15–19 | Agentic support: an external agent working through flock's MCP server, webhooks and notes; agents never decide |
 
 ## License
 

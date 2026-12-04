@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
+import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import { describeError } from '../api/client'
-import type { Dashboard, ReplayCase, ReplayResult } from '../api/types'
+import type { Dashboard, Group, ReplayCase, ReplayResult } from '../api/types'
 import { api, useAuth } from '../auth/useAuth'
+import { loadGroups } from '../groups'
 
 const auth = useAuth()
 const canReplay = computed(() => auth.permissions.value.includes('flock.administer'))
@@ -20,11 +22,16 @@ const windows = [
 const days = ref(30)
 const dashboard = ref<Dashboard | null>(null)
 const problem = ref<string | null>(null)
+/** An application or portfolio to narrow the dashboard to; none for all of flock. */
+const group = ref<string | null>(null)
+const groups = ref<Group[]>([])
+const groupOptions = computed(() => [{ label: 'All of flock', value: null }, ...groups.value.map((g) => ({ label: `${g.name} (${g.kind})`, value: g.key }))])
 
 async function load() {
   problem.value = null
   try {
-    dashboard.value = await api.get<Dashboard>(`/api/v1/insights/dashboard?days=${days.value}`)
+    const scope = group.value ? `&group=${encodeURIComponent(group.value)}` : ''
+    dashboard.value = await api.get<Dashboard>(`/api/v1/insights/dashboard?days=${days.value}${scope}`)
   } catch (error) {
     problem.value = describeError(error)
   }
@@ -107,7 +114,10 @@ async function runReplay() {
 const describeCase = (c: ReplayCase) =>
   `${c.project} (${c.ecosystem}${c.tier ? `, ${c.tier}` : ''}): ${c.versions.slice(0, 3).join(', ')}${c.versions.length > 3 ? ` and ${c.versions.length - 3} more` : ''}`
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  groups.value = await loadGroups()
+})
 </script>
 
 <template>
@@ -118,16 +128,29 @@ onMounted(load)
         <h1 class="text-2xl font-semibold">Insights</h1>
         <p class="text-surface-600 dark:text-surface-300">What came to the gate, how it was decided, and what kept the flock safe.</p>
       </div>
-      <SelectButton
-        :model-value="days"
-        :options="windows"
-        option-label="label"
-        option-value="value"
-        :allow-empty="false"
-        aria-label="Window"
-        data-test="window"
-        @update:model-value="changeWindow"
-      />
+      <div class="flex flex-wrap items-center gap-3">
+        <Select
+          v-if="groups.length"
+          v-model="group"
+          :options="groupOptions"
+          option-label="label"
+          option-value="value"
+          aria-label="For"
+          class="w-56"
+          data-test="group"
+          @change="load"
+        />
+        <SelectButton
+          :model-value="days"
+          :options="windows"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+          aria-label="Window"
+          data-test="window"
+          @update:model-value="changeWindow"
+        />
+      </div>
     </header>
 
     <Message v-if="problem" severity="error" :closable="false" data-test="problem">{{ problem }}</Message>

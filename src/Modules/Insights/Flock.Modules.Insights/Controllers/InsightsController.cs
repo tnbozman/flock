@@ -14,13 +14,16 @@ namespace Flock.Modules.Insights.Controllers;
 [Route("api/v1/insights")]
 public sealed class InsightsController(IInsightsService service) : ControllerBase
 {
-    /// <summary>The dashboard for the last <paramref name="days"/> days (30 unless asked).</summary>
+    /// <summary>
+    /// The dashboard for the last <paramref name="days"/> days (30 unless asked); with <paramref name="group"/>, only
+    /// requests from the projects of that application or portfolio.
+    /// </summary>
     [HttpGet("dashboard")]
     [Authorize(Policy = FlockPolicies.ReadFlock)]
     [ProducesResponseType<Dashboard>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Dashboard([FromQuery] int days = 30, CancellationToken cancellationToken = default) =>
-        Answer(await service.DashboardAsync(days, cancellationToken), "No dashboard");
+    public async Task<IActionResult> Dashboard([FromQuery] int days = 30, [FromQuery] string? group = null, CancellationToken cancellationToken = default) =>
+        Answer(await service.DashboardAsync(days, cancellationToken, group), "No dashboard");
 
     /// <summary>
     /// Replays a proposed auto-approval rule against the requests of the last <c>days</c> days (90 unless
@@ -57,6 +60,6 @@ public sealed class InsightsController(IInsightsService service) : ControllerBas
     private IActionResult Answer<T>(Result<T> result, string title) =>
         result.IsSuccess
             ? Ok(result.Value)
-            : Problem(statusCode: StatusCodes.Status400BadRequest, title: title, detail: result.Error!.Message,
+            : Problem(statusCode: result.Error!.Code == Assurance.Contracts.AssuranceErrors.GroupNotFound ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest, title: title, detail: result.Error!.Message,
                 type: $"https://github.com/tnbozman/flock/blob/main/docs/errors.md#{result.Error.Code}");
 }

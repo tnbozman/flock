@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import Select from 'primevue/select'
 import InsightsView from './InsightsView.vue'
 import type { Dashboard, ReplayResult } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { fakeFetch, problem, render } from '../testing/fakeFetch'
+import { group } from '../testing/samples'
 
 const dashboard = (days = 30): Dashboard => ({
   days,
@@ -90,6 +92,25 @@ describe('insights', () => {
 
     expect(calls.map((c) => c.url)).toContain('/api/v1/insights/dashboard?days=90')
     expect(wrapper.text()).toContain('Requests in the last 90 days')
+    wrapper.unmount()
+  })
+
+  it('narrows the dashboard to an application or portfolio', async () => {
+    signIn(['flock.read'])
+    const calls = fakeFetch({
+      'GET /api/v1/insights/dashboard?days=30': dashboard(),
+      'GET /api/v1/groups': [group('APP-0042', { name: 'Shop' })],
+      'GET /api/v1/insights/dashboard?days=30&group=APP-0042': { ...dashboard(), group: 'APP-0042', highlights: ['Only Shop.'] },
+    })
+    const { wrapper } = await render(InsightsView)
+
+    const select = wrapper.findComponent(Select)
+    select.vm.$emit('update:modelValue', 'APP-0042')
+    select.vm.$emit('change', { value: 'APP-0042' })
+    await flushPromises()
+
+    expect(calls.map((c) => c.url)).toContain('/api/v1/insights/dashboard?days=30&group=APP-0042')
+    expect(wrapper.find('[data-test=highlights]').text()).toBe('Only Shop.')
     wrapper.unmount()
   })
 

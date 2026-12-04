@@ -8,7 +8,7 @@ never reference a database provider:
 | `src/Migrations/Flock.Migrations.Postgres` | Npgsql (PostgreSQL) |
 | `src/Migrations/Flock.Migrations.SqlServer` | SQL Server |
 
-Each holds one folder per module (`Advisories/`, `Catalogue/`, `Events/` for the event outbox, `Identity/`, `Insights/`, `Intake/`, `Notifications/`, `Review/`), and every
+Each holds one folder per module (`Advisories/`, `Assurance/`, `Catalogue/`, `Events/` for the event outbox, `Identity/`, `Insights/`, `Intake/`, `Notifications/`, `Review/`), and every
 module keeps its migration history in its own schema (`<schema>.__ef_migrations`).
 
 The host applies pending migrations at start-up. Set `Database:MigrateOnStartup=false` to apply

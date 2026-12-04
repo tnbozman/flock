@@ -26,6 +26,10 @@
     <Project Path="src/Modules/Identity/Flock.Modules.Identity.Contracts/Flock.Modules.Identity.Contracts.csproj" />
     <Project Path="src/Modules/Identity/Flock.Modules.Identity/Flock.Modules.Identity.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Assurance/">
+    <Project Path="src/Modules/Assurance/Flock.Modules.Assurance.Contracts/Flock.Modules.Assurance.Contracts.csproj" />
+    <Project Path="src/Modules/Assurance/Flock.Modules.Assurance/Flock.Modules.Assurance.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Insights/">
     <Project Path="src/Modules/Insights/Flock.Modules.Insights.Contracts/Flock.Modules.Insights.Contracts.csproj" />
     <Project Path="src/Modules/Insights/Flock.Modules.Insights/Flock.Modules.Insights.csproj" />
@@ -59,6 +63,7 @@
     <Project Path="tests/Flock.Modules.Catalogue.Tests/Flock.Modules.Catalogue.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Gateway.Tests/Flock.Modules.Gateway.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Identity.Tests/Flock.Modules.Identity.Tests.csproj" />
+    <Project Path="tests/Flock.Modules.Assurance.Tests/Flock.Modules.Assurance.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Insights.Tests/Flock.Modules.Insights.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Intake.Tests/Flock.Modules.Intake.Tests.csproj" />
     <Project Path="tests/Flock.Modules.Notifications.Tests/Flock.Modules.Notifications.Tests.csproj" />

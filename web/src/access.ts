@@ -30,4 +30,5 @@ export const grantedBy: Record<Permission, string[]> = {
   'flock.administer': ['flock.admin', 'flock.super-admin'],
   'flock.audit': ['flock.cyber-lead', 'flock.admin', 'flock.super-admin'],
   'flock.manage-secrets': ['flock.super-admin'],
+  'flock.evidence': ['flock.cyber-lead', 'flock.admin', 'flock.super-admin', 'flock.evidence-collector'],
 }

@@ -37,6 +37,9 @@ services:
     command: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]
     environment:
       TRIVY_TOKEN: dev-only-trivy-token
+      # Signs each day's evidence with a throwaway key, so the Evidence screen works in development.
+      # Never in production: mount a key file and set Assurance__Signing__KeyFile (docs/evidence.md).
+      Assurance__Signing__Ephemeral: "true"
     volumes:
       - trivy-cache:/cache
     healthcheck:
@@ -65,6 +68,9 @@ services:
       Identity__Providers__keycloak__RequireHttpsMetadata: "false"
       Advisories__Trivy__Server: http://trivy:4954
       TRIVY_TOKEN: dev-only-trivy-token
+      # Signs each day's evidence with a throwaway key, so the Evidence screen works in development.
+      # Never in production: mount a key file and set Assurance__Signing__KeyFile (docs/evidence.md).
+      Assurance__Signing__Ephemeral: "true"
     ports: ["8080:8080"]
 
 volumes:

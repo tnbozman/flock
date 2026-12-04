@@ -86,6 +86,11 @@ internal sealed partial class WebhookDelivery(
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             using var content = Body(webhook, notification);
+            if (!string.IsNullOrEmpty(webhook.Secret))
+            {
+                await WebhookSignature.SignAsync(content, webhook.Secret, notification.Id.ToString("N"), clock.GetUtcNow(), timeout.Token);
+            }
+
             using var response = await clients.CreateClient(HttpClientName).PostAsync(webhook.Url, content, timeout.Token);
             return response.IsSuccessStatusCode ? null : $"The webhook answered {(int)response.StatusCode}.";
         }

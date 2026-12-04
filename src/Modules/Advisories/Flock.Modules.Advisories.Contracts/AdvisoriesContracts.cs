@@ -213,6 +213,9 @@ public sealed record FlockScanned(int Checked, int Affected, int Quarantined, st
     public static string EventType => "flock.advisories.flock-scanned.v1";
 
     public string Subject => "flock";
+
+    /// <summary>Versions the scan found a severe advisory on that no cyber lead had accepted: each should now be quarantined. Null on events from before sprint 12.</summary>
+    public int? SevereFound { get; init; }
 }
 
 /// <summary>

@@ -3,7 +3,9 @@ import type { RequestDetail } from '../../web/src/api/types'
 import { AdvisoriesPage } from '../pages/AdvisoriesPage'
 import { AppShell } from '../pages/AppShell'
 import { AuditPage } from '../pages/AuditPage'
+import { EvidencePage } from '../pages/EvidencePage'
 import { ComingSoonPage, DeniedPage } from '../pages/GuardPages'
+import { GroupsPage } from '../pages/GroupsPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { InsightsPage } from '../pages/InsightsPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
@@ -32,6 +34,8 @@ export class Flock {
   readonly tokens: TokensPage
   readonly insights: InsightsPage
   readonly audit: AuditPage
+  readonly groups: GroupsPage
+  readonly evidence: EvidencePage
   readonly notifications: NotificationsPage
   readonly settings: SettingsPage
   readonly vault: VaultPage
@@ -52,6 +56,8 @@ export class Flock {
     this.tokens = new TokensPage(page)
     this.insights = new InsightsPage(page)
     this.audit = new AuditPage(page)
+    this.groups = new GroupsPage(page)
+    this.evidence = new EvidencePage(page)
     this.notifications = new NotificationsPage(page)
     this.settings = new SettingsPage(page)
     this.vault = new VaultPage(page)

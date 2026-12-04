@@ -1,4 +1,4 @@
-import type { ItemEvidence, RequestDetail, RequestItem, RequestSummary } from '../api/types'
+import type { Group, ItemEvidence, RequestDetail, RequestItem, RequestSummary } from '../api/types'
 
 export function summary(overrides: Partial<RequestSummary> = {}): RequestSummary {
   return {
@@ -54,5 +54,26 @@ export function redEvidence(): ItemEvidence {
     ],
     hasProvenance: false,
     installScripts: [],
+  }
+}
+
+/** A group, an application unless told otherwise. */
+export function group(key: string, overrides: Partial<Group> = {}): Group {
+  return {
+    key,
+    name: key[0]!.toUpperCase() + key.slice(1),
+    kind: 'application',
+    parent: null,
+    owner: null,
+    criticality: 'high',
+    internetFacing: false,
+    environments: [],
+    projects: [],
+    repositories: [],
+    allProjects: [],
+    canManage: false,
+    updatedBy: 'Ada Admin',
+    updatedAt: new Date().toISOString(),
+    ...overrides,
   }
 }

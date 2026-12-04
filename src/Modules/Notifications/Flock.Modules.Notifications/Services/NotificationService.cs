@@ -31,8 +31,16 @@ public sealed class WebhookOptions
     /// <summary><c>cloudevents</c> (a CloudEvents 1.0 JSON event) or <c>slack</c> (<c>{"text": ...}</c>, which Slack, Mattermost and Rocket.Chat accept).</summary>
     public string Format { get; set; } = "cloudevents";
 
-    /// <summary>The kinds to send (see <see cref="NotificationKinds"/>). Empty sends every kind.</summary>
+    /// <summary>The kinds to send (see <see cref="NotificationKinds"/>). Empty sends every kind except the opt-in ones (<see cref="NotificationKinds.OptIn"/>).</summary>
     public IList<string> Kinds { get; } = [];
+
+    /// <summary>
+    /// A shared secret. When set, every delivery is signed the Standard Webhooks way (https://www.standardwebhooks.com):
+    /// <c>webhook-id</c>, <c>webhook-timestamp</c> and <c>webhook-signature</c> (<c>v1,</c> and a base64 HMAC-SHA256 over
+    /// <c>id.timestamp.body</c>). A <c>whsec_</c> prefix means the rest is the key in base64; otherwise the key is the
+    /// secret's UTF-8 bytes. Keep it in a secret store, like <see cref="Url"/>.
+    /// </summary>
+    public string? Secret { get; set; }
 }
 
 /// <summary>Who a notification is for.</summary>
@@ -60,6 +68,12 @@ public sealed record RoleAudience(string Role) : Audience
 public sealed record TeamAudience(Guid TeamId, string? Role = null) : Audience
 {
     public override string Key => Role is null ? $"team:{TeamId}" : $"team:{TeamId}:{Role}";
+}
+
+/// <summary>Nobody's inbox: the notification goes to webhooks only.</summary>
+public sealed record WebhooksOnlyAudience : Audience
+{
+    public override string Key => "webhooks";
 }
 
 /// <summary>A notification to raise.</summary>
@@ -125,7 +139,9 @@ internal sealed partial class NotificationService(
 
         // A webhook gets each notification once, however many people it's for.
         var webhooks = options.Value.Webhooks
-            .Where(w => w.Value.Url is not null && (w.Value.Kinds.Count == 0 || w.Value.Kinds.Contains(draft.Kind, StringComparer.Ordinal)))
+            .Where(w => w.Value.Url is not null && (w.Value.Kinds.Count == 0
+                ? !NotificationKinds.OptIn.Contains(draft.Kind, StringComparer.Ordinal)
+                : w.Value.Kinds.Contains(draft.Kind, StringComparer.Ordinal)))
             .Select(w => new WebhookDeliveryRecord
             {
                 Id = Guid.NewGuid(),

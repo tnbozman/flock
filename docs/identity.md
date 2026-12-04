@@ -20,6 +20,7 @@ flock has five roles for the jobs people do, plus a reader role for machines:
 | `flock.cyber-lead` | Security | Record risk assessments (the vet check), decide on CVEs, release or keep versions in quarantine, scan the flock for advisories, count the flock now (the head count) |
 | `flock.developer` | Builds things | Install from the flock; request packages |
 | `flock.reader` | CI and service accounts | See the flock and install from it |
+| `flock.evidence-collector` | A GRC platform's collector | Read the governance evidence and nothing else ([evidence.md](evidence.md#the-collector-role)) |
 
 Every role can see the flock. Duties stay separate: a super admin or admin doesn't approve
 packages or assess risk unless they also hold `flock.team-lead` or `flock.cyber-lead`. A person
@@ -45,6 +46,7 @@ Anything not recognised grants nothing. Someone signed in without a role sees on
 | Cyber lead | `flock.cyber-lead` | `flock.cyber-lead` | `flock-cyber` |
 | Developer | `flock.developer` | `flock.developer` | `flock-developers` |
 | Reader (CI) | `flock.reader` | `flock.reader` | assign to service principals |
+| Evidence collector | `flock.evidence-collector` | `flock.evidence-collector` | assign to the GRC collector's service principal |
 
 In Keycloak, the simplest setup is a group per row with the realm role attached (Groups →
 *group* → Role mapping), so people get roles by joining groups. If you'd rather keep existing

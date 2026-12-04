@@ -10,6 +10,10 @@ export class InsightsPage {
   get submitted() {
     return this.page.getByTestId('tile-submitted')
   }
+  /** The number on the submitted tile. */
+  get submittedCount() {
+    return this.submitted.locator('dd').first()
+  }
   get replayPanel() {
     return this.page.getByRole('region', { name: 'Try a rule before you turn it on' })
   }
@@ -34,5 +38,11 @@ export class InsightsPage {
     }
     await this.replayPanel.getByRole('button', { name: 'Replay against history' }).click()
     await expect(this.verdict).toBeVisible()
+  }
+
+  /** Narrows the dashboard to one application or portfolio. */
+  async scopeTo(label: string) {
+    await this.page.getByRole('combobox', { name: 'For' }).click()
+    await this.page.getByRole('option', { name: label }).click()
   }
 }

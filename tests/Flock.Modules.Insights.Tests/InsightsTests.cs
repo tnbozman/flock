@@ -40,7 +40,9 @@ public sealed class InsightsTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
-    private InsightsService Service() => new(new InsightsRepository(_db), _metrics, _clock, NullLogger<InsightsService>.Instance);
+    private readonly FakeSender _sender = new();
+
+    private InsightsService Service() => new(new InsightsRepository(_db), _metrics, _sender, _clock, NullLogger<InsightsService>.Instance);
 
     private InsightsRecorder Recorder() => new(Service());
 
@@ -233,5 +235,26 @@ public sealed class InsightsTests : IAsyncLifetime
         var replay = (await Service().ReplayAsync(new ReplayRule(["green"]), CancellationToken.None)).Value!;
 
         Assert.Equal((1, 0), (replay.Considered, replay.WouldAutoApprove));
+    }
+
+    [Fact]
+    public async Task The_dashboard_narrows_to_the_projects_of_a_group_and_says_so()
+    {
+        await SummerAsync();
+        _sender.Answer<Flock.Modules.Assurance.Contracts.GetGroupProjects, Flock.BuildingBlocks.Results.Result<IReadOnlyList<string>>>(q => q.Key == "payments"
+            ? Flock.BuildingBlocks.Results.Result<IReadOnlyList<string>>.Success(["checkout", "ml-api"])
+            : new Flock.BuildingBlocks.Results.Error(Flock.Modules.Assurance.Contracts.AssuranceErrors.GroupNotFound, "No such group."));
+
+        var payments = (await Service().DashboardAsync(30, CancellationToken.None, "payments")).Value!;
+        Assert.Equal("payments", payments.Group);
+        Assert.Equal(3, payments.Requests.Submitted);
+        Assert.Equal(2, payments.Requests.Rejected);
+
+        var everything = (await Service().DashboardAsync(30, CancellationToken.None)).Value!;
+        Assert.Null(everything.Group);
+        Assert.Equal(5, everything.Requests.Submitted);
+
+        var unknown = await Service().DashboardAsync(30, CancellationToken.None, "nope");
+        Assert.Equal(Flock.Modules.Assurance.Contracts.AssuranceErrors.GroupNotFound, unknown.Error!.Code);
     }
 }

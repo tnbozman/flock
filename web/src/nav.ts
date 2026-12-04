@@ -19,6 +19,8 @@ export const navigation: NavItem[] = [
   { label: 'Review', story: 'Who joins the flock', to: '/review', icon: 'pi pi-check-square', needs: 'flock.review' },
   { label: 'Advisories', story: 'The sick pen', to: '/advisories', icon: 'pi pi-shield', needs: 'flock.read' },
   { label: 'Insights', story: 'The health of the herd', to: '/insights', icon: 'pi pi-chart-line', needs: 'flock.read' },
+  { label: 'Groups', story: 'Pens within the fold', to: '/groups', icon: 'pi pi-sitemap', needs: 'flock.read' },
+  { label: 'Evidence', story: 'Proof of care', to: '/evidence', icon: 'pi pi-verified', needs: 'flock.evidence' },
   { label: 'Audit trail', story: 'The shepherd’s log', to: '/audit', icon: 'pi pi-history', needs: 'flock.audit' },
   { label: 'Access tokens', story: 'Keys to the gate', to: '/tokens', icon: 'pi pi-key', needs: 'flock.read' },
   { label: 'Settings', story: 'Tending the gate', to: '/settings', icon: 'pi pi-cog', needs: 'flock.administer' },

@@ -10,6 +10,10 @@ export class RequestDetailPage {
   get decision() {
     return this.page.getByTestId('decision')
   }
+  /** The applications the request's project ships in. */
+  get applications() {
+    return this.page.getByTestId('application')
+  }
   get needsAssessment() {
     return this.page.getByTestId('needs-assessment')
   }

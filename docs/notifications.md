@@ -43,7 +43,26 @@ minutes and 2 hours, then given up and logged. Keep webhook URLs secret: they're
 never in the database or the API.
 
 Kinds: `quarantined`, `lost`, `request-waiting`, `request-approved`, `request-rejected`,
-`upstream-changed`, `watch-failing`.
+`upstream-changed`, `watch-failing`, `evidence-failed` (a sealed day has a failed check; cyber leads are
+told in flock too), and `evidence-sealed` (a day was sealed: for GRC collectors).
+`evidence-sealed` is opt-in: only webhooks that list it get it, so a chat channel isn't told every night.
+
+### Signed webhooks
+
+Give a webhook a `Secret` and flock signs each delivery the [Standard Webhooks](https://www.standardwebhooks.com)
+way, so the receiver knows it came from flock and wasn't replayed:
+
+```json
+"grc": { "Url": "https://grc.example.com/hooks/flock", "Format": "cloudevents", "Kinds": ["evidence-sealed", "evidence-failed"], "Secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw" }
+```
+
+Each request carries `webhook-id` (the same on every retry), `webhook-timestamp` (Unix seconds) and
+`webhook-signature`: `v1,` and the base64 HMAC-SHA256 of `{id}.{timestamp}.{body}`, keyed with the
+secret's bytes (the base64 after `whsec_`; a secret without the prefix is used as UTF-8 text). Reject a
+request whose signature doesn't match, or whose timestamp is more than five minutes old. The Standard
+Webhooks libraries verify it in one call. Generate a secret with
+`echo "whsec_$(openssl rand -base64 32)"` and keep it with the URL, in configuration or a vault, never in
+the database.
 
 ## API
 
