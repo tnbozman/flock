@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Flock.Host\Flock.Host.csproj" />
+    <ProjectReference Include="..\..\tools\Flock.Cli\Flock.Cli.csproj" />
   </ItemGroup>
 
 </Project>
