@@ -118,6 +118,15 @@ public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileSe
     [Produces("application/schema+json")]
     public IActionResult ApplicationSchema() => Schema("evidence-application-v1.schema.json");
 
+    /// <summary>
+    /// The check catalogue (<c>flock.evidence.catalogue/v1</c>): every check, what it proves and what it leaves for a
+    /// person, for mapping to any GRC framework as partial coverage. Public: it describes flock, not its data.
+    /// </summary>
+    [HttpGet("catalogue")]
+    [AllowAnonymous]
+    [Produces("application/json")]
+    public IActionResult Catalogue() => Content(CheckCatalogue.Json, "application/json", Encoding.UTF8);
+
     /// <summary>The JSON Schema of the report. Public, like the other schemas.</summary>
     [HttpGet("schemas/report-v1.json")]
     [AllowAnonymous]

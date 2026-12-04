@@ -125,8 +125,10 @@ public sealed class EvidenceReportTests : IAsyncLifetime
         // A period that makes no sense is refused.
         Assert.Equal(HttpStatusCode.BadRequest, (await Collector().GetAsync(Path("/api/v1/evidence/report?from=2026-13-01"))).StatusCode);
 
-        // The schema is public.
+        // The schema and the check catalogue are public.
         using var anonymous = _host.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync(Path("/api/v1/evidence/schemas/report-v1.json"))).StatusCode);
+        var catalogue = await Json(await anonymous.GetAsync(Path("/api/v1/evidence/catalogue")), HttpStatusCode.OK);
+        Assert.Equal(17, catalogue.GetProperty("checks").GetArrayLength());
     }
 }
