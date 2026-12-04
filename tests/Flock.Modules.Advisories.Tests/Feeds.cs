@@ -68,7 +68,7 @@ public abstract class Feeds : IAsyncLifetime
     internal IKnownExploitedCatalog Kev => _feeds.GetRequiredService<IKnownExploitedCatalog>();
 
     internal AdvisoryService Advisories() =>
-        new(Osv, Kev, _feeds.GetRequiredService<IExploitPrediction>(), new AssessmentRepository(Db), Sender, Events, Clock, NullLogger<AdvisoryService>.Instance);
+        new(Osv, Kev, _feeds.GetRequiredService<IExploitPrediction>(), new AssessmentRepository(Db), new NoticeRepository(Db), Sender, Events, Clock, NullLogger<AdvisoryService>.Instance);
 
     internal AssessmentService Assessments() =>
         new(Advisories(), new AssessmentRepository(Db), Sender, Events, Clock, Microsoft.Extensions.Options.Options.Create(Options), NullLogger<AssessmentService>.Instance);

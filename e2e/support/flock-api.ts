@@ -91,6 +91,12 @@ export async function statusWithToken(request: APIRequestContext, token: string,
   return (await request.get(`${env.flock}${path}`, { headers: { Authorization: `Bearer ${token}` } })).status()
 }
 
+/** A call made with a raw token, as an agent makes it: answers the status and body. */
+export async function fetchWithToken(request: APIRequestContext, token: string, method: 'GET' | 'POST', path: string, data?: unknown) {
+  const response = await request.fetch(`${env.flock}${path}`, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, data })
+  return { status: response.status(), body: await response.text() }
+}
+
 /** A gate download as pip and uv make it: the personal access token as the Basic password. */
 export async function downloadWithBasicToken(request: APIRequestContext, token: string, path: string) {
   const basic = Buffer.from(`__token__:${token}`).toString('base64')

@@ -35,6 +35,7 @@ public sealed class CatalogueModule : IModule
         services.AddRequestHandler<GetVersionStates, IReadOnlyList<VersionState>, GetVersionStatesHandler>();
         services.AddRequestHandler<RecordDecision, Result<int>, RecordDecisionHandler>();
         services.AddRequestHandler<ListApprovedPackages, IReadOnlyList<PackageKey>, ListApprovedPackagesHandler>();
+        services.AddRequestHandler<ListQuarantinedPackages, IReadOnlyList<PackageKey>, ListQuarantinedPackagesHandler>();
         services.AddRequestHandler<QuarantineVersions, int, QuarantineVersionsHandler>();
         services.AddRequestHandler<AcceptRisk, Result<PackageState>, AcceptRiskHandler>();
         services.AddRequestHandler<RecordDeprecations, int, RecordDeprecationsHandler>();

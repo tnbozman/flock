@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import TokensView from './TokensView.vue'
 import type { AccessToken } from '../api/types'
+import { useAuth } from '../auth/useAuth'
 import { fakeFetch, render } from '../testing/fakeFetch'
 
 const laptop: AccessToken = {
@@ -55,6 +56,33 @@ describe('access tokens', () => {
 
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
     expect(wrapper.find('[data-test=tokens]').text()).toContain('Revoked')
+    wrapper.unmount()
+  })
+
+  it('makes an agent token with only the scopes its maker holds, and shows the MCP setup', async () => {
+    useAuth().profile.value = { id: 'u1', displayName: 'Dev', provider: 'keycloak', roles: ['flock.developer'], permissions: ['flock.read', 'flock.request'], warnings: [] }
+    let listed: AccessToken[] = []
+    const calls = fakeFetch({
+      'GET /api/v1/tokens': () => listed,
+      'POST /api/v1/tokens': () => {
+        listed = [{ ...laptop, name: 'assistant', agent: true, scopes: ['read', 'request'] }]
+        return { id: laptop.id, name: 'assistant', prefix: laptop.prefix, expiresAt: laptop.expiresAt, token: 'flock_agentsecret', scopes: ['read', 'request'] }
+      },
+    })
+    const { wrapper } = await render(TokensView)
+
+    await wrapper.find('#token-name').setValue('assistant')
+    await wrapper.find('#token-agent').setValue(true)
+    expect(wrapper.find('#scope-note').exists()).toBe(false)
+    await wrapper.find('#scope-request').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'assistant', days: 30, agent: true, scopes: ['request'] })
+    expect(wrapper.find('[data-test=agent-setup]').exists()).toBe(true)
+    expect(wrapper.find('[data-test=created]').text()).toContain('/mcp')
+    expect(wrapper.find('[data-test=agent-token]').exists()).toBe(true)
+    useAuth().profile.value = null
     wrapper.unmount()
   })
 })

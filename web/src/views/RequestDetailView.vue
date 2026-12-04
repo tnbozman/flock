@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
+import NotesPanel from '../components/NotesPanel.vue'
 import RequestTree from '../components/RequestTree.vue'
 import { describeError } from '../api/client'
 import type { RequestDetail } from '../api/types'
@@ -71,6 +72,7 @@ watch(() => props.id, load)
       </Message>
 
       <RequestTree :request="request" />
+      <NotesPanel :request-id="request.summary.id" />
     </template>
   </div>
 </template>

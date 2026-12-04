@@ -26,7 +26,10 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
     IIntegrationEventHandler<IntegrityMismatch>,
     IIntegrationEventHandler<WatchFailed>,
     IIntegrationEventHandler<DaySealed>,
-    IIntegrationEventHandler<ApplicationExposureChanged>
+    IIntegrationEventHandler<ApplicationExposureChanged>,
+    IIntegrationEventHandler<FixAvailable>,
+    IIntegrationEventHandler<AdvisoryFound>,
+    IIntegrationEventHandler<RiskExpiring>
 {
     public Task HandleAsync(CloudEvent<PackageVersionsChanged> envelope, CancellationToken cancellationToken) =>
         Safely(envelope.Type, async () =>
@@ -172,6 +175,55 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
                 app.OwnerTeamId is { } team ? [new TeamAudience(team), new TeamAudience(team, FlockRoles.TeamLead)] : [new RoleAudience(FlockRoles.TeamLead)],
                 cancellationToken);
         });
+
+    public Task HandleAsync(CloudEvent<FixAvailable> envelope, CancellationToken cancellationToken) =>
+        Safely(envelope.Type, async () =>
+        {
+            var fix = envelope.Data;
+            if (!PackageUrl.TryParse(fix.Purl, out var parsed) || parsed.Version is null || !PackageUrl.TryParse(fix.FixPurl, out var target))
+            {
+                return;
+            }
+
+            var requesters = await sender.SendAsync(new FindRequesters(parsed.Type, parsed.FullName, parsed.Version), cancellationToken);
+            var next = fix.Standing switch
+            {
+                FixStanding.InFlock => "It's in the flock: move to it now.",
+                FixStanding.Requested => "Someone has asked for it; it's waiting for review.",
+                _ => "Nobody has asked for it yet: request it to move.",
+            };
+            await notifications.RaiseAsync(
+                new NotificationDraft(NotificationKinds.FixAvailable, $"{fix.Purl} {fix.FixPurl}", $"{parsed.FullName} {target.Version} fixes quarantined {parsed.Version}",
+                    $"{parsed.FullName}@{target.Version} fixes {string.Join(", ", fix.AdvisoryIds)}. {next}",
+                    $"/advisories?purl={Uri.EscapeDataString(fix.Purl)}"),
+                [.. People(requesters), .. Teams(requesters)], cancellationToken);
+        });
+
+    public Task HandleAsync(CloudEvent<AdvisoryFound> envelope, CancellationToken cancellationToken) =>
+        Safely(envelope.Type, async () =>
+        {
+            var found = envelope.Data;
+            if (!PackageUrl.TryParse(found.Purl, out var parsed) || parsed.Version is null)
+            {
+                return;
+            }
+
+            // Their teams hear; someone who asked without a team hears for themselves.
+            var requesters = await sender.SendAsync(new FindRequesters(parsed.Type, parsed.FullName, parsed.Version), cancellationToken);
+            var fixedIn = found.FixedIn is { } version ? $" {version} fixes it." : " No fixed version yet.";
+            await notifications.RaiseAsync(
+                new NotificationDraft(NotificationKinds.AdvisoryFound, $"{found.Purl} {found.AdvisoryId}", $"{found.AdvisoryId} affects {parsed.FullName}@{parsed.Version}",
+                    $"{found.Severity} severity, not enough to quarantine it: it still installs. {found.Summary}{fixedIn}",
+                    $"/advisories?purl={Uri.EscapeDataString(found.Purl)}"),
+                [.. Teams(requesters), .. People(requesters.Where(r => r.TeamId is null).ToList())], cancellationToken);
+        });
+
+    public Task HandleAsync(CloudEvent<RiskExpiring> envelope, CancellationToken cancellationToken) =>
+        Safely(envelope.Type, () => notifications.RaiseAsync(
+            new NotificationDraft(NotificationKinds.RiskExpiring, envelope.Data.AssessmentId.ToString(), $"The accepted risk on {envelope.Data.Purl} runs out {envelope.Data.Until:yyyy-MM-dd}",
+                $"{envelope.Data.AssessedBy} accepted {string.Join(", ", envelope.Data.AdvisoryIds)}. After {envelope.Data.Until:yyyy-MM-dd} the version is quarantined again unless a cyber lead assesses it afresh.",
+                $"/advisories?purl={Uri.EscapeDataString(envelope.Data.Purl)}"),
+            [new RoleAudience(FlockRoles.CyberLead)], cancellationToken));
 
     private static IEnumerable<Audience> People(IReadOnlyList<Requester> requesters) =>
         requesters.Select(r => (Audience)new PersonAudience(r.Id));

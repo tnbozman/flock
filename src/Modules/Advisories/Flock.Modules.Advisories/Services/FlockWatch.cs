@@ -97,6 +97,12 @@ internal sealed partial class FlockWatch(
         }
 
         await states.SaveAsync(state, cancellationToken);
+        if (scanned.IsSuccess)
+        {
+            // Good news, once each: a release that fixes a quarantined version.
+            await scope.ServiceProvider.GetRequiredService<IWatchNotices>().RaiseFixesAsync(cancellationToken);
+        }
+
         if (startedFailing)
         {
             LogFailing(logger, scanned.Error!.Message);

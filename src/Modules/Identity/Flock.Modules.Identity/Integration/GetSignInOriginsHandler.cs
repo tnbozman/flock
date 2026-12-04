@@ -15,3 +15,12 @@ internal sealed class GetSignInOriginsHandler(IdentityProviderRegistry registry)
         return Task.FromResult(origins);
     }
 }
+
+internal sealed class GetAuthorizationServersHandler(IdentityProviderRegistry registry) : IRequestHandler<GetAuthorizationServers, IReadOnlyList<string>>
+{
+    public Task<IReadOnlyList<string>> HandleAsync(GetAuthorizationServers request, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> issuers = [.. registry.People.Select(p => p.Issuer).Distinct(StringComparer.Ordinal)];
+        return Task.FromResult(issuers);
+    }
+}

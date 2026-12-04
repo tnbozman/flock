@@ -39,7 +39,7 @@ public sealed class TeamsController(ITeamService teams) : ControllerBase
     public async Task<IActionResult> CreateToken(Guid id, [FromBody] CreateTokenBody body, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
-        return Answer(await teams.CreateTokenAsync(SignedInPerson.From(User), id, body.Name, body.Days, cancellationToken), v => StatusCode(StatusCodes.Status201Created, v));
+        return Answer(await teams.CreateTokenAsync(SignedInPerson.From(User), id, body.Name, body.Days, cancellationToken, body.Agent ? body.Scopes ?? [] : null), v => StatusCode(StatusCodes.Status201Created, v));
     }
 
     /// <summary>Revokes one of the team's tokens.</summary>
@@ -56,7 +56,7 @@ public sealed class TeamsController(ITeamService teams) : ControllerBase
                 statusCode: result.Error!.Code switch
                 {
                     TeamErrors.NotFound => StatusCodes.Status404NotFound,
-                    TeamErrors.NotMember or AccessTokenErrors.FromToken => StatusCodes.Status403Forbidden,
+                    TeamErrors.NotMember or AccessTokenErrors.FromToken or AccessTokenErrors.ScopeNotHeld or AccessTokenErrors.NotTeamLead => StatusCodes.Status403Forbidden,
                     _ => StatusCodes.Status400BadRequest,
                 },
                 title: "Not done",

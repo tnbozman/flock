@@ -16,3 +16,9 @@ public sealed record UserRegistered(Guid UserId, string Provider, string Display
 /// web app to reach them in its Content-Security-Policy.
 /// </summary>
 public sealed record GetSignInOrigins : IRequest<IReadOnlyList<string>>;
+
+/// <summary>
+/// Asks for the issuers of the identity providers people sign in with, so the MCP server can name them as its
+/// authorization servers in its protected-resource metadata (RFC 9728).
+/// </summary>
+public sealed record GetAuthorizationServers : IRequest<IReadOnlyList<string>>;

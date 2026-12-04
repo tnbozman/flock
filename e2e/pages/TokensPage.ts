@@ -24,6 +24,17 @@ export class TokensPage {
     return (await this.token.textContent())!.trim()
   }
 
+  /** Makes a token for an agent with these extra scopes (read is always included) and returns its value. */
+  async createForAgent(name: string, scopes: ('request' | 'note')[]): Promise<string> {
+    await this.page.locator('#token-name').fill(name)
+    await this.page.locator('#token-agent').check()
+    for (const scope of scopes) await this.page.locator(`#scope-${scope}`).check()
+    await this.page.getByRole('button', { name: 'Create token' }).click()
+    await expect(this.created).toBeVisible()
+    await expect(this.page.getByTestId('agent-setup')).toBeVisible()
+    return (await this.token.textContent())!.trim()
+  }
+
   row(name: string) {
     return this.page.locator(`[data-test=token-row][data-name="${name}"]`)
   }

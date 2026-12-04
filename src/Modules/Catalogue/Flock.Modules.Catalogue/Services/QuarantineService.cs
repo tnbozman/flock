@@ -31,6 +31,9 @@ public interface IQuarantineService
 
     /// <summary>Every version the gate serves right now.</summary>
     Task<IReadOnlyList<PackageKey>> ListApprovedAsync(string? ecosystem, CancellationToken cancellationToken);
+
+    /// <summary>Every version in quarantine now, including approved ones whose accepted risk has run out.</summary>
+    Task<IReadOnlyList<PackageKey>> ListQuarantinedAsync(CancellationToken cancellationToken);
 }
 
 internal sealed partial class QuarantineService(
@@ -201,6 +204,15 @@ internal sealed partial class QuarantineService(
         var now = clock.GetUtcNow();
         return (await repository.ListAllApprovedAsync(ecosystem?.ToLowerInvariant(), cancellationToken))
             .Where(r => r.StateAt(now) == PackageState.Approved)
+            .Select(r => new PackageKey(r.Ecosystem, r.Name, r.Version))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PackageKey>> ListQuarantinedAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        return (await repository.ListQuarantinedOrApprovedAsync(cancellationToken))
+            .Where(r => r.StateAt(now) == PackageState.Quarantined)
             .Select(r => new PackageKey(r.Ecosystem, r.Name, r.Version))
             .ToList();
     }

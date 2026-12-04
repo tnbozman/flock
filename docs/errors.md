@@ -280,6 +280,32 @@ environment). Returned as 404.
 The advisory feeds didn't answer, so an application's exposure can't be worked out. No answer is never "no
 vulnerabilities"; try again once the feeds answer. Returned as 503.
 
+## identity.invalid-agent-scope
+
+An agent token asked for a scope flock doesn't have. The scopes are `read` (always granted), `request` and
+`note`; there is no scope that approves, rejects or assesses. Returned as 400.
+
+## identity.agent-scope-not-held
+
+An agent token asked for a scope its maker doesn't hold: `request` needs someone who may request packages,
+`note` someone who may add notes (developers, team leads and cyber leads). An agent can never do more than the
+person behind it. Returned as 403.
+
+## identity.agent-token-needs-team-lead
+
+Only a team's lead may make an agent token for the team. Team members can still make the team's ordinary
+tokens. Returned as 403.
+
+## agents.invalid-note
+
+A note must be about exactly one thing (a request or a package version with its version), have 1 to 4,000
+characters of text, cite at most 10 evidence ids of at most 200 characters each with no spaces, and use an
+idempotency key of at most 200 characters. Returned as 400.
+
+## agents.unknown-request
+
+The note names a request flock doesn't have. Returned as 404.
+
 ## unexpected
 
 flock hit an error it didn't expect. Nothing about the internals is returned.

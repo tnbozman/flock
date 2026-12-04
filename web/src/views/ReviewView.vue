@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import DecisionPanel from '../components/DecisionPanel.vue'
+import NotesPanel from '../components/NotesPanel.vue'
 import RequestTree from '../components/RequestTree.vue'
 import { describeError } from '../api/client'
 import type { RequestDetail, RequestSummary } from '../api/types'
@@ -135,6 +136,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </div>
         <DecisionPanel ref="panel" :request="selected" :own-request="mine.has(selected.summary.id)" shortcuts @decided="decided" />
         <RequestTree :request="selected" />
+        <NotesPanel :request-id="selected.summary.id" />
       </div>
     </div>
   </div>

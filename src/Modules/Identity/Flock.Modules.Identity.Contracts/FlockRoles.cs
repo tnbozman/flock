@@ -96,6 +96,12 @@ public static class FlockPolicies
     public const string ManageSecrets = "flock.manage-secrets";
 
     /// <summary>
+    /// Add a note to a request or a package version: plain text that advises the people who decide, and decides
+    /// nothing. Agent tokens with the <see cref="AgentScopes.Note"/> scope hold it too.
+    /// </summary>
+    public const string Note = "flock.note";
+
+    /// <summary>
     /// Provision people and teams over SCIM 2.0 (<c>/scim/v2</c>). No role grants it: only a provisioning
     /// token a super admin created (Keys and vaults) satisfies it, and such a token can do nothing else.
     /// </summary>
@@ -114,6 +120,20 @@ public static class FlockPolicies
         [ManageSecrets] = [FlockRoles.SuperAdmin],
         [Evidence] = [FlockRoles.EvidenceCollector, FlockRoles.CyberLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
         [SbomWrite] = [FlockRoles.TeamLead, FlockRoles.Admin, FlockRoles.SuperAdmin],
+        [Note] = [FlockRoles.Developer, FlockRoles.TeamLead, FlockRoles.CyberLead],
+    };
+
+    /// <summary>
+    /// The only policies an agent token can ever satisfy, and the scope it needs for each. Agents advise; a person
+    /// decides. No decision policy (review, assess, administer, audit, count, secrets, evidence, SBOMs, provisioning)
+    /// is listed, and the architecture tests fail if one is: those refuse any principal carrying
+    /// <see cref="FlockClaimTypes.Agent"/>, whatever else it holds.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> AgentScopesFor = new Dictionary<string, string>
+    {
+        [ReadFlock] = AgentScopes.Read,
+        [Request] = AgentScopes.Request,
+        [Note] = AgentScopes.Note,
     };
 
     /// <summary>The policies a person holding <paramref name="roles"/> satisfies, in a stable order.</summary>
@@ -123,6 +143,24 @@ public static class FlockPolicies
         var held = roles.ToHashSet(StringComparer.Ordinal);
         return [.. Grants.Where(g => g.Value.Any(held.Contains)).Select(g => g.Key).Order(StringComparer.Ordinal)];
     }
+}
+
+/// <summary>
+/// What an agent token may do. Every agent token can read; request and note are ticked when the token is made, and
+/// only by someone who may do them. There is no scope for approving, rejecting or assessing: a person always decides.
+/// </summary>
+public static class AgentScopes
+{
+    /// <summary>Read the flock: package status, advisories, fix paths, requests and notes. Always granted.</summary>
+    public const string Read = "read";
+
+    /// <summary>Ask for packages, as the token's person or team would.</summary>
+    public const string Request = "request";
+
+    /// <summary>Add notes to requests and package versions.</summary>
+    public const string Note = "note";
+
+    public static readonly IReadOnlyList<string> All = [Read, Request, Note];
 }
 
 /// <summary>Claims flock adds to a signed-in principal after mapping the provider's claims.</summary>
@@ -147,4 +185,16 @@ public static class FlockClaimTypes
 
     /// <summary>Present only on a SCIM client signed in with a provisioning token; its value is the token's id.</summary>
     public const string ProvisioningToken = "flock_provisioning";
+
+    /// <summary>
+    /// Present only on an agent signed in with an agent token; its value is the token's id. Such a principal holds no
+    /// role, only <see cref="Scope"/> claims, and no decision policy accepts it.
+    /// </summary>
+    public const string Agent = "flock_agent";
+
+    /// <summary>The agent token's name, as its maker called it, such as <c>flock agent</c>.</summary>
+    public const string AgentName = "flock_agent_name";
+
+    /// <summary>One of an agent token's <see cref="AgentScopes"/>; one claim per scope.</summary>
+    public const string Scope = "flock_scope";
 }

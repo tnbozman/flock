@@ -48,6 +48,7 @@ export type Permission =
   | 'flock.manage-secrets'
   | 'flock.evidence'
   | 'flock.sbom.write'
+  | 'flock.note'
 
 export type PackageState = 'Unknown' | 'Approved' | 'Quarantined' | 'MissingUpstream' | 'Rejected'
 
@@ -241,6 +242,30 @@ export interface AccessToken {
   expiresAt: string
   lastUsedAt?: string | null
   revokedAt?: string | null
+  /** True for an agent token: it reads, and asks for packages or adds notes if its scopes say so. It never decides. */
+  agent?: boolean
+  /** An agent token's scopes: read, request, note. */
+  scopes?: AgentScope[] | null
+}
+
+/** What an agent token may do. There is no scope for approving, rejecting or assessing: a person always decides. */
+export type AgentScope = 'read' | 'request' | 'note'
+
+/** A note on a request or a package version, from GET /api/v1/notes. Plain text; it advises and decides nothing. */
+export interface Note {
+  id: string
+  requestId?: string | null
+  purl?: string | null
+  text: string
+  evidence: string[]
+  authorId: string
+  /** The person or team who wrote it, or whom the agent acts for. */
+  authorName: string
+  /** True when an agent wrote it through an agent token. */
+  agent: boolean
+  /** The agent token's name. */
+  agentName?: string | null
+  createdAt: string
 }
 
 /** A token just created: the only time its value is shown. */
@@ -250,6 +275,7 @@ export interface CreatedAccessToken {
   prefix: string
   expiresAt: string
   token: string
+  scopes?: AgentScope[] | null
 }
 
 /** One notification, from GET /api/v1/notifications. */

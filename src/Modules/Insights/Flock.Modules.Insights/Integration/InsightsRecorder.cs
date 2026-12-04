@@ -1,5 +1,6 @@
 using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Agents.Contracts;
 using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
@@ -34,7 +35,11 @@ internal sealed class InsightsRecorder(IInsightsService service) :
     IIntegrationEventHandler<DaySealed>,
     IIntegrationEventHandler<ReleaseRecorded>,
     IIntegrationEventHandler<ApplicationExposureChanged>,
-    IIntegrationEventHandler<VersionDeprecated>
+    IIntegrationEventHandler<VersionDeprecated>,
+    IIntegrationEventHandler<NoteAdded>,
+    IIntegrationEventHandler<FixAvailable>,
+    IIntegrationEventHandler<AdvisoryFound>,
+    IIntegrationEventHandler<RiskExpiring>
 {
     public Task HandleAsync(CloudEvent<UserRegistered> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
@@ -79,6 +84,14 @@ internal sealed class InsightsRecorder(IInsightsService service) :
     public Task HandleAsync(CloudEvent<ApplicationExposureChanged> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
     public Task HandleAsync(CloudEvent<VersionDeprecated> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<NoteAdded> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<FixAvailable> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<AdvisoryFound> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
+
+    public Task HandleAsync(CloudEvent<RiskExpiring> envelope, CancellationToken cancellationToken) => service.RecordAsync(envelope, cancellationToken);
 
     /// <summary>Registers the recorder for every event type it records.</summary>
     public static void Register(IServiceCollection services)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Agents.Contracts;
 using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
@@ -36,6 +37,11 @@ public static class AuditDescriber
         WatchFailed e => new("the hourly watch", $"The hourly watch is failing: {e.Reason}"),
         PackageVersionsChanged e => new(e.DecidedBy, $"{Outcome(e.Outcome)}: {string.Join(", ", e.Purls.Count > 0 ? e.Purls : e.Names.Select(n => $"{e.Ecosystem}/{n}"))}."),
         UpstreamMissing e => new(e.NoticedBy, $"{e.Purl} is gone upstream: a lost sheep, leaving the flock."),
+        FixAvailable e => new("the hourly watch", $"{e.FixPurl} fixes quarantined {e.Purl} ({string.Join(", ", e.AdvisoryIds)})."),
+        AdvisoryFound e => new("the hourly watch", $"{e.AdvisoryId} ({e.Severity.ToString().ToLowerInvariant()}, below severe) affects approved {e.Purl}; it still installs."),
+        RiskExpiring e => new("flock", $"{e.AssessedBy}'s acceptance of {string.Join(", ", e.AdvisoryIds)} on {e.Purl} runs out {e.Until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}."),
+        NoteAdded e => new(e.AgentName is { } agent ? $"agent {agent} for {e.AuthorName}" : e.AuthorName,
+            $"{(e.AgentName is { } by ? $"Agent {by}, for {e.AuthorName}," : e.AuthorName)} added a note to {(e.RequestId is { } request ? $"request {request}" : e.Purl)}" + (e.Evidence.Count > 0 ? $", citing {string.Join(", ", e.Evidence)}." : ".")),
         VersionDeprecated e => new("the head count", $"{e.Purl} was deprecated upstream (\"{e.Message}\"). It's still served; applications that ship it are flagged."),
         IntegrityMismatch e => new("the gate", $"{e.Purl} no longer matches the hash approved for it ({e.Where}); the gate refused it."),
         FlockCounted e => new(e.By, $"Head count: {Plural(e.Checked, "version")} looked for upstream, {e.Lost} lost, {e.Changed} changed, {e.Unreachable} unreachable."),

@@ -228,3 +228,51 @@ public sealed record WatchFailed(string Reason, DateTimeOffset Since) : IIntegra
 
     public string Subject => "flock";
 }
+
+/// <summary>
+/// The watch found a release that fixes a quarantined version: moving to <paramref name="FixPurl"/> clears every open
+/// advisory on it. Raised once for each version and fix.
+/// </summary>
+/// <param name="Purl">The quarantined version.</param>
+/// <param name="FixPurl">The version to move to.</param>
+/// <param name="Standing">Where the fix stands in the flock: in it, requested, or not yet asked for.</param>
+/// <param name="AdvisoryIds">The advisories it fixes.</param>
+public sealed record FixAvailable(string Purl, string FixPurl, FixStanding Standing, IReadOnlyList<string> AdvisoryIds) : IIntegrationEvent
+{
+    public static string EventType => "flock.advisories.fix-available.v1";
+
+    public string Subject => Purl;
+}
+
+/// <summary>
+/// A scan found an advisory below severe on an approved version: not enough to quarantine it, but its teams should
+/// know. Raised once for each advisory and version.
+/// </summary>
+/// <param name="Purl">The approved version.</param>
+/// <param name="AdvisoryId">The advisory.</param>
+/// <param name="Severity">How bad it is.</param>
+/// <param name="Summary">The advisory's summary.</param>
+/// <param name="FixedIn">A version that fixes it, when the advisory names one.</param>
+/// <param name="Url">Where to read it.</param>
+public sealed record AdvisoryFound(string Purl, string AdvisoryId, AdvisorySeverity Severity, string Summary, string? FixedIn, string Url) : IIntegrationEvent
+{
+    public static string EventType => "flock.advisories.advisory-found.v1";
+
+    public string Subject => Purl;
+}
+
+/// <summary>
+/// A cyber lead's risk acceptance runs out within <c>Advisories:ExpiryWarningDays</c>: after it, the version is
+/// quarantined again until someone assesses it afresh. Raised once for each assessment.
+/// </summary>
+/// <param name="AssessmentId">The assessment.</param>
+/// <param name="Purl">The version it lets in.</param>
+/// <param name="AdvisoryIds">The advisories it accepted.</param>
+/// <param name="Until">When it runs out.</param>
+/// <param name="AssessedBy">Who accepted the risk.</param>
+public sealed record RiskExpiring(Guid AssessmentId, string Purl, IReadOnlyList<string> AdvisoryIds, DateTimeOffset Until, string AssessedBy) : IIntegrationEvent
+{
+    public static string EventType => "flock.advisories.risk-expiring.v1";
+
+    public string Subject => Purl;
+}

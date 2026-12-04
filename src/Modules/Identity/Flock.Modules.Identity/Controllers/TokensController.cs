@@ -6,8 +6,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Flock.Modules.Identity.Controllers;
 
-/// <summary>What to call a new token, and how many days it lasts (1 to 90).</summary>
-public sealed record CreateTokenBody(string? Name, int Days = 30);
+/// <summary>
+/// What to call a new token, and how many days it lasts (1 to 90). <c>Agent</c> makes an agent token, for an
+/// assistant or the flock agent: it always reads, and <c>Scopes</c> may add <c>request</c> and <c>note</c>.
+/// </summary>
+public sealed record CreateTokenBody(string? Name, int Days = 30, bool Agent = false, IReadOnlyList<string>? Scopes = null);
 
 /// <summary>
 /// Personal access tokens for package managers on laptops. Creating one needs a flock role and a
@@ -31,7 +34,7 @@ public sealed class TokensController(IAccessTokenService service) : ControllerBa
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Create([FromBody] CreateTokenBody body, CancellationToken cancellationToken)
     {
-        var result = await service.CreateAsync(SignedInPerson.From(User), body.Name, body.Days, cancellationToken);
+        var result = await service.CreateAsync(SignedInPerson.From(User), body.Name, body.Days, cancellationToken, body.Agent ? body.Scopes ?? [] : null);
         if (result.IsSuccess)
         {
             Response.Headers.CacheControl = "no-store";
@@ -39,7 +42,7 @@ public sealed class TokensController(IAccessTokenService service) : ControllerBa
         }
 
         return Problem(
-            statusCode: result.Error!.Code == AccessTokenErrors.FromToken ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest,
+            statusCode: result.Error!.Code is AccessTokenErrors.FromToken or AccessTokenErrors.ScopeNotHeld ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest,
             title: "Token not created",
             detail: result.Error.Message,
             type: $"https://github.com/tnbozman/flock/blob/main/docs/errors.md#{result.Error.Code}");

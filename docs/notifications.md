@@ -16,6 +16,9 @@ and a notification that can't be sent never fails the change that caused it.
 | Upstream serves different bytes from an approved version's | Cyber leads |
 | The watch can't read the advisory feeds | Cyber leads, once when it starts failing |
 | A sealed day has failed governance checks | Cyber leads |
+| A release upstream fixes a quarantined version (`fix-available`, once per fix, after each successful watch) | The developers whose requests brought it in, and everyone in their teams |
+| A scan finds a milder advisory on an approved version, one that doesn't quarantine (`advisory-found`) | Everyone in the teams using it, and developers who asked without a team |
+| A cyber lead's risk acceptance ends within `Advisories:ExpiryWarningDays` (14 days) (`risk-expiring`) | Cyber leads |
 | A fix in what an application ships goes past its patch window (`fix-overdue`) | Everyone in the owning team, and its leads (every team lead when it has no owner) |
 
 A notification to a role reaches everyone who holds it, and each person marks it read for
@@ -47,7 +50,8 @@ never in the database or the API.
 Kinds: `quarantined`, `lost`, `request-waiting`, `request-approved`, `request-rejected`,
 `upstream-changed`, `watch-failing`, `evidence-failed` (a sealed day has a failed check; cyber leads are
 told in flock too), `fix-overdue` (a fix in what an application ships went past its patch window; the owning team
-is told in flock too), and `evidence-sealed` (a day was sealed: for GRC collectors).
+is told in flock too), `fix-available`, `advisory-found`, `risk-expiring` (each once per thing: see the table above),
+and `evidence-sealed` (a day was sealed: for GRC collectors).
 `evidence-sealed` is opt-in: only webhooks that list it get it, so a chat channel isn't told every night.
 
 ### Signed webhooks
@@ -66,6 +70,10 @@ request whose signature doesn't match, or whose timestamp is more than five minu
 Webhooks libraries verify it in one call. Generate a secret with
 `echo "whsec_$(openssl rand -base64 32)"` and keep it with the URL, in configuration or a vault, never in
 the database.
+
+Agents ([agents.md](agents.md)) are triggered by these webhooks: give the agent's webhook a `Secret`, list the
+kinds it acts on, and have it fetch the details it needs through flock's MCP server. An event carries ids and a
+link, never a decision for the agent to take.
 
 ## API
 
