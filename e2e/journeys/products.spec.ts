@@ -38,3 +38,35 @@ test.describe('products', () => {
     await expect(dana.groups.status(key).getByRole('button', { name: 'Record a release' })).toHaveCount(0)
   })
 })
+
+// The committee and board report (sprint 14): one line per product, and how each check held across the period.
+test.describe('board report', () => {
+  test('a cyber lead reports on an application for the board: its fixes, and what each check leaves to people', async ({ signIn, seed, upstream }) => {
+    const dependency = await seed.version('report-dep')
+    await upstream.advise([dependency], { severity: 'MODERATE', fixed: '9.9.9', summary: 'Prototype pollution in the reported dependency' })
+    await seed.inTheFlock([dependency])
+    const key = seed.project('app')
+    const name = `Ledger ${key.slice(-8)}`
+
+    const ari = await signIn(people.admin)
+    await ari.groups.goto()
+    await ari.groups.createApplication(key, name, [seed.project('ledger')])
+    await ari.groups.open(key)
+    await ari.groups.recordRelease(key, '1.0.0', {
+      bomFormat: 'CycloneDX',
+      specVersion: '1.6',
+      metadata: { component: { type: 'application', name } },
+      components: [{ type: 'library', name: dependency.name, version: dependency.version, purl: dependency.purl }],
+    })
+
+    const cy = await signIn(people.cyberLead)
+    await cy.evidence.goto()
+    await cy.evidence.openReport()
+    await cy.evidence.reportFor(name)
+    const line = cy.evidence.report.product(key)
+    await expect(line).toContainText(name)
+    await expect(line).toContainText('Within window')
+    await expect(cy.evidence.report.portfolio).toContainText('1 of 1 applications')
+    await expect(cy.evidence.report.check('supplychain.egress.bypass_blocked')).toContainText('Leaves to people')
+  })
+})

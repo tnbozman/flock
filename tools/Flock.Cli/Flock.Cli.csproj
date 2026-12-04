@@ -8,7 +8,7 @@
     <PackageId>Flock.Cli</PackageId>
     <AssemblyName>flock-cli</AssemblyName>
     <RootNamespace>Flock.Cli</RootNamespace>
-    <Description>flock's command line: record a release's SBOM in flock from CI (flock sbom push), signed in with the job's workload identity.</Description>
+    <Description>flock's command line: record a release's SBOM in flock from CI (flock sbom push), and save and verify flock's signed daily evidence offline (flock evidence pull, flock evidence verify).</Description>
     <PackageTags>flock;supply-chain;sbom;cyclonedx;grc</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

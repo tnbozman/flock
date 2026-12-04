@@ -33,4 +33,27 @@ export class EvidencePage {
     await this.page.getByRole('combobox', { name: 'For' }).click()
     await this.page.getByRole('option', { name: label }).click()
   }
+
+  get report() {
+    return {
+      continuity: this.page.getByTestId('continuity'),
+      portfolio: this.page.getByTestId('portfolio'),
+      product: (key: string) => this.page.locator(`[data-test=report-product][data-key="${key}"]`),
+      check: (id: string) => this.page.locator(`[data-test=report-check][data-id="${id}"]`),
+    }
+  }
+
+  /** Opens the committee and board report from the Evidence screen. */
+  async openReport() {
+    await this.page.getByRole('link', { name: 'Report for the committee or board' }).click()
+    await expect(this.page.getByRole('heading', { name: /Supply chain report/, level: 1 })).toBeVisible()
+    await expect(this.report.continuity).toBeVisible()
+  }
+
+  /** Reports for one application or portfolio, by its name. */
+  async reportFor(name: string, kind: 'application' | 'portfolio' = 'application') {
+    await this.page.getByRole('combobox', { name: 'For' }).click()
+    await this.page.getByRole('option', { name: `${name} (${kind})` }).click()
+    await expect(this.page.getByRole('heading', { name: `Supply chain report: ${name}`, level: 1 })).toBeVisible()
+  }
 }

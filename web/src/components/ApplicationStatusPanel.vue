@@ -23,7 +23,7 @@ const checkLabels: Record<string, string> = {
   'supplychain.app.sbom_current': 'SBOM for every environment',
   'supplychain.app.components_approved': 'Every component came through flock',
   'supplychain.app.fixes_in_window': 'Fixes taken within the patch window',
-  'supplychain.app.no_unsupported_components': 'No lost sheep shipped',
+  'supplychain.app.no_unsupported_components': 'Nothing shipped is gone upstream or deprecated',
   'supplychain.app.exceptions_current': 'Unfixed risks accepted',
 }
 const label = (id: string) => checkLabels[id] ?? id.replace(/^supplychain\./, '').replace(/[._]/g, ' ')
@@ -135,6 +135,18 @@ onMounted(load)
         </table>
       </div>
       <p v-else class="text-sm text-surface-500" data-test="no-findings">No known vulnerability in what it ships.</p>
+
+      <div v-if="status.unsupported?.length" data-test="unsupported">
+        <h4 class="text-xs font-medium text-surface-500">Unsupported components</h4>
+        <ul class="space-y-1 text-xs">
+          <li v-for="item in status.unsupported" :key="item.purl" class="flex flex-wrap items-center gap-2" data-test="unsupported-component" :data-why="item.why">
+            <span class="font-mono">{{ component(item.purl) }}</span>
+            <Tag :severity="item.why === 'lost' ? 'danger' : 'warn'" :value="item.why === 'lost' ? 'Gone upstream' : 'Deprecated'" />
+            <span v-if="item.detail" class="text-surface-600 dark:text-surface-300">“{{ item.detail }}”</span>
+            <span class="text-surface-500">{{ item.environments.join(', ') }}</span>
+          </li>
+        </ul>
+      </div>
 
       <div v-if="status.releases.length">
         <h4 class="text-xs font-medium text-surface-500">Releases</h4>

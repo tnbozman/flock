@@ -94,6 +94,31 @@ describe('groups', () => {
     expect(panel.find('[data-test=record-release]').exists()).toBe(false)
   })
 
+  it('lists unsupported components an application ships, with what upstream said', async () => {
+    signIn(['flock.read'])
+    const payments = group('payments', { name: 'Payments', environments: ['production'] })
+    fakeFetch({
+      'GET /api/v1/groups': [payments],
+      'GET /api/v1/teams': [],
+      'GET /api/v1/applications/payments/status': {
+        ...applicationStatus(),
+        unsupported: [
+          { purl: 'pkg:npm/left-pad@1.3.0', why: 'deprecated', detail: 'use String.prototype.padStart()', environments: ['production'] },
+          { purl: 'pkg:pypi/requests@2.32.3', why: 'lost', detail: null, environments: ['production'] },
+        ],
+      },
+    })
+    const { wrapper } = await render(GroupsView, {}, '/groups?app=payments')
+
+    const rows = wrapper.findAll('[data-test=unsupported-component]')
+    expect(rows).toHaveLength(2)
+    const [deprecated, lost] = rows
+    expect(deprecated?.attributes('data-why')).toBe('deprecated')
+    expect(deprecated?.text()).toContain('npm/left-pad@1.3.0')
+    expect(deprecated?.text()).toContain('use String.prototype.padStart()')
+    expect(lost?.text()).toContain('Gone upstream')
+  })
+
   it('lets the owning team\'s lead record a release by hand', async () => {
     signIn(['flock.read', 'flock.review', 'flock.sbom.write'])
     const payments = group('payments', { name: 'Payments', canManage: true, environments: ['production', 'staging'] })

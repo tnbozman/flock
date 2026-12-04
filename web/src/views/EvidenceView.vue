@@ -108,6 +108,9 @@ onMounted(load)
         Each UTC day flock checks how the supply chain was governed, seals the result, signs it and links it to the day before. Your GRC platform
         collects it; the decisions behind it stay here.
       </p>
+      <RouterLink to="/evidence/report" class="inline-flex items-center gap-1 text-sm font-medium text-primary-700 underline dark:text-primary-100" data-test="report-link">
+        <i class="pi pi-chart-bar" aria-hidden="true" /> Report for the committee or board
+      </RouterLink>
     </header>
 
     <Message v-if="problem" severity="error" :closable="false" data-test="problem">{{ problem }}</Message>

@@ -19,9 +19,11 @@ public sealed class HeadCountTests
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 3, 2, 0, 0, TimeSpan.Zero));
     private readonly List<object> _published = [];
 
+    private Sender? _sender;
+
     private HeadCountService Service(CountingProvider provider, params PackageKey[] flock)
     {
-        var sender = new Sender(flock);
+        var sender = _sender = new Sender(flock);
         return new HeadCountService([provider], sender, new Events(_published),
             Options.Create(new HeadCountOptions()), _clock, NullLogger<HeadCountService>.Instance);
     }
@@ -94,6 +96,24 @@ public sealed class HeadCountTests
         Assert.Equal("head-count", Assert.Single(_published.OfType<IntegrityMismatch>()).Where);
     }
 
+    [Fact]
+    public async Task Versions_upstream_deprecates_are_recorded_for_the_packages_that_answered()
+    {
+        var provider = new CountingProvider
+        {
+            Deprecated = { ["left-pad"] = new Dictionary<string, string> { ["1.3.0"] = "use String.prototype.padStart()" } },
+            Failures = { ["is-odd"] = UpstreamFailure.Unavailable },
+        };
+
+        var result = await Service(provider, Npm("left-pad", "1.3.0"), Npm("is-even", "1.0.0"), Npm("is-odd", "1.0.0")).CountAsync(HeadCountService.Nightly, CancellationToken.None);
+
+        Assert.Equal(["pkg:npm/left-pad@1.3.0"], result.Deprecated);
+        var recorded = _sender!.Deprecations!;
+        Assert.Equal(["is-even", "left-pad"], recorded.Checked.Select(c => c.Name).Order(StringComparer.Ordinal));
+        var deprecated = Assert.Single(recorded.Deprecated);
+        Assert.Equal((Npm("left-pad", "1.3.0"), "use String.prototype.padStart()"), (deprecated.Package, deprecated.Message));
+    }
+
     [Theory]
     [InlineData("2026-12-03T01:00:00Z", 1)]
     [InlineData("2026-12-03T02:00:00Z", 24)]
@@ -107,6 +127,14 @@ public sealed class HeadCountTests
     {
         public Dictionary<string, string> Saved { get; } = [];
 
+        public RecordDeprecations? Deprecations { get; private set; }
+
+        private int Record(RecordDeprecations record)
+        {
+            Deprecations = record;
+            return record.Deprecated.Count;
+        }
+
         public Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) => request switch
         {
             ListApprovedPackages => Task.FromResult((TResponse)(object)(IReadOnlyList<PackageKey>)flock),
@@ -115,6 +143,7 @@ public sealed class HeadCountTests
                 .Select(p => new CatalogueApproved(p.Version, Hash))]),
             SaveJobResult save => Task.FromResult((TResponse)(object)Saved.TryAdd(save.Job, save.Result)),
             GetJobResult get => Task.FromResult((TResponse)(object?)Saved.GetValueOrDefault(get.Job)!),
+            RecordDeprecations record => Task.FromResult((TResponse)(object)Record(record)),
             _ => throw new NotSupportedException(request.GetType().Name),
         };
     }
@@ -141,6 +170,8 @@ public sealed class HeadCountTests
 
         public Dictionary<string, UpstreamFailure> Failures { get; } = [];
 
+        public Dictionary<string, Dictionary<string, string>> Deprecated { get; } = [];
+
         public List<string> Asked { get; } = [];
 
         public string Ecosystem => "npm";
@@ -156,7 +187,10 @@ public sealed class HeadCountTests
 
             return Failures.TryGetValue(request.Name, out var failure)
                 ? Task.FromException<ProviderMetadata>(new UpstreamException(failure, "upstream"))
-                : Task.FromResult(new ProviderMetadata([], "application/json", Missing.GetValueOrDefault(request.Name, []), Mismatched.GetValueOrDefault(request.Name, [])));
+                : Task.FromResult(new ProviderMetadata([], "application/json", Missing.GetValueOrDefault(request.Name, []), Mismatched.GetValueOrDefault(request.Name, []))
+                {
+                    Deprecated = Deprecated.GetValueOrDefault(request.Name) ?? new Dictionary<string, string>(),
+                });
         }
 
         public Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();

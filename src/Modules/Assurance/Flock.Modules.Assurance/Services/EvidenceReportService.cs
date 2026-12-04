@@ -11,8 +11,9 @@ namespace Flock.Modules.Assurance.Services;
 public sealed record ReportScope(string Kind, string? Key, string? Name);
 
 /// <summary>
-/// Whether every day of the period was sealed. <c>Expected</c> starts at the first day flock ever sealed (or the
-/// period's start, if later); <c>BrokenLinks</c> are sealed days that don't name the sealed day before them.
+/// Whether every day of the period was sealed. <c>Expected</c> counts from the first day flock ever sealed (or the
+/// period's start, if later), and is 0 until flock has sealed a day; <c>BrokenLinks</c> are sealed days that don't
+/// name the sealed day before them.
 /// </summary>
 public sealed record ReportContinuity(int Expected, int Sealed, IReadOnlyList<string> Missing, IReadOnlyList<string> BrokenLinks);
 
@@ -115,7 +116,8 @@ internal sealed class EvidenceReportService(
         }
 
         // Evidence begins on the first day flock sealed: days before it aren't missing, they were never flock's.
-        if (from is null && await evidence.FirstDayAsync(cancellationToken) is { } firstSealed && TryDate(firstSealed, out var begins) && begins > first)
+        var firstSealed = await evidence.FirstDayAsync(cancellationToken);
+        if (from is null && firstSealed is not null && TryDate(firstSealed, out var begins) && begins > first)
         {
             first = begins;
         }
@@ -170,7 +172,7 @@ internal sealed class EvidenceReportService(
             Text(last),
             new ReportScope(scoped is null ? "enterprise" : scoped.Kind.ToLowerInvariant(), scoped?.Key, scoped?.Name),
             clock.GetUtcNow(),
-            Continuity(first, last, sealedDays),
+            firstSealed is null ? new ReportContinuity(0, 0, [], []) : Continuity(first, last, sealedDays),
             ChecksOver(predicates),
             Totals(reportDays),
             reportDays,
