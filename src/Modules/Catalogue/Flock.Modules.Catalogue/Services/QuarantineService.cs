@@ -23,6 +23,12 @@ public interface IQuarantineService
     /// <returns>True when the version moved.</returns>
     Task<bool> MarkLostAsync(PackageKey package, string noticedBy, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Records which versions upstream deprecates, as a head count found. A deprecated version stays in the flock:
+    /// deprecation is a warning from its maintainers, not a withdrawal. Returns how many were newly deprecated.
+    /// </summary>
+    Task<int> RecordDeprecationsAsync(RecordDeprecations request, CancellationToken cancellationToken);
+
     /// <summary>Every version the gate serves right now.</summary>
     Task<IReadOnlyList<PackageKey>> ListApprovedAsync(string? ecosystem, CancellationToken cancellationToken);
 }
@@ -134,6 +140,56 @@ internal sealed partial class QuarantineService(
         return true;
     }
 
+    public async Task<int> RecordDeprecationsAsync(RecordDeprecations request, CancellationToken cancellationToken)
+    {
+        var deprecated = request.Deprecated.ToDictionary(
+            d => (Ecosystem: d.Package.Ecosystem.ToLowerInvariant(), d.Package.Name, d.Package.Version),
+            d => d.Message.Length > 1024 ? d.Message[..1024] : d.Message);
+        var newly = new List<(string Purl, string Message)>();
+        var lifted = 0;
+        foreach (var ecosystem in request.Checked.GroupBy(c => c.Ecosystem.ToLowerInvariant()))
+        {
+            var changed = false;
+            foreach (var record in await repository.FindManyAsync(ecosystem.Key, [.. ecosystem.Select(c => c.Name).Distinct(StringComparer.Ordinal)], cancellationToken))
+            {
+                var message = deprecated.GetValueOrDefault((ecosystem.Key, record.Name, record.Version));
+                if (string.Equals(message, record.Deprecated, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (message is not null && record.Deprecated is null)
+                {
+                    newly.Add((Purl(ecosystem.Key, record.Name, record.Version), message));
+                }
+                else if (message is null)
+                {
+                    lifted++;
+                }
+
+                record.Deprecated = message;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                await repository.SaveDecisionAsync([], [], cancellationToken);
+            }
+        }
+
+        foreach (var (purl, message) in newly)
+        {
+            await events.PublishAsync(DecisionService.EventSource, new VersionDeprecated(purl, message), cancellationToken);
+        }
+
+        if (newly.Count > 0 || lifted > 0)
+        {
+            LogDeprecations(logger, newly.Count, lifted);
+        }
+
+        return newly.Count;
+    }
+
     /// <summary>Who takes a lost sheep out of the flock: flock itself, on what upstream says.</summary>
     public const string LostSheepActorId = "flock:lost-sheep";
 
@@ -167,6 +223,9 @@ internal sealed partial class QuarantineService(
 
     [LoggerMessage(EventId = 2003, Level = LogLevel.Warning, Message = "Quarantined {Count} {Ecosystem} versions on the word of {Actor}")]
     private static partial void LogQuarantined(ILogger logger, int count, string ecosystem, string actor);
+
+    [LoggerMessage(EventId = 2006, Level = LogLevel.Information, Message = "Head count: {Deprecated} versions newly deprecated upstream, {Lifted} deprecations lifted")]
+    private static partial void LogDeprecations(ILogger logger, int deprecated, int lifted);
 
     [LoggerMessage(EventId = 2005, Level = LogLevel.Warning, Message = "Lost sheep {Purl} left the flock, noticed by {NoticedBy}")]
     private static partial void LogLost(ILogger logger, string purl, string noticedBy);

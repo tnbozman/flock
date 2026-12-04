@@ -46,6 +46,12 @@ public sealed record PackageStatus(string Purl, PackageState State, string? Reas
     /// runs out. After it, the version is quarantined again until someone assesses it afresh.
     /// </summary>
     public DateTimeOffset? RiskAcceptedUntil { get; init; }
+
+    /// <summary>
+    /// What upstream says when its maintainers deprecated this version (npm's message, a PyPI project status), as the
+    /// last head count found. A deprecated version is still served; applications that ship it are flagged.
+    /// </summary>
+    public string? Deprecated { get; init; }
 }
 
 /// <summary>A newer version that can't be installed, and why.</summary>
@@ -73,7 +79,11 @@ public sealed record GetApprovedVersions(string Ecosystem, string Name) : IReque
 public sealed record PackageKey(string Ecosystem, string Name, string Version);
 
 /// <summary>Where one version stands, for checking a whole tree at once.</summary>
-public sealed record VersionState(PackageKey Package, PackageState State, string? Reason, string? Integrity, string? Alternative);
+public sealed record VersionState(PackageKey Package, PackageState State, string? Reason, string? Integrity, string? Alternative)
+{
+    /// <summary>What upstream says when it deprecates this version, such as npm's message. Null when it doesn't.</summary>
+    public string? Deprecated { get; init; }
+}
 
 /// <summary>Asks for the state of many versions at once. Versions flock has never seen come back <see cref="PackageState.Unknown"/>.</summary>
 public sealed record GetVersionStates(IReadOnlyList<PackageKey> Packages) : IRequest<IReadOnlyList<VersionState>>;
@@ -150,6 +160,30 @@ public sealed record PackageVersionsChanged(string Ecosystem, IReadOnlyList<stri
 
     /// <summary>The exact versions that changed, as package URLs.</summary>
     public IReadOnlyList<string> Purls { get; init; } = [];
+}
+
+/// <summary>A package the head count heard back from upstream about.</summary>
+public sealed record CheckedPackage(string Ecosystem, string Name);
+
+/// <summary>An approved version upstream deprecates, and what upstream says about it.</summary>
+public sealed record DeprecatedVersion(PackageKey Package, string Message);
+
+/// <summary>
+/// What the head count learned about deprecation. For each package in <paramref name="Checked"/>, the versions in
+/// <paramref name="Deprecated"/> are deprecated and every other version is not (upstream can lift a deprecation).
+/// Packages upstream didn't answer for are left as they were. Returns how many versions were newly deprecated.
+/// </summary>
+public sealed record RecordDeprecations(IReadOnlyList<CheckedPackage> Checked, IReadOnlyList<DeprecatedVersion> Deprecated) : IRequest<int>;
+
+/// <summary>
+/// Upstream deprecated a version in the flock: its maintainers no longer recommend it. It's still served; the
+/// applications that ship it fail <c>supplychain.app.no_unsupported_components</c>.
+/// </summary>
+public sealed record VersionDeprecated(string Purl, string Message) : IIntegrationEvent
+{
+    public static string EventType => "flock.catalogue.version-deprecated.v1";
+
+    public string Subject => Purl;
 }
 
 /// <summary>

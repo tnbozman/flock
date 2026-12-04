@@ -6,7 +6,7 @@ namespace Flock.Providers.Npm;
 /// <summary>Turns an upstream packument into the flock's view of it.</summary>
 internal static class NpmMetadataFilter
 {
-    public sealed record Result(JsonObject Document, IReadOnlyList<string> MissingUpstream, IReadOnlyList<string> Mismatched);
+    public sealed record Result(JsonObject Document, IReadOnlyList<string> MissingUpstream, IReadOnlyList<string> Mismatched, IReadOnlyDictionary<string, string> Deprecated);
 
     /// <summary>
     /// Keeps only approved versions whose upstream integrity still matches the approved hash,
@@ -20,6 +20,7 @@ internal static class NpmMetadataFilter
         var kept = new JsonObject();
         var missing = new List<string>();
         var mismatched = new List<string>();
+        var deprecated = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var (version, integrity) in approvedByVersion)
         {
@@ -35,6 +36,11 @@ internal static class NpmMetadataFilter
             {
                 mismatched.Add(version);
                 continue;
+            }
+
+            if (manifest["deprecated"] is JsonValue message && message.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text))
+            {
+                deprecated[version] = text.Trim();
             }
 
             var copy = (JsonObject)manifest.DeepClone();
@@ -59,7 +65,7 @@ internal static class NpmMetadataFilter
 
         missing.Sort(StringComparer.Ordinal);
         mismatched.Sort(StringComparer.Ordinal);
-        return new Result(result, missing, mismatched);
+        return new Result(result, missing, mismatched, deprecated);
     }
 
     private static JsonObject DistTags(JsonObject? upstream, JsonObject kept)

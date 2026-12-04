@@ -66,9 +66,14 @@ public sealed class PyPIProvider(IHttpClientFactory clients, IOptions<PyPIProvid
         var filtered = PyPIMetadataWriter.Filter(project, approved);
         var json = context.Accept?.Contains(PyPIMetadataWriter.Json, StringComparison.OrdinalIgnoreCase) == true;
         var html = context.Accept?.Contains(PyPIMetadataWriter.Html, StringComparison.OrdinalIgnoreCase) == true;
-        return json
+        var deprecated = project.Unsupported is { } unsupported
+            ? filtered.Versions.ToDictionary(v => v, _ => unsupported, StringComparer.Ordinal)
+            : new Dictionary<string, string>();
+        return (json
             ? new ProviderMetadata(PyPIMetadataWriter.WriteJson(request.Name, filtered, context.BaseUrl), PyPIMetadataWriter.Json, filtered.MissingUpstream, filtered.Mismatched)
-            : new ProviderMetadata(PyPIMetadataWriter.WriteHtml(request.Name, filtered, context.BaseUrl), html ? PyPIMetadataWriter.Html : "text/html; charset=utf-8", filtered.MissingUpstream, filtered.Mismatched);
+            : new ProviderMetadata(PyPIMetadataWriter.WriteHtml(request.Name, filtered, context.BaseUrl), html ? PyPIMetadataWriter.Html : "text/html; charset=utf-8", filtered.MissingUpstream, filtered.Mismatched))
+            with
+        { Deprecated = deprecated };
     }
 
     public async Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken)

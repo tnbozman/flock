@@ -39,3 +39,10 @@ internal sealed class AcceptRiskHandler(IQuarantineService service) : IRequestHa
     public Task<Result<PackageState>> HandleAsync(AcceptRisk request, CancellationToken cancellationToken) =>
         service.AcceptRiskAsync(request, cancellationToken);
 }
+
+/// <summary>Lets the Gateway's head count record which versions upstream deprecates.</summary>
+internal sealed class RecordDeprecationsHandler(IQuarantineService service) : IRequestHandler<RecordDeprecations, int>
+{
+    public Task<int> HandleAsync(RecordDeprecations request, CancellationToken cancellationToken) =>
+        service.RecordDeprecationsAsync(request, cancellationToken);
+}

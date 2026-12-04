@@ -78,6 +78,10 @@ namespace Flock.Migrations.SqlServer.Catalogue
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("Deprecated")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
                     b.Property<string>("Ecosystem")
                         .IsRequired()
                         .HasMaxLength(32)

@@ -36,6 +36,7 @@ public static class AuditDescriber
         WatchFailed e => new("the hourly watch", $"The hourly watch is failing: {e.Reason}"),
         PackageVersionsChanged e => new(e.DecidedBy, $"{Outcome(e.Outcome)}: {string.Join(", ", e.Purls.Count > 0 ? e.Purls : e.Names.Select(n => $"{e.Ecosystem}/{n}"))}."),
         UpstreamMissing e => new(e.NoticedBy, $"{e.Purl} is gone upstream: a lost sheep, leaving the flock."),
+        VersionDeprecated e => new("the head count", $"{e.Purl} was deprecated upstream (\"{e.Message}\"). It's still served; applications that ship it are flagged."),
         IntegrityMismatch e => new("the gate", $"{e.Purl} no longer matches the hash approved for it ({e.Where}); the gate refused it."),
         FlockCounted e => new(e.By, $"Head count: {Plural(e.Checked, "version")} looked for upstream, {e.Lost} lost, {e.Changed} changed, {e.Unreachable} unreachable."),
         GroupChanged e => new(e.ChangedBy, $"{e.ChangedBy} {e.Change} the {e.Kind.ToString().ToLowerInvariant()} {e.Name} ({e.Key})" + (e.Change == "updated" && e.Changes.Count > 0 ? $": {string.Join("; ", e.Changes)}." : ".")),

@@ -59,7 +59,28 @@ public sealed record ComponentFacts(
     Governance Governance,
     PackageState? State,
     IReadOnlyList<Advisory> Advisories,
-    IReadOnlyDictionary<string, long> FixClocks);
+    IReadOnlyDictionary<string, long> FixClocks)
+{
+    /// <summary>What upstream says when its maintainers deprecated this version; null when they haven't.</summary>
+    public string? Deprecated { get; init; }
+}
+
+/// <summary>Why a component counts as unsupported. Stable strings: collectors map them.</summary>
+public static class UnsupportedReasons
+{
+    /// <summary>Deleted or yanked upstream: a lost sheep.</summary>
+    public const string Lost = "lost";
+
+    /// <summary>Its maintainers deprecated it (npm's deprecation, a PyPI project status).</summary>
+    public const string Deprecated = "deprecated";
+}
+
+/// <summary>A component shipped that is no longer supported upstream, and why.</summary>
+/// <param name="Purl">The component.</param>
+/// <param name="Why">See <see cref="UnsupportedReasons"/>.</param>
+/// <param name="Detail">What upstream said, for a deprecation.</param>
+/// <param name="Environments">Where it's deployed.</param>
+public sealed record UnsupportedComponent(string Purl, string Why, string? Detail, IReadOnlyList<string> Environments);
 
 /// <summary>A release as the checks see it.</summary>
 public sealed record ReleaseFacts(string Environment, string Version, long RecordedAtMs);
@@ -113,7 +134,11 @@ public sealed record Finding(
     string Url);
 
 /// <summary>An application's checks and findings.</summary>
-public sealed record ApplicationEvaluation(IReadOnlyList<CheckResult> Checks, IReadOnlyList<Finding> Findings);
+public sealed record ApplicationEvaluation(IReadOnlyList<CheckResult> Checks, IReadOnlyList<Finding> Findings)
+{
+    /// <summary>The components shipped that are lost upstream or deprecated.</summary>
+    public IReadOnlyList<UnsupportedComponent> Unsupported { get; init; } = [];
+}
 
 /// <summary>
 /// Works out an application's five checks from what it ships. Pure: the same input gives the same answer, so a
@@ -141,9 +166,13 @@ public static class ExposureEvaluator
         }
 
         findings = [.. findings.OrderBy(f => StateOrder(f.State)).ThenBy(f => f.Due ?? DateTimeOffset.MaxValue).ThenBy(f => f.Purl, StringComparer.Ordinal).ThenBy(f => f.Advisory, StringComparer.Ordinal)];
+        var unsupported = Unsupported(input);
         return new ApplicationEvaluation(
-            [SbomCurrent(input), ComponentsApproved(input), FixesInWindow(findings), NoUnsupported(input), ExceptionsCurrent(findings)],
-            findings);
+            [SbomCurrent(input), ComponentsApproved(input), FixesInWindow(findings), NoUnsupported(unsupported), ExceptionsCurrent(findings)],
+            findings)
+        {
+            Unsupported = unsupported,
+        };
     }
 
     private static Finding FindingFor(ComponentFacts component, Advisory advisory, ExposureInput input, PatchWindowOptions windows)
@@ -231,14 +260,34 @@ public static class ExposureEvaluator
             Counts(("overdue", overdue), ("inWindow", inWindow), ("accepted", findings.Count(f => f.State == FindingStates.Accepted))));
     }
 
-    private static CheckResult NoUnsupported(ExposureInput input)
+    private static List<UnsupportedComponent> Unsupported(ExposureInput input) =>
+        [.. input.Components.Where(c => c.Governance != Governance.FirstParty)
+            .Select(c => c.State == PackageState.MissingUpstream
+                ? new UnsupportedComponent(c.Purl.ToString(), UnsupportedReasons.Lost, null, c.Environments)
+                : c.Deprecated is { } message ? new UnsupportedComponent(c.Purl.ToString(), UnsupportedReasons.Deprecated, message, c.Environments) : null)
+            .OfType<UnsupportedComponent>()
+            .OrderBy(u => u.Purl, StringComparer.Ordinal)];
+
+    private static CheckResult NoUnsupported(List<UnsupportedComponent> unsupported)
     {
-        var lost = input.Components.Count(c => c.State == PackageState.MissingUpstream);
-        return new(AppCheckIds.NoUnsupportedComponents, lost == 0 ? Outcomes.Pass : Outcomes.Fail,
-            lost == 0
-                ? "No component is missing upstream. (flock doesn't track deprecation or end of life yet.)"
-                : $"{lost} components were deleted or yanked upstream (lost sheep) and are still shipped.",
-            Counts(("lost", lost)));
+        var lost = unsupported.Count(u => u.Why == UnsupportedReasons.Lost);
+        var deprecated = unsupported.Count(u => u.Why == UnsupportedReasons.Deprecated);
+        var parts = new List<string>();
+        if (lost > 0)
+        {
+            parts.Add($"{lost} deleted or yanked upstream (lost sheep)");
+        }
+
+        if (deprecated > 0)
+        {
+            parts.Add($"{deprecated} deprecated by their maintainers");
+        }
+
+        return new(AppCheckIds.NoUnsupportedComponents, unsupported.Count == 0 ? Outcomes.Pass : Outcomes.Fail,
+            unsupported.Count == 0
+                ? "No component is missing upstream or deprecated by its maintainers."
+                : $"Components still shipped that are unsupported: {string.Join(", and ", parts)}.",
+            Counts(("lost", lost), ("deprecated", deprecated)));
     }
 
     private static CheckResult ExceptionsCurrent(IReadOnlyList<Finding> findings)

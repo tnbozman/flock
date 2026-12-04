@@ -53,7 +53,10 @@ public sealed class NpmProvider(IHttpClientFactory clients, IOptions<NpmProvider
             JsonSerializer.SerializeToUtf8Bytes(body),
             abbreviated ? Abbreviated : "application/json",
             filtered.MissingUpstream,
-            filtered.Mismatched);
+            filtered.Mismatched)
+        {
+            Deprecated = filtered.Deprecated,
+        };
     }
 
     public Lockfile ReadLockfile(string content) => NpmLockfileReader.Read(content);

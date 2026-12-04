@@ -105,6 +105,31 @@ public sealed class PyPIProviderTests
         Assert.Null(sdist);
     }
 
+    [Theory]
+    [InlineData("deprecated", "Use six's successor.", "deprecated: Use six's successor.")]
+    [InlineData("archived", null, "archived: its maintainers will publish no more releases")]
+    public async Task A_project_its_maintainers_marked_deprecated_or_archived_reports_every_approved_release(string status, string? reason, string expected)
+    {
+        var page = JsonNode.Parse(File.ReadAllText(RecordedUpstream.Fixture("pypi", "six.json")))!.AsObject();
+        page["project-status"] = new JsonObject { ["status"] = status, ["reason"] = reason };
+        var upstream = new RecordedUpstream().Route("/simple/six/", () => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(page.ToJsonString(), System.Text.Encoding.UTF8, "application/vnd.pypi.simple.v1+json"),
+        });
+
+        var (_, metadata) = await Page(Provider(upstream), "six", new ApprovedVersion("1.17.0", Six1170));
+
+        Assert.Equal(expected, metadata.Deprecated["1.17.0"]);
+    }
+
+    [Fact]
+    public async Task An_active_project_reports_nothing_deprecated()
+    {
+        var (_, metadata) = await Page(Provider(RecordedUpstream.PyPI()), "six", new ApprovedVersion("1.17.0", Six1170));
+
+        Assert.Empty(metadata.Deprecated);
+    }
+
     [Fact]
     public async Task A_yanked_release_is_a_lost_sheep()
     {

@@ -44,6 +44,20 @@ internal sealed class PyPIProject
     /// <summary>The upstream page as it came, for copying fields flock doesn't change.</summary>
     public JsonObject Page { get; }
 
+    /// <summary>
+    /// What upstream's project status (PEP 792) says when the project is no longer supported, such as
+    /// <c>deprecated: Use foo instead.</c>; null for an active project, or an index that doesn't say.
+    /// </summary>
+    public string? Unsupported => Page["project-status"]?["status"] is JsonValue status && status.TryGetValue<string>(out var value)
+        ? (value.ToLowerInvariant(), Text(Page["project-status"]?["reason"])) switch
+        {
+            ("deprecated", var reason) => $"deprecated: {reason ?? "its maintainers no longer recommend it"}",
+            ("archived", var reason) => $"archived: {reason ?? "its maintainers will publish no more releases"}",
+            ("quarantined", var reason) => $"quarantined: {reason ?? "the package index has quarantined it"}",
+            _ => null,
+        }
+        : null;
+
     /// <summary>Every version upstream lists (PEP 700), in upstream's order.</summary>
     public IReadOnlyList<string> Versions { get; }
 
