@@ -1,8 +1,8 @@
 using Flock.BuildingBlocks.Events;
 using Flock.Modules.Advisories.Data;
+using Flock.Modules.Assurance.Data;
 using Flock.Modules.Catalogue.Data;
 using Flock.Modules.Identity.Data;
-using Flock.Modules.Assurance.Data;
 using Flock.Modules.Insights.Data;
 using Flock.Modules.Intake.Data;
 using Flock.Modules.Notifications.Data;
