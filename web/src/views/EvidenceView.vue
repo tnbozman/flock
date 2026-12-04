@@ -155,11 +155,11 @@ onMounted(load)
         <h2 id="checks-heading" class="flex-1 font-semibold">Checks</h2>
         <div class="space-y-1">
           <label for="evidence-day" class="text-xs text-surface-500">Day</label>
-          <Select v-model="date" input-id="evidence-day" :options="dayOptions" option-label="label" option-value="value" class="w-72" @change="loadDay" />
+          <Select v-model="date" input-id="evidence-day" aria-label="Day" :options="dayOptions" option-label="label" option-value="value" class="w-72" @change="loadDay" />
         </div>
         <div class="space-y-1">
           <label for="evidence-scope" class="text-xs text-surface-500">For</label>
-          <Select v-model="scope" input-id="evidence-scope" :options="scopeOptions" option-label="label" option-value="value" class="w-56" @change="loadDay" />
+          <Select v-model="scope" input-id="evidence-scope" aria-label="For" :options="scopeOptions" option-label="label" option-value="value" class="w-56" @change="loadDay" />
         </div>
       </div>
 

@@ -87,16 +87,16 @@ function submit() {
       </div>
       <div class="space-y-1">
         <label for="group-parent" class="text-sm font-medium">In portfolio</label>
-        <Select v-model="parent" input-id="group-parent" :options="portfolios" option-label="label" option-value="value" :disabled="locked" class="w-full" />
+        <Select v-model="parent" input-id="group-parent" aria-label="In portfolio" :options="portfolios" option-label="label" option-value="value" :disabled="locked" class="w-full" />
       </div>
       <div class="space-y-1">
         <label for="group-owner" class="text-sm font-medium">Owning team</label>
-        <Select v-model="owner" input-id="group-owner" :options="teamOptions" option-label="label" option-value="value" :disabled="locked" class="w-full" />
+        <Select v-model="owner" input-id="group-owner" aria-label="Owning team" :options="teamOptions" option-label="label" option-value="value" :disabled="locked" class="w-full" />
         <p class="text-xs text-surface-500">Its team leads manage the application.</p>
       </div>
       <div class="space-y-1">
         <label for="group-criticality" class="text-sm font-medium">Criticality</label>
-        <Select v-model="criticality" input-id="group-criticality" :options="criticalities" option-label="label" option-value="value" class="w-full" />
+        <Select v-model="criticality" input-id="group-criticality" aria-label="Criticality" :options="criticalities" option-label="label" option-value="value" class="w-full" />
       </div>
       <div class="flex items-center gap-3">
         <ToggleSwitch v-model="internetFacing" input-id="group-internet" />

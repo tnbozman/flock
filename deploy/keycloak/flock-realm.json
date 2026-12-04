@@ -29,6 +29,10 @@
       {
         "name": "flock.reader",
         "description": "Sees the flock and installs from it (CI and service accounts)"
+      },
+      {
+        "name": "flock.evidence-collector",
+        "description": "Reads the signed governance evidence and nothing else (a GRC platform's collector)"
       }
     ]
   },
@@ -73,6 +77,29 @@
       "enabled": true,
       "publicClient": false,
       "secret": "flock-ci-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "flock-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "flock-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "flock-evidence",
+      "name": "GRC evidence collector (development only)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "flock-evidence-secret",
       "protocol": "openid-connect",
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -221,6 +248,14 @@
       "serviceAccountClientId": "flock-ci",
       "realmRoles": [
         "flock.reader"
+      ]
+    },
+    {
+      "username": "service-account-flock-evidence",
+      "enabled": true,
+      "serviceAccountClientId": "flock-evidence",
+      "realmRoles": [
+        "flock.evidence-collector"
       ]
     }
   ]

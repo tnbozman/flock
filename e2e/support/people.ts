@@ -10,9 +10,9 @@ export interface Person {
 }
 
 const read = ['Overview', 'Packages']
-const tail = ['Advisories', 'Insights', 'Access tokens']
-/** Cyber leads and admins also read the audit trail. */
-const audited = ['Advisories', 'Insights', 'Audit trail', 'Access tokens']
+const tail = ['Advisories', 'Insights', 'Groups', 'Access tokens']
+/** Cyber leads and admins also read the evidence and the audit trail. */
+const audited = ['Advisories', 'Insights', 'Groups', 'Evidence', 'Audit trail', 'Access tokens']
 
 /** One person per role, named for what they do. */
 export const people = {
