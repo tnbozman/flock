@@ -79,6 +79,7 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
                 services.AddSingleton<IDatabaseConfigurator>(new SqliteConfigurator(_connection));
             }
             services.AddControllers().AddApplicationPart(typeof(ThrowingController).Assembly);
+            TestServices?.Invoke(services);
             services.AddSingleton<TimeProvider>(Clock);
 
             // The npm registry, played back from recorded answers.
@@ -117,6 +118,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
 
     /// <summary>flock's clock: the real time, moved on by whatever a test adds, so a test can see a day end.</summary>
     public ShiftedClock Clock { get; } = new();
+
+    /// <summary>Extra test services, such as where a webhook's deliveries go.</summary>
+    public Action<IServiceCollection>? TestServices { get; set; }
 
     /// <summary>Extra settings for this host, as an operator would set them.</summary>
     public Dictionary<string, string> Settings { get; } = [];

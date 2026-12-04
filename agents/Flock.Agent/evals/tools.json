@@ -1,0 +1,222 @@
+[
+  {
+    "name": "check_package",
+    "description": "Where a package version stands in the flock: Approved (installable), Quarantined (a severe advisory), Rejected, MissingUpstream (a lost sheep) or Unknown (nobody has asked). Says why, what to use instead, and any request waiting for it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purl": {
+          "type": "string",
+          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+        }
+      },
+      "required": [
+        "purl"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "get_approved_versions",
+    "description": "The versions of a package that are in the flock and can be installed, with the hash recorded when each was approved.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ecosystem": {
+          "type": "string",
+          "description": "npm, pypi, nuget, maven or oci."
+        },
+        "name": {
+          "type": "string",
+          "description": "The package's name, with its scope or group where it has one, such as @types/node or org.slf4j/slf4j-api."
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "get_advisories",
+    "description": "The security advisories affecting a package version (OSV, CISA KEV, EPSS), which are severe enough to quarantine, and any risk a cyber lead accepted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purl": {
+          "type": "string",
+          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+        }
+      },
+      "required": [
+        "purl"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "get_fix_path",
+    "description": "How to get a quarantined or vulnerable version out of trouble: the version to move to, whether it's in the flock yet, a command that makes the change, and which projects use it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purl": {
+          "type": "string",
+          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+        }
+      },
+      "required": [
+        "purl"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "find_usage",
+    "description": "Which projects use a package version, for which team, and whether directly or through another package, for shipping or only in development.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purl": {
+          "type": "string",
+          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+        }
+      },
+      "required": [
+        "purl"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "get_request",
+    "description": "A request for packages: its status, its tier (green, amber, red), every version in its tree with the vet check's signals and evidence, and the decision once a person made it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The request's id."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "get_notes",
+    "description": "The notes people and agents added to a request or a package version, oldest first. Give one of requestId or purl.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "The request's id.",
+          "default": null
+        },
+        "purl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The package version as a package URL.",
+          "default": null
+        }
+      },
+      "required": []
+    },
+    "readOnly": true
+  },
+  {
+    "name": "request_packages",
+    "description": "Asks for a lockfile's whole tree to join the flock, for a person in flock to review. This never approves anything.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "justification": {
+          "type": "string"
+        },
+        "lockfile": {
+          "type": "string"
+        },
+        "teamId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
+        }
+      },
+      "required": [
+        "ecosystem",
+        "project",
+        "justification",
+        "lockfile"
+      ]
+    },
+    "readOnly": false
+  },
+  {
+    "name": "add_note",
+    "description": "Adds a plain-text note to a request or a package version for the people who decide, labelled as yours. It advises; it decides nothing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
+        },
+        "purl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "evidence": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "idempotencyKey": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "readOnly": false
+  }
+]

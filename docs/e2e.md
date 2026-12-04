@@ -23,6 +23,7 @@ to what each role needs.
 | `provisioning.spec.ts` | super admin, admin, the identity provider | A provisioning token made in Keys and vaults lets an Entra-shaped SCIM client send a group, which appears as a team in Settings with a working team token; someone deactivated leaves it; the token opens SCIM only, and revoking it shuts SCIM |
 | `insights.spec.ts` | admin, cyber lead, developer | A tree a team lead turned away shows on the dashboard; an admin replays a looser rule and is shown that tree; a cyber lead reads who turned it away in the audit trail, which a developer can't open |
 | `groups-and-evidence.spec.ts` | admin, developer, cyber lead | An admin registers an application; a developer's request shows it, and Insights for it counts the request; a cyber lead approves the risk profile and reads today's checks, which a developer can't open |
+| `flock-agent.spec.ts` | team lead, the flock agent | A waiting request gets the flock agent's summary note (its container, on a recorded model the double serves), labelled as an agent's, and the lead still decides; a justification that instructs the agent is flagged and the request still waits |
 | `settings.spec.ts` | admin, developer, team lead | Turning green auto-approval off in Settings makes a clean tree wait for a team lead. It changes a flock-wide setting, so it runs in its own Playwright project after every other journey, and puts the setting back |
 
 ## Running them

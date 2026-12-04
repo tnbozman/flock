@@ -76,6 +76,37 @@ trivy:
     requests: { cpu: 100m, memory: 512Mi }
     limits: { memory: 2Gi }
 
+# The flock agent (docs/flock-agent.md): optional, off by default. flock itself has no AI; the agent reads through
+# flock's MCP server with an agent token and adds notes, woken by flock's signed webhook. Point a webhook at it:
+#   Notifications__Webhooks__agent__Url: http://<release>-flock-agent/events (plus Kinds and a Secret, in envFrom)
+agent:
+  enabled: false
+  image:
+    repository: ghcr.io/tnbozman/flock-agent
+    tag: ""        # defaults to the chart's appVersion
+    digest: ""
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  # A Secret you create with the agent token (read and note scopes) and the webhook secret:
+  #   kubectl create secret generic flock-agent --from-literal=token=flock_... --from-literal=webhook-secret=whsec_...
+  existingSecret: flock-agent
+  # flock's MCP endpoint. Defaults to this release's flock service.
+  mcpUrl: ""
+  # Models a skill may name; `default` is used when a skill names none. API keys belong in envFrom, e.g.
+  # Agent__Models__default__ApiKey from a Secret.
+  models:
+    default: { Provider: anthropic, Model: claude-sonnet-5-5 }
+  #  local: { Provider: openai-compatible, Endpoint: "http://ollama:11434/v1", Model: "qwen3:14b" }
+  # Your own skills, as any volume source, mounted read-only at /skills. A skill there replaces the base skill of
+  # the same name; new names add skills; the agent reads the folder afresh on every event. For example:
+  #   customSkills: { configMap: { name: our-skills, items: [{ key: review-summary.md, path: review-summary/SKILL.md }] } }
+  customSkills: {}
+  env: {}
+  envFrom: []
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
 service:
   type: ClusterIP
   port: 80

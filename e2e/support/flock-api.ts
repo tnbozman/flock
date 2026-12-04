@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test'
-import type { Assessment, CreatedAccessToken, Inbox, PackageStatus, RequestDetail, ScanResult } from '../../web/src/api/types'
+import type { Assessment, CreatedAccessToken, Inbox, Note, PackageStatus, RequestDetail, ScanResult } from '../../web/src/api/types'
 import { env } from './env'
 import type { Person } from './people'
 
@@ -69,6 +69,11 @@ export class FlockApi {
 
   notifications(): Promise<Inbox> {
     return this.send('GET', '/api/v1/notifications')
+  }
+
+  /** The notes people and agents added to a request, oldest first. */
+  notes(requestId: string): Promise<Note[]> {
+    return this.send('GET', `/api/v1/notes?request=${requestId}`)
   }
 
   createToken(name: string, days = 1): Promise<CreatedAccessToken> {

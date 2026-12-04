@@ -10,6 +10,8 @@
 //   /maven2/...         a Maven repository in the Maven 2 layout (metadata, poms, jars, .sha1 files)
 //   /v2/...             a container registry (the OCI Distribution API), flock's registry.test
 //   /trivy/<image>      Trivy's JSON report for an image, as a report server would keep it
+//   /model/v1/...       a recorded model for the flock agent (an OpenAI-compatible chat completions API), so no
+//                       journey calls a real model: it reads the request it's told about, then summarises it
 //
 // It starts empty. Each test seeds what it needs through the control API under /_e2e, using
 // names of its own, so tests never see each other's packages and can run in parallel:
@@ -371,6 +373,33 @@ function registry(req, res, segments) {
 const affecting = (name, version) =>
   [...advisories.values()].filter((a) => a.package === name && a.versions.has(version)).map((a) => ({ id: a.record.id, modified: a.record.modified }))
 
+/**
+ * The flock agent's model, recorded. Asked about a waiting request, it calls get_request; given flock's answer, it
+ * writes a one-line summary. It answers anything else with NO NOTE. Deterministic, so journeys can look for its words.
+ */
+function recordedModel(body) {
+  const messages = body.messages ?? []
+  const text = (m) => (typeof m.content === 'string' ? m.content : (m.content ?? []).map((p) => p.text ?? '').join(''))
+  const answered = messages.filter((m) => m.role === 'tool')
+  const tools = (body.tools ?? []).map((t) => t.function?.name)
+  const message = (content, toolCalls) => ({
+    id: `chatcmpl-${Date.now()}`,
+    object: 'chat.completion',
+    created: Math.floor(Date.now() / 1000),
+    model: body.model ?? 'recorded',
+    choices: [{ index: 0, message: { role: 'assistant', content, ...(toolCalls ? { tool_calls: toolCalls } : {}) }, finish_reason: toolCalls ? 'tool_calls' : 'stop' }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  })
+  if (answered.length === 0) {
+    const id = /Request id: ([0-9a-f-]{36})/.exec(messages.filter((m) => m.role === 'user').map(text).join('\n'))?.[1]
+    if (!id || !tools.includes('get_request')) return message('NO NOTE')
+    return message(null, [{ id: 'call_1', type: 'function', function: { name: 'get_request', arguments: JSON.stringify({ id }) } }])
+  }
+  const request = text(answered[0])
+  const project = /\\?"project\\?":\s*\\?"([^"\\]+)/.exec(request)?.[1] ?? 'This request'
+  return message(`Recorded model: ${project} waits for a review. Nothing in the vet check stands out to the model.\nEvidence: none`)
+}
+
 async function route(req, res) {
   const url = new URL(req.url, publicBase)
   const path = url.pathname
@@ -379,6 +408,7 @@ async function route(req, res) {
   if (path === '/health') return json(res, 200, { status: 'ok' })
 
   // Control API, for the tests.
+  if (path === '/model/v1/chat/completions' && req.method === 'POST') return json(res, 200, recordedModel(await readBody(req)))
   if (path === '/_e2e/packages' && req.method === 'POST') return json(res, 201, addPackage(await readBody(req)))
   if (segments[0] === '_e2e' && segments[1] === 'packages' && req.method === 'DELETE') {
     // /_e2e/packages/<name...>/<version>: the name may be scoped, so the version is the last segment.

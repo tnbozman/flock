@@ -100,6 +100,9 @@ flock is a .NET 10 **modular monolith**.
 - Package ecosystems plug into the Gateway as providers (`src/Providers`), packages built only
   on `Flock.Providers.Sdk`. npm, PyPI, NuGet, Maven and OCI are here. The host lists them in
   `ProviderCatalog`, and each gets a route at `/{ecosystem}/`.
+- `agents/Flock.Agent` is the optional **flock agent**, a separate service on Microsoft Agent Framework that
+  references no flock project: woken by flock's signed webhooks, it reads through flock's MCP server and adds notes,
+  as its skills say. People still decide ([docs/flock-agent.md](docs/flock-agent.md)).
 
 The database is EF Core with Postgres by default and SQL Server supported
 (`Database:Provider` = `postgres` or `sqlserver`).
@@ -244,7 +247,9 @@ NuGet.org ([docs/releasing.md](docs/releasing.md)).
 | 12 | GRC 1, platform evidence: groups (applications and portfolios), daily signed and chained governance checks, the risk profile, a collector role, signed webhooks |
 | 13 | GRC 2, products: release SBOMs from CI with workload identity, per-application patch-window checks, VEX per release, `flock sbom push` |
 | 14 | GRC 3, frameworks and reporting |
-| 15–19 | Agentic support: an external agent working through flock's MCP server, webhooks and notes; agents never decide |
+| 15 | Agentic 1: flock opens up to agents: agent tokens, notes, the MCP server, fix-available, advisory-found and risk-expiring events |
+| 16 | Agentic 2: the flock agent: a separate Agent Framework service driven by skills, on OpenAI, Anthropic or a local model |
+| 17–19 | Agentic support continues: assessment drafts and package content diffs; agents never decide |
 
 ## License
 

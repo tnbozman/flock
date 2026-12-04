@@ -5,6 +5,7 @@ Pushing a tag `v<major>.<minor>.<patch>` runs `.github/workflows/release.yml`, w
 | What | Where | Signed |
 | --- | --- | --- |
 | The host image, with an SBOM and SLSA provenance | `ghcr.io/tnbozman/flock-host:<version>` and `:<major>.<minor>` | cosign keyless, plus a GitHub build attestation |
+| The flock agent's image ([flock-agent.md](flock-agent.md)), with its base skills | `ghcr.io/tnbozman/flock-agent:<version>` and `:<major>.<minor>` | cosign keyless, plus a GitHub build attestation |
 | The Helm chart | `oci://ghcr.io/tnbozman/charts/flock` | cosign keyless |
 | The provider SDK and providers | GitHub Packages, and NuGet.org | GitHub build attestations; NuGet.org signs packages on upload |
 

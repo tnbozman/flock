@@ -26,6 +26,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Flock.Host\Flock.Host.csproj" />
     <ProjectReference Include="..\..\tools\Flock.Cli\Flock.Cli.csproj" />
+    <!-- The flock agent, for sprint 16's demo: it talks to this host only over MCP and webhooks, as in production. -->
+    <ProjectReference Include="..\..\agents\Flock.Agent\Flock.Agent.csproj" />
   </ItemGroup>
 
 </Project>

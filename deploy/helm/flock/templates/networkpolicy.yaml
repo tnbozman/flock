@@ -17,6 +17,15 @@ spec:
               {{- toYaml .Values.networkPolicy.ingressFromNamespaceLabels | nindent 14 }}
       ports:
         - port: http
+    {{- if .Values.agent.enabled }}
+    # The flock agent reads and adds notes through flock's MCP server.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "flock.agentSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: http
+    {{- end }}
 {{- if .Values.trivy.enabled }}
 ---
 # Only flock talks to its Trivy server.

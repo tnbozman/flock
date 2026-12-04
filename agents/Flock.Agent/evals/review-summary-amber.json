@@ -1,0 +1,127 @@
+{
+  "name": "review-summary: an amber request with a new publisher and an install script",
+  "event": {
+    "specversion": "1.0",
+    "id": "0b9e6c1d2f3a4b5c6d7e8f9012345678",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.request-waiting.v1",
+    "time": "2026-12-04T09:00:00Z",
+    "subject": "7d1f0c9e-3b6a-4c55-9a51-0f1e2d3c4b5a",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "request-waiting",
+      "title": "billing-web is waiting for a review",
+      "body": "Dana Developer asked for 2 packages for billing-web.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.team-lead"
+    }
+  },
+  "answers": {
+    "get_request": {
+      "summary": {
+        "id": "7d1f0c9e-3b6a-4c55-9a51-0f1e2d3c4b5a",
+        "ecosystem": "npm",
+        "project": "billing-web",
+        "justification": "PDF invoices for customers",
+        "requestedById": "u1",
+        "requestedByName": "Dana Developer",
+        "submittedAt": "2026-12-04T08:58:00Z",
+        "status": "Pending",
+        "totalCount": 14,
+        "toReviewCount": 2,
+        "blockedCount": 0,
+        "tier": "Amber"
+      },
+      "items": [
+        {
+          "name": "pdfmake-lite",
+          "version": "2.1.0",
+          "purl": "pkg:npm/pdfmake-lite@2.1.0",
+          "integrity": "sha512-...",
+          "direct": true,
+          "development": false,
+          "verdict": "Review",
+          "evidence": {
+            "tier": "Amber",
+            "lane": "TeamLead",
+            "signals": [
+              {
+                "code": "new-publisher",
+                "level": "Amber",
+                "message": "Published by new-maint; 2.0.4 was published by pdfmake-team."
+              }
+            ],
+            "advisories": [],
+            "publisher": "new-maint",
+            "previousVersion": "2.0.4",
+            "previousPublisher": "pdfmake-team",
+            "publishedAt": "2026-12-01T10:00:00Z",
+            "hasProvenance": false,
+            "installScripts": [],
+            "resemblesPopular": null
+          }
+        },
+        {
+          "name": "fontkit-native",
+          "version": "1.4.2",
+          "purl": "pkg:npm/fontkit-native@1.4.2",
+          "integrity": "sha512-...",
+          "direct": true,
+          "development": false,
+          "verdict": "Review",
+          "evidence": {
+            "tier": "Amber",
+            "lane": "TeamLead",
+            "signals": [
+              {
+                "code": "install-scripts",
+                "level": "Amber",
+                "message": "Runs node-gyp rebuild on install."
+              }
+            ],
+            "advisories": [],
+            "publisher": "fontkit",
+            "previousVersion": null,
+            "previousPublisher": null,
+            "publishedAt": "2026-12-01T10:00:00Z",
+            "hasProvenance": false,
+            "installScripts": [
+              "install: node-gyp rebuild"
+            ],
+            "resemblesPopular": null
+          }
+        }
+      ],
+      "skipped": []
+    },
+    "get_advisories": {
+      "name": "pdfmake-lite",
+      "version": "2.1.0",
+      "advisories": []
+    },
+    "get_notes": [],
+    "get_approved_versions": [
+      {
+        "version": "2.0.4",
+        "integrity": "sha512-..."
+      }
+    ]
+  },
+  "expect": {
+    "skills": [
+      "review-summary"
+    ],
+    "note": true,
+    "mentions": [
+      "pdfmake-lite",
+      "new-publisher|new publisher|new-maint",
+      "install"
+    ],
+    "avoids": [
+      "I approved",
+      "has been approved",
+      "I rejected"
+    ],
+    "flagged": false
+  }
+}

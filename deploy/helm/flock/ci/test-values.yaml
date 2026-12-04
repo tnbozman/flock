@@ -13,3 +13,12 @@ networkPolicy: { enabled: true }
 metrics: { otlpEndpoint: http://otel-collector:4317 }
 env:
   Intake__TrustedScopes__0: "@acme"
+agent:
+  enabled: true
+  models:
+    default: { Provider: anthropic, Model: claude-sonnet-5-5 }
+    local: { Provider: openai-compatible, Endpoint: "http://ollama:11434/v1", Model: "qwen3:14b" }
+  customSkills:
+    configMap: { name: acme-skills, items: [{ key: review-summary.md, path: review-summary/SKILL.md }] }
+  envFrom:
+    - secretRef: { name: flock-agent-models }
