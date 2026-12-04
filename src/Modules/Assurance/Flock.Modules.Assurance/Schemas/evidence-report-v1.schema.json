@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tnbozman/flock/blob/main/docs/evidence.md#report-v1",
+  "title": "flock governance evidence: the committee and board report (v1)",
+  "description": "What GET /api/v1/evidence/report returns. Computed when asked, not signed: the sealed days are the signed record. New optional properties and new check ids may appear within v1; anything else is v2.",
+  "type": "object",
+  "required": ["schema", "instance", "from", "to", "scope", "generatedAt", "continuity", "checks", "totals", "days", "portfolio", "products"],
+  "properties": {
+    "schema": { "const": "flock.evidence.report/v1" },
+    "instance": { "type": "string" },
+    "from": { "type": "string", "format": "date" },
+    "to": { "type": "string", "format": "date" },
+    "scope": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["enterprise", "portfolio", "application"] },
+        "key": { "type": ["string", "null"], "description": "The group key: the asset's id in your GRC platform." },
+        "name": { "type": ["string", "null"] }
+      }
+    },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "continuity": {
+      "type": "object",
+      "description": "Whether every day of the period was sealed. The period starts no earlier than the first day flock sealed.",
+      "required": ["expected", "sealed", "missing", "brokenLinks"],
+      "properties": {
+        "expected": { "type": "integer", "minimum": 0 },
+        "sealed": { "type": "integer", "minimum": 0 },
+        "missing": { "type": "array", "items": { "type": "string", "format": "date" } },
+        "brokenLinks": { "type": "array", "description": "Sealed days that don't name the sealed day before them.", "items": { "type": "string", "format": "date" } }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "Each check across the period: the number of days it passed, failed or was left to a person.",
+      "items": {
+        "type": "object",
+        "required": ["id", "passed", "failed", "manual"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^supplychain(\\.[a-z0-9_]+)+$" },
+          "passed": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "manual": { "type": "integer", "minimum": 0 },
+          "lastFailed": { "type": ["string", "null"], "format": "date" },
+          "lastFailedObservation": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "totals": { "type": "object", "description": "The day counts (checks schema) summed over the period.", "additionalProperties": { "type": "integer" } },
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date", "sealed", "passed", "failed", "manual", "failedChecks", "counts"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "sealed": { "type": "boolean", "description": "Whether the signed enterprise day exists." },
+          "passed": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "manual": { "type": "integer", "minimum": 0 },
+          "failedChecks": { "type": "array", "items": { "type": "string" } },
+          "counts": { "type": "object", "additionalProperties": { "type": "integer" } }
+        }
+      }
+    },
+    "portfolio": {
+      "type": "object",
+      "required": ["applications", "withinWindow", "overdue", "acceptedByCriticality"],
+      "properties": {
+        "applications": { "type": "integer", "minimum": 0 },
+        "withinWindow": { "type": "integer", "minimum": 0, "description": "Applications with no fix past its patch window." },
+        "overdue": { "type": "integer", "minimum": 0, "description": "Fixes past their window, across the applications." },
+        "oldestOverdueDays": { "type": ["integer", "null"], "description": "How many days the latest of them is past its window." },
+        "acceptedByCriticality": { "type": "object", "additionalProperties": { "type": "integer" } }
+      }
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "name", "criticality", "internetFacing", "source", "checks", "overdue", "inWindow", "noFix", "accepted", "unsupported"],
+        "properties": {
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "portfolio": { "type": ["string", "null"] },
+          "criticality": { "enum": ["low", "medium", "high", "critical"] },
+          "internetFacing": { "type": "boolean" },
+          "source": { "enum": ["sbom", "lockfile"] },
+          "checks": { "type": "object", "additionalProperties": { "enum": ["pass", "fail", "manual"] } },
+          "overdue": { "type": "integer", "minimum": 0 },
+          "inWindow": { "type": "integer", "minimum": 0 },
+          "noFix": { "type": "integer", "minimum": 0 },
+          "accepted": { "type": "integer", "minimum": 0 },
+          "unsupported": { "type": "integer", "minimum": 0, "description": "Components shipped that are lost upstream or deprecated." },
+          "oldestOverdueDays": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "productsUnavailable": { "type": ["string", "null"], "description": "Set when the advisory feeds didn't answer, so products couldn't be evaluated. Products is then empty: no answer is never 'nothing found'." }
+  }
+}

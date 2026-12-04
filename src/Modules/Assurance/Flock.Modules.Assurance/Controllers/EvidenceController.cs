@@ -19,7 +19,7 @@ public sealed record EvidenceKey(string KeyId, string Algorithm, string PublicKe
 [ApiController]
 [Route("api/v1/evidence")]
 [Authorize(Policy = FlockPolicies.Evidence)]
-public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileService profiles, IEvidenceSigner signer, IProductService products) : ControllerBase
+public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileService profiles, IEvidenceSigner signer, IProductService products, IEvidenceReportService reports) : ControllerBase
 {
     /// <summary>Whether days can be sealed (a signing key is configured), and the latest sealed day.</summary>
     [HttpGet]
@@ -54,6 +54,18 @@ public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileSe
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Checks(string date, [FromQuery] string? group, [FromQuery] string? project, CancellationToken cancellationToken) =>
         Answer(await evidence.ChecksAsync(date, group, project, cancellationToken), checks => Content(checks.ToJsonString(), "application/json", Encoding.UTF8));
+
+    /// <summary>
+    /// The committee and board report (schema <c>flock.evidence.report/v1</c>) for a period (the last 30 finished days
+    /// unless asked): each check's record, whether every day was sealed, and one line per product. For the whole flock,
+    /// or a portfolio or application (<c>group</c>, up to 92 days). Computed when asked, unsigned.
+    /// </summary>
+    [HttpGet("report")]
+    [ProducesResponseType<EvidenceReport>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Report([FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? group, CancellationToken cancellationToken) =>
+        Answer(await reports.BuildAsync(from, to, group, cancellationToken), Ok);
 
     /// <summary>
     /// An application's patching and supply-chain status (schema <c>flock.evidence.application/v1</c>): its five
@@ -105,6 +117,12 @@ public sealed class EvidenceController(IEvidenceService evidence, IRiskProfileSe
     [AllowAnonymous]
     [Produces("application/schema+json")]
     public IActionResult ApplicationSchema() => Schema("evidence-application-v1.schema.json");
+
+    /// <summary>The JSON Schema of the report. Public, like the other schemas.</summary>
+    [HttpGet("schemas/report-v1.json")]
+    [AllowAnonymous]
+    [Produces("application/schema+json")]
+    public IActionResult ReportSchema() => Schema("evidence-report-v1.schema.json");
 
     private ContentResult Schema(string name)
     {
