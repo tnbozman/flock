@@ -193,6 +193,35 @@ public sealed class NotificationsTests : IAsyncLifetime
         Assert.Contains("503", delivery.LastError, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_webhook_with_a_secret_gets_signed_deliveries_and_daily_evidence_only_when_it_asks()
+    {
+        _options.Webhooks["grc"] = new WebhookOptions { Url = new Uri("https://grc.example.com/in"), Secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", Kinds = { NotificationKinds.EvidenceSealed } };
+        _options.Webhooks["siem"] = new WebhookOptions { Url = new Uri("https://siem.example.com/flock") };
+
+        await Notifier().HandleAsync(Event(new Flock.Modules.Assurance.Contracts.DaySealed("2026-12-02", new string('a', 64), 10, 1, true, ["supplychain.gate.hash_verified"])), CancellationToken.None);
+        Assert.Equal(2, await Delivery().DeliverDueAsync(CancellationToken.None));
+
+        // The GRC webhook asked for sealed days; the SIEM, which takes every kind, gets the failure but not the daily seal.
+        var grc = Assert.Single(_hooks.Received, r => r.Url.Host == "grc.example.com");
+        Assert.Equal("flock.notifications.evidence-sealed.v1", JsonNode.Parse(grc.Body)!["type"]!.GetValue<string>());
+        Assert.Equal("https://flock.example.com/api/v1/evidence/days/2026-12-02", JsonNode.Parse(grc.Body)!["data"]!["link"]!.GetValue<string>());
+        var siem = Assert.Single(_hooks.Received, r => r.Url.Host == "siem.example.com");
+        Assert.Equal("flock.notifications.evidence-failed.v1", JsonNode.Parse(siem.Body)!["type"]!.GetValue<string>());
+
+        // Signed the Standard Webhooks way, over exactly the bytes sent; unsigned without a secret.
+        var signed = _hooks.Headers[_hooks.Received.IndexOf(grc)];
+        Assert.Equal(
+            WebhookSignature.Sign("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", signed["webhook-id"], signed["webhook-timestamp"], System.Text.Encoding.UTF8.GetBytes(grc.Body)),
+            signed["webhook-signature"]);
+        Assert.Equal(_clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), signed["webhook-timestamp"]);
+        Assert.Empty(_hooks.Headers[_hooks.Received.IndexOf(siem)]);
+
+        // Cyber leads hear about the failure in flock; nobody's inbox gets the daily seal.
+        var cyber = await Service().InboxAsync(new PersonRef("keycloak:cy", "Cy"), [FlockRoles.CyberLead], CancellationToken.None);
+        Assert.Equal([NotificationKinds.EvidenceFailed], cyber.Items.Select(i => i.Kind));
+    }
+
     private WebhookDelivery Delivery()
     {
         var services = new ServiceCollection();
@@ -208,8 +237,11 @@ public sealed class NotificationsTests : IAsyncLifetime
 
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
+        public List<Dictionary<string, string>> Headers { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Headers.Add(request.Content!.Headers.Where(h => h.Key.StartsWith("webhook-", StringComparison.Ordinal)).ToDictionary(h => h.Key, h => string.Join(",", h.Value)));
             Received.Add((request.RequestUri!, request.Content!.Headers.ContentType?.MediaType, await request.Content.ReadAsStringAsync(cancellationToken)));
             return new HttpResponseMessage(Status);
         }
@@ -222,5 +254,13 @@ public sealed class NotificationsTests : IAsyncLifetime
         public Task<Inbox> InboxAsync(PersonRef person, IReadOnlyCollection<string> roles, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<int> MarkReadAsync(PersonRef person, IReadOnlyCollection<string> roles, IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void Webhook_signatures_match_the_standard_webhooks_test_vector()
+    {
+        var body = System.Text.Encoding.UTF8.GetBytes("{\"test\": 2432232314}");
+        Assert.Equal("v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=",
+            WebhookSignature.Sign("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", "msg_p5jXN8AQM9LWM0D4loKWxJek", "1614265330", body));
     }
 }

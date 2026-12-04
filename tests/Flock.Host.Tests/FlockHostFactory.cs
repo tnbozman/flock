@@ -79,6 +79,7 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
                 services.AddSingleton<IDatabaseConfigurator>(new SqliteConfigurator(_connection));
             }
             services.AddControllers().AddApplicationPart(typeof(ThrowingController).Assembly);
+            services.AddSingleton<TimeProvider>(Clock);
 
             // The npm registry, played back from recorded answers.
             services.Configure<HttpClientFactoryOptions>(NpmProvider.HttpClientName, o =>
@@ -113,6 +114,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
             }
         });
     }
+
+    /// <summary>flock's clock: the real time, moved on by whatever a test adds, so a test can see a day end.</summary>
+    public ShiftedClock Clock { get; } = new();
 
     /// <summary>Extra settings for this host, as an operator would set them.</summary>
     public Dictionary<string, string> Settings { get; } = [];
@@ -229,6 +233,14 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
     {
         public void Configure(DbContextOptionsBuilder options, string schema) => options.UseSqlite(connection);
     }
+}
+
+/// <summary>The system clock, moved on by <see cref="Offset"/>. Timers still run in real time.</summary>
+public sealed class ShiftedClock : TimeProvider
+{
+    public TimeSpan Offset { get; set; }
+
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
 }
 
 /// <summary>Test-only endpoint that fails, to exercise global exception handling.</summary>

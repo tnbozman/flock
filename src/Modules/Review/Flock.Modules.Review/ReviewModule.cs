@@ -1,7 +1,9 @@
 using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Events;
+using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
 using Flock.Modules.Intake.Contracts;
+using Flock.Modules.Review.Contracts;
 using Flock.Modules.Review.Data;
 using Flock.Modules.Review.Integration;
 using Flock.Modules.Review.Services;
@@ -26,6 +28,7 @@ public sealed class ReviewModule : IModule
         services.AddScoped<IReviewSettingsRepository, ReviewSettingsRepository>();
         services.AddScoped<IReviewSettingsService, ReviewSettingsService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddRequestHandler<GetReviewPolicy, ReviewPolicyDocument, GetReviewPolicyHandler>();
         services.AddScoped<AutoApproval>();
         services.AddScoped<IIntegrationEventHandler<RequestSubmitted>>(sp => sp.GetRequiredService<AutoApproval>());
         services.AddScoped<IIntegrationEventHandler<RequestReassessed>>(sp => sp.GetRequiredService<AutoApproval>());

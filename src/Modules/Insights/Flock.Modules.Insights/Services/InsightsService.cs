@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Flock.BuildingBlocks.Events;
+using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Results;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
 using Flock.Modules.Insights.Contracts;
@@ -47,7 +49,11 @@ public sealed record Dashboard(
     IReadOnlyList<SignalCount> TopSignals,
     SafetyTotals Safety,
     IReadOnlyList<DayTotals> Daily,
-    IReadOnlyList<string> Highlights);
+    IReadOnlyList<string> Highlights)
+{
+    /// <summary>The group the requests were narrowed to, if any. Safety counts are always flock-wide.</summary>
+    public string? Group { get; init; }
+}
 
 /// <summary>
 /// A review rule someone is thinking of: auto-approve a tree when every version to review is in one of
@@ -101,7 +107,8 @@ public interface IInsightsService
     Task RecordAsync<TEvent>(CloudEvent<TEvent> envelope, CancellationToken cancellationToken)
         where TEvent : IIntegrationEvent;
 
-    Task<Result<Dashboard>> DashboardAsync(int days, CancellationToken cancellationToken);
+    /// <summary>The dashboard for the last <paramref name="days"/> days; requests only from <paramref name="group"/>'s projects when it's given.</summary>
+    Task<Result<Dashboard>> DashboardAsync(int days, CancellationToken cancellationToken, string? group = null);
 
     Task<Result<ReplayResult>> ReplayAsync(ReplayRule rule, CancellationToken cancellationToken);
 
@@ -114,6 +121,7 @@ public interface IInsightsService
 internal sealed partial class InsightsService(
     IInsightsRepository repository,
     InsightsMetrics metrics,
+    ISender sender,
     TimeProvider clock,
     ILogger<InsightsService> logger) : IInsightsService
 {
@@ -203,16 +211,29 @@ internal sealed partial class InsightsService(
         LogRecorded(logger, envelope.Type, envelope.Id, line.Actor);
     }
 
-    public async Task<Result<Dashboard>> DashboardAsync(int days, CancellationToken cancellationToken)
+    public async Task<Result<Dashboard>> DashboardAsync(int days, CancellationToken cancellationToken, string? group = null)
     {
         if (days is < 1 or > MaxDays)
         {
             return new Error(InsightsErrors.InvalidWindow, $"Ask for between 1 and {MaxDays} days.");
         }
 
+        HashSet<string>? projects = null;
+        if (!string.IsNullOrWhiteSpace(group))
+        {
+            var inGroup = await sender.SendAsync(new GetGroupProjects(group), cancellationToken);
+            if (!inGroup.IsSuccess)
+            {
+                return inGroup.Error!;
+            }
+
+            projects = inGroup.Value!.ToHashSet(StringComparer.Ordinal);
+        }
+
         var to = clock.GetUtcNow();
         var from = to.AddDays(-days);
-        var requests = await repository.RequestsSinceAsync(from.ToUnixTimeMilliseconds(), cancellationToken);
+        var all = await repository.RequestsSinceAsync(from.ToUnixTimeMilliseconds(), cancellationToken);
+        IReadOnlyList<RequestFactRecord> requests = projects is null ? all : [.. all.Where(r => projects.Contains(r.Project))];
         var items = await repository.ItemsOfAsync([.. requests.Select(r => r.RequestId)], cancellationToken);
         var safetyEvents = await repository.EventsSinceAsync(from.ToUnixTimeMilliseconds(), SafetyTypes, cancellationToken);
 
@@ -239,7 +260,7 @@ internal sealed partial class InsightsService(
                 requests.Count(r => r.Outcome == Rejected && r.DecidedAtMs is { } at && Day(at) == day)))
             .ToList();
 
-        return new Dashboard(days, from, to, totals, byEcosystem, tiers, signals, safety, daily, Highlights(requests, items, byEcosystem, signals, safety));
+        return new Dashboard(days, from, to, totals, byEcosystem, tiers, signals, safety, daily, Highlights(requests, items, byEcosystem, signals, safety)) { Group = projects is null ? null : group };
     }
 
     public async Task<Result<ReplayResult>> ReplayAsync(ReplayRule rule, CancellationToken cancellationToken)

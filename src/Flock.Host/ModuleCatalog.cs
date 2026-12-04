@@ -1,5 +1,6 @@
 using Flock.BuildingBlocks.Modules;
 using Flock.Modules.Advisories;
+using Flock.Modules.Assurance;
 using Flock.Modules.Catalogue;
 using Flock.Modules.Gateway;
 using Flock.Modules.Identity;
@@ -31,6 +32,7 @@ public static class ModuleCatalog
         new GatewayModule(),
         new NotificationsModule(),
         new InsightsModule(),
+        new AssuranceModule(),
     ];
 }
 

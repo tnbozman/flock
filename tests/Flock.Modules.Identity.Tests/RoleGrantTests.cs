@@ -6,12 +6,13 @@ namespace Flock.Modules.Identity.Tests;
 public sealed class RoleGrantTests
 {
     [Theory]
-    [InlineData(FlockRoles.SuperAdmin, new[] { FlockPolicies.Administer, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.ManageSecrets, FlockPolicies.ReadFlock })]
-    [InlineData(FlockRoles.Admin, new[] { FlockPolicies.Administer, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.SuperAdmin, new[] { FlockPolicies.Administer, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ManageSecrets, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.Admin, new[] { FlockPolicies.Administer, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ReadFlock })]
     [InlineData(FlockRoles.TeamLead, new[] { FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review })]
-    [InlineData(FlockRoles.CyberLead, new[] { FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.CyberLead, new[] { FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ReadFlock })]
     [InlineData(FlockRoles.Developer, new[] { FlockPolicies.ReadFlock, FlockPolicies.Request })]
     [InlineData(FlockRoles.Reader, new[] { FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.EvidenceCollector, new[] { FlockPolicies.Evidence })]
     public void Each_role_grants_exactly_its_duties(string role, string[] expected) =>
         Assert.Equal(expected, FlockPolicies.For([role]));
 
@@ -28,10 +29,17 @@ public sealed class RoleGrantTests
     }
 
     [Fact]
+    public void An_evidence_collector_reads_evidence_and_nothing_else_not_even_the_flock()
+    {
+        Assert.Equal([FlockPolicies.Evidence], FlockPolicies.For([FlockRoles.EvidenceCollector]));
+        Assert.DoesNotContain(FlockRoles.EvidenceCollector, FlockRoles.People);
+    }
+
+    [Fact]
     public void Roles_combine()
     {
         Assert.Equal(
-            [FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review],
+            [FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review],
             FlockPolicies.For([FlockRoles.TeamLead, FlockRoles.CyberLead]));
     }
 

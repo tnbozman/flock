@@ -114,6 +114,7 @@ internal sealed partial class AdvisoryService(
         var flock = await sender.SendAsync(new ListApprovedPackages(null), cancellationToken);
         var affected = new List<ScanFinding>();
         var quarantined = 0;
+        var severeFound = 0;
         foreach (var ecosystem in flock.GroupBy(p => p.Ecosystem))
         {
             var found = await FindAsync(ecosystem.Key, [.. ecosystem.Select(p => new AdvisoryQuery(p.Name, p.Version))], cancellationToken);
@@ -138,6 +139,7 @@ internal sealed partial class AdvisoryService(
                     severe.Count > 0));
             }
 
+            severeFound += toQuarantine.Count;
             if (toQuarantine.Count > 0)
             {
                 quarantined += await sender.SendAsync(
@@ -146,7 +148,7 @@ internal sealed partial class AdvisoryService(
         }
 
         LogScanned(logger, flock.Count, affected.Count, quarantined, by.Id);
-        await events.PublishAsync(EventSource, new FlockScanned(flock.Count, affected.Count, quarantined, by.Name), cancellationToken);
+        await events.PublishAsync(EventSource, new FlockScanned(flock.Count, affected.Count, quarantined, by.Name) { SevereFound = severeFound }, cancellationToken);
         return new ScanResult(flock.Count, affected, quarantined);
     }
 

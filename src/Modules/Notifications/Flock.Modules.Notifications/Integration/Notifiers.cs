@@ -2,6 +2,7 @@ using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Packages;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
 using Flock.Modules.Identity.Contracts;
@@ -23,7 +24,8 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
     IIntegrationEventHandler<TreeApproved>,
     IIntegrationEventHandler<TreeRejected>,
     IIntegrationEventHandler<IntegrityMismatch>,
-    IIntegrationEventHandler<WatchFailed>
+    IIntegrationEventHandler<WatchFailed>,
+    IIntegrationEventHandler<DaySealed>
 {
     public Task HandleAsync(CloudEvent<PackageVersionsChanged> envelope, CancellationToken cancellationToken) =>
         Safely(envelope.Type, async () =>
@@ -130,6 +132,27 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
                 $"{envelope.Data.Reason} New advisories won't quarantine anything until it answers again. Nothing new can join meanwhile either: the vet check fails closed.",
                 "/advisories"),
             [new RoleAudience(FlockRoles.CyberLead)], cancellationToken));
+
+    public Task HandleAsync(CloudEvent<DaySealed> envelope, CancellationToken cancellationToken) =>
+        Safely(envelope.Type, async () =>
+        {
+            var day = envelope.Data;
+            var subject = $"evidence:{day.Date}";
+            var outcome = day.Failed == 0 ? $"all {day.Passed} automated checks passed" : $"{day.Failed} checks failed ({string.Join(", ", day.FailedChecks)}), {day.Passed} passed";
+            await notifications.RaiseAsync(
+                new NotificationDraft(NotificationKinds.EvidenceSealed, subject, $"Evidence for {day.Date} is sealed",
+                    $"{char.ToUpperInvariant(outcome[0])}{outcome[1..]}. Signed statement sha256 {day.Sha256}" + (day.Changed ? "; an outcome changed since the day before." : "; no outcome changed."),
+                    $"/api/v1/evidence/days/{day.Date}"),
+                [new WebhooksOnlyAudience()], cancellationToken);
+            if (day.Failed > 0)
+            {
+                await notifications.RaiseAsync(
+                    new NotificationDraft(NotificationKinds.EvidenceFailed, subject, $"{day.Failed} governance checks failed on {day.Date}",
+                        $"Failed: {string.Join(", ", day.FailedChecks)}. The day is sealed as it was; what happens next is yours to record in your GRC platform.",
+                        $"/evidence?date={day.Date}"),
+                    [new RoleAudience(FlockRoles.CyberLead)], cancellationToken);
+            }
+        });
 
     private static IEnumerable<Audience> People(IReadOnlyList<Requester> requesters) =>
         requesters.Select(r => (Audience)new PersonAudience(r.Id));

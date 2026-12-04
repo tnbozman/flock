@@ -2,6 +2,7 @@ using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Modules;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Assurance.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Gateway.Contracts;
 using Flock.Modules.Intake.Contracts;
@@ -40,5 +41,6 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<IIntegrationEventHandler<TreeRejected>>(sp => sp.GetRequiredService<Notifier>());
         services.AddScoped<IIntegrationEventHandler<IntegrityMismatch>>(sp => sp.GetRequiredService<Notifier>());
         services.AddScoped<IIntegrationEventHandler<WatchFailed>>(sp => sp.GetRequiredService<Notifier>());
+        services.AddScoped<IIntegrationEventHandler<DaySealed>>(sp => sp.GetRequiredService<Notifier>());
     }
 }

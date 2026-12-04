@@ -12,6 +12,9 @@ public sealed record TeamRef(Guid Id, string Name);
 /// <summary>The teams a person belongs to. <c>PersonId</c> is a <see cref="PersonRef.Id"/> (provider:subject).</summary>
 public sealed record GetTeamsOf(string PersonId) : IRequest<IReadOnlyList<TeamRef>>;
 
+/// <summary>Every team flock knows, by name.</summary>
+public sealed record GetTeams : IRequest<IReadOnlyList<TeamRef>>;
+
 /// <summary>The active people in any of <c>TeamIds</c>, once each. Teams that don't exist are ignored.</summary>
 public sealed record GetTeamMembers(IReadOnlyList<Guid> TeamIds) : IRequest<IReadOnlyList<PersonRef>>;
 

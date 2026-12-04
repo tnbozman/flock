@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tnbozman/flock/blob/main/docs/evidence.md#checks-v1",
+  "title": "flock governance evidence: a day's checks (v1)",
+  "description": "What GET /api/v1/evidence/days/{date}/checks returns, and the predicate of a sealed day's in-toto statement. New optional properties and new check ids may appear within v1; anything else is v2.",
+  "type": "object",
+  "required": ["schema", "instance", "date", "scope", "policy", "riskProfile", "summary", "checks", "counts"],
+  "properties": {
+    "schema": { "const": "flock.evidence.checks/v1" },
+    "instance": { "type": "string", "description": "Assurance:Instance, naming this flock when a platform reads several." },
+    "date": { "type": "string", "format": "date", "description": "The UTC day." },
+    "scope": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["enterprise", "group", "project"] },
+        "key": { "type": ["string", "null"], "description": "The group key or project name; null for enterprise." }
+      }
+    },
+    "policy": { "$ref": "#/$defs/hashed", "description": "The review policy in force when the day ended." },
+    "riskProfile": { "$ref": "#/$defs/hashed", "description": "The risk profile approved when the day ended; null when none was." },
+    "summary": {
+      "type": "object",
+      "required": ["passed", "failed", "manual"],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "manual": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "outcome", "observation", "counts"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^supplychain(\\.[a-z0-9_]+)+$" },
+          "outcome": { "enum": ["pass", "fail", "manual"] },
+          "observation": { "type": "string", "description": "One line, in words, naming no one." },
+          "counts": { "$ref": "#/$defs/counts" }
+        }
+      }
+    },
+    "counts": { "$ref": "#/$defs/counts", "description": "The day's activity, for trends." },
+    "previous": {
+      "type": ["object", "null"],
+      "description": "The day before, on a sealed day: its date and statement digest. A missing or replaced day breaks the chain.",
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "sealed": { "type": "boolean", "description": "Only on the checks endpoint: true when this is the signed predicate." },
+    "sha256": { "type": "string", "description": "Only on a sealed day from the checks endpoint: the statement's digest." },
+    "final": { "type": "boolean", "description": "Only on an unsealed result: false while the day is still going." }
+  },
+  "$defs": {
+    "hashed": {
+      "type": "object",
+      "properties": { "sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" } }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": { "type": "integer" }
+    }
+  }
+}

@@ -22,3 +22,10 @@ internal sealed class GetTeamMembersHandler(ITeamService teams) : IRequestHandle
     public Task<IReadOnlyList<PersonRef>> HandleAsync(GetTeamMembers request, CancellationToken cancellationToken) =>
         teams.MembersAsync(request.TeamIds, cancellationToken);
 }
+
+/// <summary>Answers <see cref="GetTeams"/> for other modules.</summary>
+internal sealed class GetTeamsHandler(ITeamService teams) : IRequestHandler<GetTeams, IReadOnlyList<TeamRef>>
+{
+    public async Task<IReadOnlyList<TeamRef>> HandleAsync(GetTeams request, CancellationToken cancellationToken) =>
+        [.. (await teams.ListAsync(cancellationToken)).Select(t => new TeamRef(t.Id, t.Name))];
+}
