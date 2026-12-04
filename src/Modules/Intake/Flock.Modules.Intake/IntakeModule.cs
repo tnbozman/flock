@@ -35,6 +35,7 @@ public sealed class IntakeModule : IModule
         services.AddRequestHandler<ListProjectPackages, IReadOnlyList<ProjectPackage>, ListProjectPackagesHandler>();
         services.AddRequestHandler<CloseRequest, Result<RequestDetail>, CloseRequestHandler>();
         services.AddRequestHandler<ReopenRequest, bool, ReopenRequestHandler>();
+        services.AddRequestHandler<SubmitPackageRequest, Result<RequestDetail>, SubmitPackageRequestHandler>();
         services.AddScoped<IIntegrationEventHandler<RiskAccepted>, ReassessOnRiskAccepted>();
     }
 }

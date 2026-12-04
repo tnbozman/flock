@@ -2,6 +2,7 @@ using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Results;
 using Flock.Modules.Advisories.Contracts;
+using Flock.Modules.Identity.Contracts;
 using Flock.Modules.Intake.Contracts;
 using Flock.Modules.Intake.Services;
 
@@ -60,4 +61,14 @@ internal sealed class ListProjectPackagesHandler(IRequestService service) : IReq
 {
     public Task<IReadOnlyList<ProjectPackage>> HandleAsync(ListProjectPackages request, CancellationToken cancellationToken) =>
         service.ListProjectPackagesAsync(request, cancellationToken);
+}
+
+/// <summary>Lets the MCP server ask for packages on the same path as <c>POST /api/v1/requests</c>.</summary>
+internal sealed class SubmitPackageRequestHandler(IRequestService service) : IRequestHandler<SubmitPackageRequest, Result<RequestDetail>>
+{
+    public Task<Result<RequestDetail>> HandleAsync(SubmitPackageRequest request, CancellationToken cancellationToken) =>
+        service.SubmitAsync(
+            new SubmitRequest(request.Ecosystem, request.Project, request.Justification, request.Lockfile, request.TeamId),
+            new PersonRef(request.RequesterId, request.RequesterName),
+            cancellationToken);
 }

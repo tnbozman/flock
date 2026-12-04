@@ -40,6 +40,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<IProvisioningTokenService, ProvisioningTokenService>();
         services.AddScoped<IScimService, ScimService>();
         services.AddRequestHandler<GetSignInOrigins, IReadOnlyList<string>, GetSignInOriginsHandler>();
+        services.AddRequestHandler<GetAuthorizationServers, IReadOnlyList<string>, GetAuthorizationServersHandler>();
         services.AddRequestHandler<GetTeamsOf, IReadOnlyList<TeamRef>, GetTeamsOfHandler>();
         services.AddRequestHandler<GetTeams, IReadOnlyList<TeamRef>, GetTeamsHandler>();
         services.AddRequestHandler<GetTeamMembers, IReadOnlyList<PersonRef>, GetTeamMembersHandler>();

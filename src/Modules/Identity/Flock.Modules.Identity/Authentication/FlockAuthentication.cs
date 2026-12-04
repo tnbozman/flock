@@ -64,21 +64,37 @@ internal static partial class FlockAuthentication
         var authorization = services.AddAuthorizationBuilder();
         foreach (var (policy, roles) in FlockPolicies.Grants)
         {
-            if (policy == FlockPolicies.SbomWrite)
-            {
-                // A CI workload identity holds no role; its repository claim stands in. Assurance checks the
-                // application lists that repository (or that a team lead leads the owning team).
-                authorization.AddPolicy(policy, p => p.RequireAssertion(c =>
-                    c.User.HasClaim(claim => claim.Type == FlockClaimTypes.Repository) || roles.Any(r => c.User.HasClaim(FlockClaimTypes.Role, r))));
-                continue;
-            }
-
-            authorization.AddPolicy(policy, p => p.RequireClaim(FlockClaimTypes.Role, roles));
+            authorization.AddPolicy(policy, p => p.RequireAssertion(c => Satisfies(c.User, policy, roles)));
         }
 
         // No role satisfies it: only the provisioning token handler issues this claim.
-        authorization.AddPolicy(FlockPolicies.Provision, p => p.RequireClaim(FlockClaimTypes.ProvisioningToken));
+        authorization.AddPolicy(FlockPolicies.Provision, p => p.RequireAssertion(c =>
+            c.User.HasClaim(claim => claim.Type == FlockClaimTypes.ProvisioningToken) && !IsAgent(c.User)));
     }
+
+    /// <summary>
+    /// Whether <paramref name="user"/> satisfies <paramref name="policy"/>. An agent satisfies only the policies in
+    /// <see cref="FlockPolicies.AgentScopesFor"/>, and only with the scope listed: never a decision, whatever roles or
+    /// claims it carries. Everyone else needs one of <paramref name="roles"/>.
+    /// </summary>
+    internal static bool Satisfies(ClaimsPrincipal user, string policy, IReadOnlyList<string> roles)
+    {
+        if (IsAgent(user))
+        {
+            return FlockPolicies.AgentScopesFor.TryGetValue(policy, out var scope) && user.HasClaim(FlockClaimTypes.Scope, scope);
+        }
+
+        // A CI workload identity holds no role; its repository claim stands in. Assurance checks the
+        // application lists that repository (or that a team lead leads the owning team).
+        if (policy == FlockPolicies.SbomWrite && user.HasClaim(claim => claim.Type == FlockClaimTypes.Repository))
+        {
+            return true;
+        }
+
+        return roles.Any(r => user.HasClaim(FlockClaimTypes.Role, r));
+    }
+
+    internal static bool IsAgent(ClaimsPrincipal user) => user.HasClaim(c => c.Type == FlockClaimTypes.Agent);
 
     internal static string SelectScheme(HttpContext context, IdentityProviderRegistry registry)
     {
@@ -134,6 +150,18 @@ internal static partial class FlockAuthentication
     internal static bool IsRegistry(PathString path) =>
         path.StartsWithSegments("/v2", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/maven", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The MCP server's path. An MCP client is told where flock's protected-resource metadata is (RFC 9728).</summary>
+    public const string McpPath = "/mcp";
+
+    /// <summary>Where the protected-resource metadata for the MCP server is published.</summary>
+    public const string ResourceMetadataPath = "/.well-known/oauth-protected-resource";
+
+    internal static bool IsMcp(PathString path) => path.StartsWithSegments(McpPath, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A Bearer challenge that points an MCP client at the protected-resource metadata, so it can find the sign-in.</summary>
+    internal static string McpChallenge(HttpRequest request, string? error = null) =>
+        $"Bearer {(error is null ? string.Empty : $"error=\"{error}\", ")}resource_metadata=\"{request.Scheme}://{request.Host}{request.PathBase}{ResourceMetadataPath}{McpPath}\"";
+
     /// <summary>
     /// The password of a Basic authorization header, or null when the header isn't Basic. Only a
     /// personal access token is ever accepted this way; the user name is ignored.
@@ -182,6 +210,7 @@ internal sealed class UnauthenticatedHandler(
         var api = Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || Request.Path.StartsWithSegments("/scim", StringComparison.OrdinalIgnoreCase);
         Response.Headers.WWWAuthenticate = FlockAuthentication.IsRegistry(Request.Path)
             ? "Basic realm=\"flock\""
+            : FlockAuthentication.IsMcp(Request.Path) ? FlockAuthentication.McpChallenge(Request)
             : api ? "Bearer" : new Microsoft.Extensions.Primitives.StringValues(["Bearer", "Basic realm=\"flock\""]);
         return Task.CompletedTask;
     }
@@ -189,7 +218,8 @@ internal sealed class UnauthenticatedHandler(
 
 /// <summary>
 /// Signs in with a personal access token. The token's owner gets <c>flock.reader</c> and nothing
-/// else, whatever roles they hold: a token installs packages and reads status, never decides.
+/// else, whatever roles they hold: a token installs packages and reads status, never decides. An agent
+/// token gets no role at all, only the <see cref="FlockClaimTypes.Agent"/> claim and its scopes.
 /// </summary>
 internal sealed class AccessTokenHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -208,18 +238,34 @@ internal sealed class AccessTokenHandler(
         }
 
         var identity = new ClaimsIdentity(Scheme.Name, "name", FlockClaimTypes.Role);
-        identity.AddClaim(new Claim("name", owner.Name));
         identity.AddClaim(new Claim(FlockClaimTypes.Provider, owner.Provider));
         identity.AddClaim(new Claim(FlockClaimTypes.Subject, owner.Subject));
         identity.AddClaim(new Claim(FlockClaimTypes.AccessToken, owner.TokenId.ToString()));
-        identity.AddClaim(new Claim(FlockClaimTypes.Role, FlockRoles.Reader));
+        if (owner.Agent is { } agent)
+        {
+            // An agent acts for its person or team, and says so wherever it shows: it holds no role, only its scopes.
+            identity.AddClaim(new Claim("name", $"{owner.Name} (agent: {agent.Name})"));
+            identity.AddClaim(new Claim(FlockClaimTypes.Agent, owner.TokenId.ToString()));
+            identity.AddClaim(new Claim(FlockClaimTypes.AgentName, agent.Name));
+            foreach (var scope in agent.Scopes)
+            {
+                identity.AddClaim(new Claim(FlockClaimTypes.Scope, scope));
+            }
+        }
+        else
+        {
+            identity.AddClaim(new Claim("name", owner.Name));
+            identity.AddClaim(new Claim(FlockClaimTypes.Role, FlockRoles.Reader));
+        }
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = FlockAuthentication.IsRegistry(Request.Path) ? "Basic realm=\"flock\"" : "Bearer error=\"invalid_token\"";
+        Response.Headers.WWWAuthenticate = FlockAuthentication.IsRegistry(Request.Path)
+            ? "Basic realm=\"flock\""
+            : FlockAuthentication.IsMcp(Request.Path) ? FlockAuthentication.McpChallenge(Request, "invalid_token") : "Bearer error=\"invalid_token\"";
         return Task.CompletedTask;
     }
 }

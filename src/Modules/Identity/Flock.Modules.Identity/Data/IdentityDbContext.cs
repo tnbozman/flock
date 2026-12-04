@@ -109,6 +109,12 @@ public sealed class AccessTokenRecord
 
     /// <summary>Set for a team's token (for CI): it belongs to the team, not to the person who made it.</summary>
     public Guid? TeamId { get; set; }
+
+    /// <summary>True for an agent token: it signs in with no role, only its <see cref="Scopes"/>, and never decides.</summary>
+    public bool Agent { get; set; }
+
+    /// <summary>An agent token's scopes, separated by spaces, such as <c>read request note</c>.</summary>
+    public string? Scopes { get; set; }
 }
 
 /// <summary>The Identity data layer. Owns the <c>identity</c> schema and nothing else.</summary>
@@ -151,6 +157,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             e.Property(x => x.Name).HasMaxLength(100);
             e.Property(x => x.Prefix).HasMaxLength(16);
             e.Property(x => x.Hash).HasMaxLength(64);
+            e.Property(x => x.Scopes).HasMaxLength(64);
             e.HasIndex(x => x.Hash).IsUnique();
             e.HasIndex(x => new { x.OwnerProvider, x.OwnerSubject });
             e.HasIndex(x => x.TeamId);

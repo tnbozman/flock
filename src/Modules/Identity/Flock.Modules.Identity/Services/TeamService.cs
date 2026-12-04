@@ -53,7 +53,7 @@ public interface ITeamService
 
     Task<Result<IReadOnlyList<AccessTokenView>>> ListTokensAsync(SignedInPerson person, Guid teamId, CancellationToken cancellationToken);
 
-    Task<Result<CreatedAccessToken>> CreateTokenAsync(SignedInPerson person, Guid teamId, string? name, int days, CancellationToken cancellationToken);
+    Task<Result<CreatedAccessToken>> CreateTokenAsync(SignedInPerson person, Guid teamId, string? name, int days, CancellationToken cancellationToken, IReadOnlyList<string>? agentScopes = null);
 
     Task<Result<bool>> RevokeTokenAsync(SignedInPerson person, Guid teamId, Guid tokenId, CancellationToken cancellationToken);
 }
@@ -89,10 +89,18 @@ internal sealed partial class TeamService(
             await CanManageAsync(viewer, id, cancellationToken));
     }
 
-    public async Task<IReadOnlyList<TeamRef>> TeamsOfAsync(string provider, string subject, CancellationToken cancellationToken) =>
-        await users.FindAsync(provider, subject, cancellationToken) is { Active: true } user
+    public async Task<IReadOnlyList<TeamRef>> TeamsOfAsync(string provider, string subject, CancellationToken cancellationToken)
+    {
+        // A team's token (CI, or the team's agent) acts for that team and no other.
+        if (provider == AccessTokenService.TeamTokenProvider)
+        {
+            return Guid.TryParse(subject, out var teamId) && await teams.FindAsync(teamId, cancellationToken) is { } team ? [new TeamRef(team.Id, team.DisplayName)] : [];
+        }
+
+        return await users.FindAsync(provider, subject, cancellationToken) is { Active: true } user
             ? [.. (await teams.TeamsOfAsync(user.Id, cancellationToken)).Select(t => new TeamRef(t.Id, t.DisplayName))]
             : [];
+    }
 
     public async Task<IReadOnlyList<PersonRef>> MembersAsync(IReadOnlyList<Guid> teamIds, CancellationToken cancellationToken) =>
         teamIds.Count == 0
@@ -107,11 +115,11 @@ internal sealed partial class TeamService(
         }
 
         return (await tokens.ListForTeamAsync(teamId, cancellationToken))
-            .Select(t => new AccessTokenView(t.Id, t.Name, t.Prefix, t.CreatedAt, t.ExpiresAt, t.LastUsedAt, t.RevokedAt))
+            .Select(AccessTokenView.From)
             .ToList();
     }
 
-    public async Task<Result<CreatedAccessToken>> CreateTokenAsync(SignedInPerson person, Guid teamId, string? name, int days, CancellationToken cancellationToken)
+    public async Task<Result<CreatedAccessToken>> CreateTokenAsync(SignedInPerson person, Guid teamId, string? name, int days, CancellationToken cancellationToken, IReadOnlyList<string>? agentScopes = null)
     {
         if (await AllowedAsync(person, teamId, cancellationToken) is { } error)
         {
@@ -129,6 +137,24 @@ internal sealed partial class TeamService(
             return new Error(TeamErrors.InvalidToken, $"Give the token a name (up to 100 characters) and a lifetime of 1 to {AccessTokenService.MaxDays} days.");
         }
 
+        // A team's agent (a shared one, such as the flock agent) is set up by the team's lead, and can do no more than they can.
+        string? scopes = null;
+        if (agentScopes is not null)
+        {
+            if (!person.Roles.Contains(FlockRoles.TeamLead))
+            {
+                return new Error(AccessTokenErrors.NotTeamLead, "Only a team lead in the team makes its agent tokens.");
+            }
+
+            var validated = AgentToken.Validate(agentScopes, person.Roles);
+            if (!validated.IsSuccess)
+            {
+                return validated.Error!;
+            }
+
+            scopes = validated.Value;
+        }
+
         var token = AccessTokenService.NewToken();
         var now = clock.GetUtcNow();
         var record = new AccessTokenRecord
@@ -143,10 +169,12 @@ internal sealed partial class TeamService(
             CreatedAt = now,
             ExpiresAt = now.AddDays(days),
             TeamId = teamId,
+            Agent = scopes is not null,
+            Scopes = scopes,
         };
         await tokens.AddAsync(record, cancellationToken);
         LogTeamTokenCreated(logger, record.Id, teamId, person.Provider, person.Subject);
-        return new CreatedAccessToken(record.Id, record.Name, record.Prefix, record.ExpiresAt, token);
+        return new CreatedAccessToken(record.Id, record.Name, record.Prefix, record.ExpiresAt, token) { Scopes = record.Agent ? AgentToken.Parse(scopes) : null };
     }
 
     public async Task<Result<bool>> RevokeTokenAsync(SignedInPerson person, Guid teamId, Guid tokenId, CancellationToken cancellationToken)

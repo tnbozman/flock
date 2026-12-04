@@ -8,9 +8,9 @@ public sealed class RoleGrantTests
     [Theory]
     [InlineData(FlockRoles.SuperAdmin, new[] { FlockPolicies.Administer, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ManageSecrets, FlockPolicies.ReadFlock, FlockPolicies.SbomWrite })]
     [InlineData(FlockRoles.Admin, new[] { FlockPolicies.Administer, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ReadFlock, FlockPolicies.SbomWrite })]
-    [InlineData(FlockRoles.TeamLead, new[] { FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review, FlockPolicies.SbomWrite })]
-    [InlineData(FlockRoles.CyberLead, new[] { FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ReadFlock })]
-    [InlineData(FlockRoles.Developer, new[] { FlockPolicies.ReadFlock, FlockPolicies.Request })]
+    [InlineData(FlockRoles.TeamLead, new[] { FlockPolicies.Note, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review, FlockPolicies.SbomWrite })]
+    [InlineData(FlockRoles.CyberLead, new[] { FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.Note, FlockPolicies.ReadFlock })]
+    [InlineData(FlockRoles.Developer, new[] { FlockPolicies.Note, FlockPolicies.ReadFlock, FlockPolicies.Request })]
     [InlineData(FlockRoles.Reader, new[] { FlockPolicies.ReadFlock })]
     [InlineData(FlockRoles.EvidenceCollector, new[] { FlockPolicies.Evidence })]
     public void Each_role_grants_exactly_its_duties(string role, string[] expected) =>
@@ -39,7 +39,7 @@ public sealed class RoleGrantTests
     public void Roles_combine()
     {
         Assert.Equal(
-            [FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review, FlockPolicies.SbomWrite],
+            [FlockPolicies.Assess, FlockPolicies.Audit, FlockPolicies.CountFlock, FlockPolicies.Evidence, FlockPolicies.Note, FlockPolicies.ReadFlock, FlockPolicies.Request, FlockPolicies.Review, FlockPolicies.SbomWrite],
             FlockPolicies.For([FlockRoles.TeamLead, FlockRoles.CyberLead]));
     }
 

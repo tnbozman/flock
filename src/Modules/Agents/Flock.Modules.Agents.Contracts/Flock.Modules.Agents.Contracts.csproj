@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Flock.BuildingBlocks\Flock.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

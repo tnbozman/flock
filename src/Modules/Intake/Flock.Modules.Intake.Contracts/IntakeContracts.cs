@@ -198,6 +198,20 @@ public sealed record ListProjectPackages(IReadOnlyList<string> Projects) : IRequ
 public sealed record CloseRequest(Guid Id, RequestStatus Outcome, string DecidedById, string DecidedByName, string Reason)
     : IRequest<Result<RequestDetail>>;
 
+/// <summary>
+/// Asks for a lockfile's whole tree to join the flock, exactly as <c>POST /api/v1/requests</c> does, as the person
+/// or team <paramref name="RequesterId"/> (<c>provider:subject</c>). For the MCP server's <c>request_packages</c> tool.
+/// </summary>
+/// <param name="Ecosystem">npm, pypi, nuget, maven or oci.</param>
+/// <param name="Project">The project it's for.</param>
+/// <param name="Justification">Why it's needed.</param>
+/// <param name="Lockfile">The lockfile's contents.</param>
+/// <param name="TeamId">The team it's for, when the requester is in more than one.</param>
+/// <param name="RequesterId">Who asks.</param>
+/// <param name="RequesterName">Their name, as flock shows it.</param>
+public sealed record SubmitPackageRequest(string Ecosystem, string Project, string Justification, string Lockfile, Guid? TeamId, string RequesterId, string RequesterName)
+    : IRequest<Result<RequestDetail>>;
+
 /// <summary>Puts a request back in the queue after its decision couldn't be recorded.</summary>
 public sealed record ReopenRequest(Guid Id) : IRequest<bool>;
 

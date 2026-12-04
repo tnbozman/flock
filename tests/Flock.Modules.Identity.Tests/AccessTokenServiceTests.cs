@@ -27,7 +27,7 @@ public sealed class AccessTokenServiceTests : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
-    private AccessTokenService Service() => new(new AccessTokenRepository(_db), _clock, NullLogger<AccessTokenService>.Instance);
+    private AccessTokenService Service() => new(new AccessTokenRepository(_db), new TeamRepository(_db), _clock, NullLogger<AccessTokenService>.Instance);
 
     [Fact]
     public async Task A_token_works_until_it_expires()
@@ -72,5 +72,39 @@ public sealed class AccessTokenServiceTests : IAsyncLifetime
 
         Assert.Equal(_clock.GetUtcNow() - TimeSpan.FromMinutes(1), first);
         Assert.Equal(first, (await _db.AccessTokens.AsNoTracking().SingleAsync()).LastUsedAt);
+    }
+
+    [Fact]
+    public async Task An_agent_token_carries_its_scopes_and_always_reads()
+    {
+        var developer = Dev with { Roles = ["flock.developer"] };
+
+        var created = (await Service().CreateAsync(developer, "flock agent", 30, CancellationToken.None, ["note", "request", "note"])).Value!;
+        var owner = await Service().ValidateAsync(created.Token, CancellationToken.None);
+
+        Assert.Equal(["read", "request", "note"], created.Scopes);
+        Assert.Equal("flock agent", owner!.Agent!.Name);
+        Assert.Equal(["read", "request", "note"], owner.Agent.Scopes);
+    }
+
+    [Theory]
+    [InlineData("approve", AccessTokenErrors.InvalidScope)]
+    [InlineData("assess", AccessTokenErrors.InvalidScope)]
+    [InlineData("request", AccessTokenErrors.ScopeNotHeld)]
+    [InlineData("note", AccessTokenErrors.ScopeNotHeld)]
+    public async Task An_agent_token_never_gets_more_than_its_maker_holds(string scope, string error)
+    {
+        var result = await Service().CreateAsync(Dev, "bot", 30, CancellationToken.None, [scope]);
+
+        Assert.Equal(error, result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task A_personal_token_is_no_agent()
+    {
+        var created = (await Service().CreateAsync(Dev, "laptop", 30, CancellationToken.None)).Value!;
+
+        Assert.Null(created.Scopes);
+        Assert.Null((await Service().ValidateAsync(created.Token, CancellationToken.None))!.Agent);
     }
 }

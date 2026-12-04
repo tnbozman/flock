@@ -20,8 +20,16 @@ public sealed record UserProfile(
     IReadOnlyList<string> Warnings,
     IReadOnlyList<TeamRef> Teams)
 {
-    /// <summary>The policies the person's roles satisfy (see <see cref="FlockPolicies"/>). The web app shows what these allow.</summary>
-    public IReadOnlyList<string> Permissions => FlockPolicies.For(Roles);
+    /// <summary>For an agent token, what it may do (see <see cref="AgentScopes"/>); null for a person.</summary>
+    public IReadOnlyList<string>? Scopes { get; init; }
+
+    /// <summary>
+    /// The policies the person's roles satisfy (see <see cref="FlockPolicies"/>), or, for an agent, those its scopes
+    /// satisfy. The web app shows what these allow.
+    /// </summary>
+    public IReadOnlyList<string> Permissions => Scopes is null
+        ? FlockPolicies.For(Roles)
+        : [.. FlockPolicies.AgentScopesFor.Where(p => Scopes.Contains(p.Value)).Select(p => p.Key).Order(StringComparer.Ordinal)];
 }
 
 /// <summary>Who is signed in, taken from a principal flock has already mapped.</summary>
@@ -35,6 +43,9 @@ public sealed record SignedInPerson(
 {
     /// <summary>True when the person is using a personal access token rather than a sign-in.</summary>
     public bool ViaAccessToken { get; init; }
+
+    /// <summary>For an agent token, its scopes; null for a person.</summary>
+    public IReadOnlyList<string>? AgentScopes { get; init; }
 
     public static SignedInPerson From(ClaimsPrincipal principal)
     {
@@ -50,6 +61,7 @@ public sealed record SignedInPerson(
             principal.FindAll(FlockClaimTypes.Warning).Select(c => c.Value).ToList())
         {
             ViaAccessToken = principal.HasClaim(c => c.Type == FlockClaimTypes.AccessToken),
+            AgentScopes = principal.HasClaim(c => c.Type == FlockClaimTypes.Agent) ? [.. principal.FindAll(FlockClaimTypes.Scope).Select(c => c.Value)] : null,
         };
     }
 }
@@ -80,6 +92,14 @@ internal sealed partial class SignInService(
 
     public async Task<UserProfile> RecordSignInAsync(SignedInPerson person, CancellationToken cancellationToken)
     {
+        // An agent isn't a sign-in: it changes nobody's record, and shows whom it acts for and what it may do.
+        if (person.AgentScopes is { } scopes)
+        {
+            var acting = await users.FindAsync(person.Provider, person.Subject, cancellationToken);
+            var of = person.Provider == AccessTokenService.TeamTokenProvider ? [] : acting is { Active: true } ? await teams.TeamsOfAsync(acting.Id, cancellationToken) : [];
+            return new UserProfile(acting?.Id ?? Guid.Empty, person.DisplayName, null, person.Provider, [], person.Warnings, [.. of.Select(t => new TeamRef(t.Id, t.DisplayName))]) { Scopes = scopes };
+        }
+
         var (user, created) = await users.RecordSignInAsync(
             person.Provider, person.Subject, person.Email, person.DisplayName, clock.GetUtcNow(), cancellationToken);
 
