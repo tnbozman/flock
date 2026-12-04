@@ -73,10 +73,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: pack the provider SDK and providers
+      - name: pack the provider SDK, the providers and the CLI
         run: |
           version=${GITHUB_REF_NAME#v}
-          for project in src/Providers/*/*.csproj; do
+          for project in src/Providers/*/*.csproj tools/Flock.Cli/Flock.Cli.csproj; do
             dotnet pack "$project" -c Release -o packages -p:Version="$version" -p:ContinuousIntegrationBuild=true
           done
       - uses: actions/attest-build-provenance@v2

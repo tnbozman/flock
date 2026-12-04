@@ -87,6 +87,38 @@ namespace Flock.Migrations.Postgres.Assurance
                     b.ToTable("facts", "assurance");
                 });
 
+            modelBuilder.Entity("Flock.Modules.Assurance.Data.ExposureRecord", b =>
+                {
+                    b.Property<string>("GroupKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("ChangedAtMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("GroupKey");
+
+                    b.ToTable("exposures", "assurance");
+                });
+
+            modelBuilder.Entity("Flock.Modules.Assurance.Data.FixClockRecord", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(640)
+                        .HasColumnType("character varying(640)");
+
+                    b.Property<long>("SinceMs")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("fix_clocks", "assurance");
+                });
+
             modelBuilder.Entity("Flock.Modules.Assurance.Data.GroupMemberRecord", b =>
                 {
                     b.Property<string>("GroupKey")
@@ -161,6 +193,82 @@ namespace Flock.Migrations.Postgres.Assurance
                     b.HasIndex("ParentKey");
 
                     b.ToTable("groups", "assurance");
+                });
+
+            modelBuilder.Entity("Flock.Modules.Assurance.Data.ReleaseComponentRecord", b =>
+                {
+                    b.Property<Guid>("ReleaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Purl")
+                        .HasMaxLength(640)
+                        .HasColumnType("character varying(640)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("ReleaseId", "Purl");
+
+                    b.ToTable("release_components", "assurance");
+                });
+
+            modelBuilder.Entity("Flock.Modules.Assurance.Data.ReleaseRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Components")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("GroupKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("RecordedAtMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Unidentified")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupKey", "Environment", "RecordedAtMs");
+
+                    b.ToTable("releases", "assurance");
                 });
 
             modelBuilder.Entity("Flock.Modules.Assurance.Data.RiskProfileRecord", b =>

@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
+import { useRoute } from 'vue-router'
+import ApplicationStatusPanel from '../components/ApplicationStatusPanel.vue'
 import GroupForm from '../components/GroupForm.vue'
 import { describeError } from '../api/client'
 import type { Group, GroupInput, TeamSummary } from '../api/types'
@@ -11,7 +13,9 @@ import { criticalities, groupTree } from '../groups'
 import { ago } from '../requests'
 
 const auth = useAuth()
+const route = useRoute()
 const administers = computed(() => auth.permissions.value.includes('flock.administer'))
+const recordsReleases = computed(() => auth.permissions.value.includes('flock.sbom.write'))
 
 const groups = ref<Group[]>([])
 const teams = ref<TeamSummary[]>([])
@@ -67,7 +71,12 @@ async function remove(group: Group) {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // A notification links here with ?app=<key> to open that application.
+  const app = route.query.app
+  if (typeof app === 'string' && groups.value.some((g) => g.key === app)) open.value = app
+})
 </script>
 
 <template>
@@ -131,6 +140,7 @@ onMounted(load)
             </div>
           </div>
           <p v-else class="text-surface-600 dark:text-surface-300">Counts {{ group.allProjects.join(', ') || 'no projects yet' }}.</p>
+          <ApplicationStatusPanel v-if="group.kind === 'application'" :group="group" :can-record="recordsReleases && group.canManage" />
           <p class="text-xs text-surface-500">Last changed by {{ group.updatedBy }} {{ ago(group.updatedAt) }}.</p>
           <div v-if="group.canManage" class="flex gap-2">
             <Button label="Edit" icon="pi pi-pencil" size="small" severity="secondary" data-test="edit-group" @click="edit(group.key)" />

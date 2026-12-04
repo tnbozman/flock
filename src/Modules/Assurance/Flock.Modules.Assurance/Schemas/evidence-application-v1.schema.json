@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tnbozman/flock/blob/main/docs/evidence.md#application-v1",
+  "title": "flock governance evidence: an application's status (v1)",
+  "description": "What GET /api/v1/evidence/applications/{key}/status returns. Computed when asked, not signed. New optional properties, new check ids and new finding states may appear within v1; anything else is v2.",
+  "type": "object",
+  "required": ["schema", "instance", "key", "name", "criticality", "internetFacing", "environments", "source", "evaluatedAt", "summary", "checks", "releases", "findings"],
+  "properties": {
+    "schema": { "const": "flock.evidence.application/v1" },
+    "instance": { "type": "string" },
+    "key": { "type": "string", "description": "The group key: the asset's id in your GRC platform." },
+    "name": { "type": "string" },
+    "criticality": { "enum": ["low", "medium", "high", "critical"] },
+    "internetFacing": { "type": "boolean" },
+    "environments": { "type": "array", "items": { "type": "string" } },
+    "source": { "enum": ["sbom", "lockfile"], "description": "sbom: releases recorded from CI. lockfile: no SBOM yet; judged from the lockfiles flock has seen." },
+    "evaluatedAt": { "type": "string", "format": "date-time" },
+    "summary": {
+      "type": "object",
+      "required": ["passed", "failed", "manual", "overdue", "inWindow", "noFix", "accepted"],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "manual": { "type": "integer", "minimum": 0 },
+        "overdue": { "type": "integer", "minimum": 0 },
+        "inWindow": { "type": "integer", "minimum": 0 },
+        "noFix": { "type": "integer", "minimum": 0 },
+        "accepted": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "outcome", "observation", "counts"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^supplychain(\\.[a-z0-9_]+)+$" },
+          "outcome": { "enum": ["pass", "fail", "manual"] },
+          "observation": { "type": "string" },
+          "counts": { "type": "object", "additionalProperties": { "type": "integer" } }
+        }
+      }
+    },
+    "releases": {
+      "type": "array",
+      "description": "The current and previous release per environment.",
+      "items": {
+        "type": "object",
+        "required": ["environment", "version", "sha256", "components", "recordedAt", "current"],
+        "properties": {
+          "environment": { "type": "string" },
+          "version": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the SBOM as CI sent it." },
+          "components": { "type": "integer", "minimum": 0 },
+          "unidentified": { "type": "integer", "minimum": 0 },
+          "recordedBy": { "type": "string" },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "current": { "type": "boolean" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Each known vulnerability in what the application ships, overdue first.",
+      "items": {
+        "type": "object",
+        "required": ["purl", "advisory", "severity", "state", "environments"],
+        "properties": {
+          "purl": { "type": "string" },
+          "advisory": { "type": "string" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": "string" },
+          "severity": { "enum": ["unknown", "low", "moderate", "high", "critical"] },
+          "knownExploited": { "type": "boolean" },
+          "malicious": { "type": "boolean" },
+          "fixedIn": { "type": ["string", "null"] },
+          "state": { "enum": ["overdue", "in-window", "no-fix", "accepted"] },
+          "fixAvailableSince": { "type": ["string", "null"], "format": "date-time", "description": "When flock first saw the fix listed: the window's start." },
+          "due": { "type": ["string", "null"], "format": "date-time" },
+          "windowHours": { "type": ["integer", "null"] },
+          "acceptedUntil": { "type": ["string", "null"], "format": "date-time" },
+          "environments": { "type": "array", "items": { "type": "string" } },
+          "url": { "type": "string" }
+        }
+      }
+    }
+  }
+}

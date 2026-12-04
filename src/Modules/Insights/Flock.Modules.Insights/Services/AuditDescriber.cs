@@ -41,6 +41,10 @@ public static class AuditDescriber
         GroupChanged e => new(e.ChangedBy, $"{e.ChangedBy} {e.Change} the {e.Kind.ToString().ToLowerInvariant()} {e.Name} ({e.Key})" + (e.Change == "updated" && e.Changes.Count > 0 ? $": {string.Join("; ", e.Changes)}." : ".")),
         RiskProfileApproved e => new(e.ApprovedBy, $"{e.ApprovedBy} approved the review policy in force as the risk profile (sha256 {e.Sha256[..12]})."),
         DaySealed e => new("flock", $"Evidence for {e.Date} was sealed and signed: {e.Passed} checks passed, {e.Failed} failed" + (e.Failed > 0 ? $" ({string.Join(", ", e.FailedChecks)})." : ".")),
+        ReleaseRecorded e => new(e.RecordedBy, $"{e.RecordedBy} recorded release {e.Version} of {e.Key} in {e.Environment}: {Plural(e.Components, "component")}."),
+        ApplicationExposureChanged e => new("flock", $"{e.Name} ({e.Key}) exposure changed: {Plural(e.Overdue, "overdue fix", "overdue fixes")}, {e.Unaccepted} vulnerabilities with no fix or acceptance"
+            + (e.NewlyOverdue.Count > 0 ? $"; newly overdue: {string.Join(", ", e.NewlyOverdue)}" : string.Empty)
+            + (e.Closed > 0 ? $"; {Plural(e.Closed, "finding")} closed." : ".")),
         _ => new("flock", $"{data.GetType().Name} about {data.Subject}."),
     };
 
@@ -55,4 +59,6 @@ public static class AuditDescriber
     };
 
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    private static string Plural(int count, string noun, string nouns) => count == 1 ? $"1 {noun}" : $"{count} {nouns}";
 }

@@ -33,6 +33,27 @@ public static class AssuranceErrors
 
     /// <summary>That day hasn't been sealed: it isn't over yet, or flock has no signing key.</summary>
     public const string DayNotSealed = "assurance.day-not-sealed";
+
+    /// <summary>The group is a portfolio: only applications have releases and SBOMs.</summary>
+    public const string NotAnApplication = "assurance.not-an-application";
+
+    /// <summary>
+    /// An SBOM flock can't use: not CycloneDX JSON 1.4 to 1.6, no component with a package URL, too large, or a
+    /// version or environment missing or not one the application deploys to.
+    /// </summary>
+    public const string SbomInvalid = "assurance.sbom-invalid";
+
+    /// <summary>
+    /// Whoever sent the SBOM may not record releases for this application: a CI job whose repository the
+    /// application doesn't list, or a team lead of another team.
+    /// </summary>
+    public const string SbomForbidden = "assurance.sbom-forbidden";
+
+    /// <summary>The application has no release with that version (flock keeps the current and previous release per environment).</summary>
+    public const string ReleaseNotFound = "assurance.release-not-found";
+
+    /// <summary>The advisory feeds didn't answer, so the application's exposure can't be worked out. No answer is never "nothing found".</summary>
+    public const string AdvisoriesUnavailable = "assurance.advisories-unavailable";
 }
 
 /// <summary>What a group gathers.</summary>
@@ -91,4 +112,47 @@ public sealed record DaySealed(string Date, string Sha256, int Passed, int Faile
     public static string EventType => "flock.assurance.day-sealed.v1";
 
     public string Subject => $"evidence:{Date}";
+}
+
+/// <summary>
+/// A release of an application was recorded from its SBOM: what was built, and where it's deployed. Carries
+/// counts, never the components.
+/// </summary>
+/// <param name="Key">The application.</param>
+/// <param name="Version">The release.</param>
+/// <param name="Environment">Where it's deployed, such as <c>production</c>.</param>
+/// <param name="Components">Components with a package URL.</param>
+/// <param name="RecordedBy">The CI repository or person that sent it.</param>
+public sealed record ReleaseRecorded(string Key, string Version, string Environment, int Components, string RecordedBy) : IIntegrationEvent
+{
+    public static string EventType => "flock.assurance.release-recorded.v1";
+
+    public string Subject => $"group:{Key}";
+}
+
+/// <summary>
+/// An application's exposure changed: a fix went past its patch window, a release took a fix, a component left,
+/// or a check's outcome changed. Raised when it changes, not on every evaluation.
+/// </summary>
+/// <param name="Key">The application.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="OwnerTeamId">The owning team, whose leads are told.</param>
+/// <param name="Overdue">Fixes now past their window.</param>
+/// <param name="Unaccepted">Known vulnerabilities with no fix and no in-date risk acceptance.</param>
+/// <param name="NewlyOverdue">What became overdue since the last change, such as <c>pkg:npm/%40types/node@22.1.0 GHSA-… (fixed in 22.2.0)</c>.</param>
+/// <param name="Closed">Findings that closed since the last change: a fix deployed, or a component gone.</param>
+/// <param name="FailedChecks">The ids of the application checks that fail now.</param>
+public sealed record ApplicationExposureChanged(
+    string Key,
+    string Name,
+    Guid? OwnerTeamId,
+    int Overdue,
+    int Unaccepted,
+    IReadOnlyList<string> NewlyOverdue,
+    int Closed,
+    IReadOnlyList<string> FailedChecks) : IIntegrationEvent
+{
+    public static string EventType => "flock.assurance.application-exposure-changed.v1";
+
+    public string Subject => $"group:{Key}";
 }

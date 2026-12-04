@@ -64,6 +64,15 @@ internal static partial class FlockAuthentication
         var authorization = services.AddAuthorizationBuilder();
         foreach (var (policy, roles) in FlockPolicies.Grants)
         {
+            if (policy == FlockPolicies.SbomWrite)
+            {
+                // A CI workload identity holds no role; its repository claim stands in. Assurance checks the
+                // application lists that repository (or that a team lead leads the owning team).
+                authorization.AddPolicy(policy, p => p.RequireAssertion(c =>
+                    c.User.HasClaim(claim => claim.Type == FlockClaimTypes.Repository) || roles.Any(r => c.User.HasClaim(FlockClaimTypes.Role, r))));
+                continue;
+            }
+
             authorization.AddPolicy(policy, p => p.RequireClaim(FlockClaimTypes.Role, roles));
         }
 
@@ -275,7 +284,15 @@ internal sealed partial class FlockClaimsTransformation(
 
         // Someone provisioning deactivated keeps a valid token until it expires; flock grants them nothing.
         var warnings = identity.Warnings.ToList();
-        if (await users.IsDeactivatedAsync(provider.Name, identity.Subject, CancellationToken.None))
+        if (provider.Kind == IdentityProviderKind.Workload)
+        {
+            // A job, not a person: never a role, only the repository it runs in.
+            if (identity.Repository is { } repository)
+            {
+                flock.AddClaim(new Claim(FlockClaimTypes.Repository, repository));
+            }
+        }
+        else if (await users.IsDeactivatedAsync(provider.Name, identity.Subject, CancellationToken.None))
         {
             warnings.Add(IdentityWarnings.Deprovisioned);
         }

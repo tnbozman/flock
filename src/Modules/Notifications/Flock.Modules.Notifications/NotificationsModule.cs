@@ -42,5 +42,6 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<IIntegrationEventHandler<IntegrityMismatch>>(sp => sp.GetRequiredService<Notifier>());
         services.AddScoped<IIntegrationEventHandler<WatchFailed>>(sp => sp.GetRequiredService<Notifier>());
         services.AddScoped<IIntegrationEventHandler<DaySealed>>(sp => sp.GetRequiredService<Notifier>());
+        services.AddScoped<IIntegrationEventHandler<ApplicationExposureChanged>>(sp => sp.GetRequiredService<Notifier>());
     }
 }

@@ -8,7 +8,7 @@ internal sealed class GetSignInOriginsHandler(IdentityProviderRegistry registry)
 {
     public Task<IReadOnlyList<string>> HandleAsync(GetSignInOrigins request, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> origins = registry.All
+        IReadOnlyList<string> origins = registry.People
             .Select(p => new Uri(p.Issuer).GetLeftPart(UriPartial.Authority))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

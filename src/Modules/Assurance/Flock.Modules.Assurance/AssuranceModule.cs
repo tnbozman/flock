@@ -31,7 +31,10 @@ public sealed class AssuranceModule : IModule
         services.AddScoped<IRiskProfileService, RiskProfileService>();
         services.AddScoped<IEvidenceService, EvidenceService>();
         services.AddSingleton<IEvidenceSigner, EvidenceSigner>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IProductService, ProductService>();
         services.AddHostedService<SealerWorker>();
+        services.AddHostedService<ExposureWorker>();
         services.AddRequestHandler<GetGroupProjects, Result<IReadOnlyList<string>>, GetGroupProjectsHandler>();
         services.AddRequestHandler<FindGroupsOfProject, IReadOnlyList<GroupRef>, FindGroupsOfProjectHandler>();
         EvidenceRecorder.Register(services);

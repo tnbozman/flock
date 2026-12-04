@@ -47,6 +47,7 @@ export type Permission =
   | 'flock.audit'
   | 'flock.manage-secrets'
   | 'flock.evidence'
+  | 'flock.sbom.write'
 
 export type PackageState = 'Unknown' | 'Approved' | 'Quarantined' | 'MissingUpstream' | 'Rejected'
 
@@ -589,4 +590,54 @@ export interface RiskProfile {
   live: { sha256: string; document: unknown }
   approved: { sha256: string; approvedBy: string; approvedAt: string; document: unknown } | null
   matches: boolean
+}
+
+export type FindingState = 'overdue' | 'in-window' | 'no-fix' | 'accepted'
+
+/** A known vulnerability in what an application ships, and where its patch window stands. */
+export interface Finding {
+  purl: string
+  advisory: string
+  aliases: string[]
+  summary: string
+  severity: 'unknown' | 'low' | 'moderate' | 'high' | 'critical'
+  knownExploited: boolean
+  malicious: boolean
+  fixedIn: string | null
+  state: FindingState
+  fixAvailableSince: string | null
+  due: string | null
+  windowHours: number | null
+  acceptedUntil: string | null
+  environments: string[]
+  url: string
+}
+
+/** A release recorded from CI's SBOM. flock keeps the current and previous one per environment. */
+export interface Release {
+  environment: string
+  version: string
+  sha256: string
+  components: number
+  unidentified: number
+  recordedBy: string
+  recordedAt: string
+  current: boolean
+}
+
+/** GET /api/v1/applications/{key}/status (schema flock.evidence.application/v1). */
+export interface ApplicationStatus {
+  schema: string
+  key: string
+  name: string
+  criticality: Criticality
+  internetFacing: boolean
+  environments: string[]
+  /** sbom: releases recorded from CI; lockfile: no SBOM yet, judged from the lockfiles flock has seen. */
+  source: 'sbom' | 'lockfile'
+  evaluatedAt: string
+  summary: { passed: number; failed: number; manual: number; overdue: number; inWindow: number; noFix: number; accepted: number }
+  checks: EvidenceCheck[]
+  releases: Release[]
+  findings: Finding[]
 }

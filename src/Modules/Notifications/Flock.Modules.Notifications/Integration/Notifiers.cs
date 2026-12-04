@@ -25,7 +25,8 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
     IIntegrationEventHandler<TreeRejected>,
     IIntegrationEventHandler<IntegrityMismatch>,
     IIntegrationEventHandler<WatchFailed>,
-    IIntegrationEventHandler<DaySealed>
+    IIntegrationEventHandler<DaySealed>,
+    IIntegrationEventHandler<ApplicationExposureChanged>
 {
     public Task HandleAsync(CloudEvent<PackageVersionsChanged> envelope, CancellationToken cancellationToken) =>
         Safely(envelope.Type, async () =>
@@ -152,6 +153,24 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
                         $"/evidence?date={day.Date}"),
                     [new RoleAudience(FlockRoles.CyberLead)], cancellationToken);
             }
+        });
+
+    public Task HandleAsync(CloudEvent<ApplicationExposureChanged> envelope, CancellationToken cancellationToken) =>
+        Safely(envelope.Type, async () =>
+        {
+            var app = envelope.Data;
+            if (app.NewlyOverdue.Count == 0)
+            {
+                return;
+            }
+
+            var what = app.NewlyOverdue.Count == 1 ? "A fix" : $"{app.NewlyOverdue.Count} fixes";
+            await notifications.RaiseAsync(
+                new NotificationDraft(NotificationKinds.FixOverdue, $"group:{app.Key}:{envelope.Id}", $"{what} in {app.Name} went past the patch window",
+                    $"{string.Join("; ", app.NewlyOverdue.Take(5))}{(app.NewlyOverdue.Count > 5 ? $" and {app.NewlyOverdue.Count - 5} more" : string.Empty)}. Ship a release that takes the fix, or ask a cyber lead to assess the risk.",
+                    $"/groups?app={Uri.EscapeDataString(app.Key)}"),
+                app.OwnerTeamId is { } team ? [new TeamAudience(team), new TeamAudience(team, FlockRoles.TeamLead)] : [new RoleAudience(FlockRoles.TeamLead)],
+                cancellationToken);
         });
 
     private static IEnumerable<Audience> People(IReadOnlyList<Requester> requesters) =>

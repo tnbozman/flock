@@ -15,6 +15,8 @@ and a notification that can't be sent never fails the change that caused it.
 | A request is approved or rejected | The developer who asked |
 | Upstream serves different bytes from an approved version's | Cyber leads |
 | The watch can't read the advisory feeds | Cyber leads, once when it starts failing |
+| A sealed day has failed governance checks | Cyber leads |
+| A fix in what an application ships goes past its patch window (`fix-overdue`) | Everyone in the owning team, and its leads (every team lead when it has no owner) |
 
 A notification to a role reaches everyone who holds it, and each person marks it read for
 themselves. The same notification about the same thing isn't repeated within
@@ -44,7 +46,8 @@ never in the database or the API.
 
 Kinds: `quarantined`, `lost`, `request-waiting`, `request-approved`, `request-rejected`,
 `upstream-changed`, `watch-failing`, `evidence-failed` (a sealed day has a failed check; cyber leads are
-told in flock too), and `evidence-sealed` (a day was sealed: for GRC collectors).
+told in flock too), `fix-overdue` (a fix in what an application ships went past its patch window; the owning team
+is told in flock too), and `evidence-sealed` (a day was sealed: for GRC collectors).
 `evidence-sealed` is opt-in: only webhooks that list it get it, so a chat channel isn't told every night.
 
 ### Signed webhooks

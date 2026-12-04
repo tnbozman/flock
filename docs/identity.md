@@ -152,3 +152,32 @@ Identity__Providers__okta__Audiences__0=api://flock
 Identity__Providers__okta__RoleClaim=groups
 Identity__Providers__okta__RoleMap__flock-reviewers=flock.team-lead
 ```
+
+## CI workload identities
+
+A release pipeline records its SBOM in flock ([evidence.md](evidence.md#recording-releases-from-ci)) with its own
+OIDC token, so no secret is stored in CI. Trust your CI's issuer as a `Workload` provider:
+
+```sh
+# GitHub Actions
+Identity__Providers__github__Kind=Workload
+Identity__Providers__github__Authority=https://token.actions.githubusercontent.com
+Identity__Providers__github__Audiences__0=https://flock.example.com
+
+# GitLab CI (an id_tokens entry with aud: https://flock.example.com)
+Identity__Providers__gitlab__Kind=Workload
+Identity__Providers__gitlab__Authority=https://gitlab.example.com
+Identity__Providers__gitlab__Audiences__0=https://flock.example.com
+Identity__Providers__gitlab__RepositoryClaim=project_path
+Identity__Providers__gitlab__RepositoryPrefix=gitlab.example.com/
+```
+
+flock validates the token like any other (signature, issuer, audience, lifetime) and reads the repository from
+`RepositoryClaim` (`repository` by default), prefixed with `RepositoryPrefix` (`github.com/` by default), so it
+matches the repositories an application lists. A workload identity is never a person: it holds **no role**,
+whatever the token carries, and a `RoleMap` on it stops start-up. It satisfies one policy, `flock.sbom.write`,
+and Assurance lets it record releases only for applications that list its repository. It isn't offered on the
+sign-in page, and SCIM provisioning ignores it.
+
+Use the audience to keep tokens minted for flock from being replayed elsewhere, and GitHub environments with
+protection rules if only some workflows may record production releases.

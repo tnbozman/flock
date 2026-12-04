@@ -420,10 +420,10 @@ internal sealed partial class ScimService(
         var configured = configuration[$"{ScimOptions.Section}:Provider"];
         if (!string.IsNullOrWhiteSpace(configured))
         {
-            return registry.All.FirstOrDefault(p => string.Equals(p.Name, configured, StringComparison.OrdinalIgnoreCase))?.Name;
+            return registry.People.FirstOrDefault(p => string.Equals(p.Name, configured, StringComparison.OrdinalIgnoreCase))?.Name;
         }
 
-        return registry.All.Count == 1 ? registry.All[0].Name : null;
+        return registry.People.Count == 1 ? registry.People[0].Name : null;
     }
 
     private async Task<UserRecord?> FindProvisionedAsync(string id, CancellationToken cancellationToken) =>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>flock</ToolCommandName>
+    <PackageId>Flock.Cli</PackageId>
+    <AssemblyName>flock-cli</AssemblyName>
+    <RootNamespace>Flock.Cli</RootNamespace>
+    <Description>flock's command line: record a release's SBOM in flock from CI (flock sbom push), signed in with the job's workload identity.</Description>
+    <PackageTags>flock;supply-chain;sbom;cyclonedx;grc</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <InternalsVisibleTo Include="Flock.Cli.Tests" />
+  </ItemGroup>
+
+</Project>

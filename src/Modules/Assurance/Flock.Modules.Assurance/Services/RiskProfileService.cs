@@ -73,6 +73,12 @@ internal sealed partial class RiskProfileService(
             {
                 ["graceHours"] = settings.DriftGraceHours,
             },
+            ["patching"] = new JsonObject
+            {
+                ["criticalHours"] = settings.Patching.CriticalHours,
+                ["internetFacingDays"] = settings.Patching.InternetFacingDays,
+                ["otherDays"] = settings.Patching.OtherDays,
+            },
         };
         var canonical = Canonical.Json(document);
         return new PolicyDocument(Canonical.Sha256(canonical), JsonElement.Parse(canonical));

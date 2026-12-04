@@ -14,6 +14,13 @@ public enum IdentityProviderKind
 
     /// <summary>Microsoft Entra ID: app roles in <c>roles</c>, group object ids in <c>groups</c>.</summary>
     Entra,
+
+    /// <summary>
+    /// A CI system's workload identity, such as GitHub Actions or GitLab CI: its tokens name the repository a job
+    /// runs in, never a person. It grants no role; it may only record release SBOMs for applications that list
+    /// that repository. Nobody signs in to the web app with it.
+    /// </summary>
+    Workload,
 }
 
 /// <summary>One identity provider as written in configuration under <c>Identity:Providers:&lt;name&gt;</c>.</summary>
@@ -52,6 +59,12 @@ public sealed class IdentityProviderOptions
     public Dictionary<string, string> RoleMap { get; set; } = [];
 
     public bool RequireHttpsMetadata { get; set; } = true;
+
+    /// <summary>Workload only: the claim naming the repository a job runs in (GitHub: <c>repository</c>; GitLab: <c>project_path</c>).</summary>
+    public string RepositoryClaim { get; set; } = "repository";
+
+    /// <summary>Workload only: put before the claim's value to name the repository as applications list it, such as <c>github.com/</c>.</summary>
+    public string RepositoryPrefix { get; set; } = "github.com/";
 }
 
 /// <summary>A provider after validation, with every derived value filled in.</summary>
@@ -67,7 +80,9 @@ public sealed record IdentityProvider(
     IReadOnlyList<string> Scopes,
     string RoleClaim,
     IReadOnlyDictionary<string, string> RoleMap,
-    bool RequireHttpsMetadata)
+    bool RequireHttpsMetadata,
+    string RepositoryClaim = "repository",
+    string RepositoryPrefix = "github.com/")
 {
     /// <summary>The authentication scheme that validates this provider's tokens.</summary>
     public string Scheme => "flock-" + Name;
@@ -80,7 +95,14 @@ public sealed record IdentityProvider(
                 ? throw new InvalidOperationException($"Identity provider '{name}' needs {setting}.")
                 : value.Trim();
 
-        var clientId = Require(options.ClientId, "ClientId");
+        var workload = options.Kind == IdentityProviderKind.Workload;
+        var clientId = workload ? options.ClientId?.Trim() ?? string.Empty : Require(options.ClientId, "ClientId");
+        if (workload && options.RoleMap.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Identity provider '{name}' is a CI workload identity, which can't be given flock roles: remove its RoleMap.");
+        }
+
         string issuer;
         List<string> validIssuers;
         var audiences = options.Audiences.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
@@ -154,13 +176,16 @@ public sealed record IdentityProvider(
             Scopes: scopes,
             RoleClaim: options.RoleClaim,
             RoleMap: roleMap,
-            RequireHttpsMetadata: options.RequireHttpsMetadata);
+            RequireHttpsMetadata: options.RequireHttpsMetadata,
+            RepositoryClaim: options.RepositoryClaim,
+            RepositoryPrefix: options.RepositoryPrefix ?? string.Empty);
     }
 
     private static string DefaultDisplayName(IdentityProviderKind kind, string name) => kind switch
     {
         IdentityProviderKind.Entra => "Microsoft Entra ID",
         IdentityProviderKind.Keycloak => "Keycloak",
+        IdentityProviderKind.Workload => $"CI ({name})",
         _ => name,
     };
 }
@@ -171,6 +196,9 @@ public sealed class IdentityProviderRegistry(IReadOnlyList<IdentityProvider> pro
     public const string Section = "Identity:Providers";
 
     public IReadOnlyList<IdentityProvider> All { get; } = providers;
+
+    /// <summary>The providers people sign in with: every one but CI workload identities.</summary>
+    public IReadOnlyList<IdentityProvider> People { get; } = [.. providers.Where(p => p.Kind != IdentityProviderKind.Workload)];
 
     public static IdentityProviderRegistry FromConfiguration(IConfiguration configuration)
     {

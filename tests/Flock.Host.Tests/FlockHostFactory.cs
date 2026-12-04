@@ -184,6 +184,9 @@ public sealed class FlockHostFactory : WebApplicationFactory<Program>
         ["Identity:Providers:entra:ClientId"] = TestTokens.EntraClient,
         ["Identity:Providers:entra:RoleMap:Flock.Reviewer"] = "flock.team-lead",
         ["Identity:Providers:entra:RoleMap:" + TestTokens.EntraReviewersGroup] = "flock.team-lead",
+        ["Identity:Providers:github:Kind"] = "Workload",
+        ["Identity:Providers:github:Authority"] = TestTokens.GitHubActionsIssuer,
+        ["Identity:Providers:github:Audiences:0"] = TestTokens.GitHubActionsAudience,
     };
 
     /// <summary>A client that sends <paramref name="token"/> as a bearer token.</summary>

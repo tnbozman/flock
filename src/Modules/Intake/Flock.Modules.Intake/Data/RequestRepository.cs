@@ -32,6 +32,9 @@ public interface IRequestRepository
     /// <summary>How each request that isn't rejected uses a version: its project, team, and the lockfile's direct and development flags.</summary>
     Task<IReadOnlyList<PackageUsage>> ListUsageAsync(string ecosystem, string name, string version, CancellationToken cancellationToken);
 
+    /// <summary>The shipped versions of each project's latest request per ecosystem that wasn't rejected.</summary>
+    Task<IReadOnlyList<ProjectPackage>> ListProjectPackagesAsync(IReadOnlyList<string> projects, CancellationToken cancellationToken);
+
     /// <summary>Saves changes to tracked requests.</summary>
     Task SaveAsync(CancellationToken cancellationToken);
 }
@@ -111,6 +114,33 @@ internal sealed class RequestRepository(IntakeDbContext db) : IRequestRepository
             .Distinct()
             .OrderBy(u => u.Project, StringComparer.Ordinal)
             .ToList();
+
+    public async Task<IReadOnlyList<ProjectPackage>> ListProjectPackagesAsync(IReadOnlyList<string> projects, CancellationToken cancellationToken)
+    {
+        if (projects.Count == 0)
+        {
+            return [];
+        }
+
+        var wanted = projects.Distinct(StringComparer.Ordinal).ToList();
+        var requests = await db.Requests.AsNoTracking()
+            .Where(r => wanted.Contains(r.Project) && r.Status != RequestStatus.Rejected)
+            .Select(r => new { r.Id, r.Project, r.Ecosystem, r.SubmittedAt })
+            .ToListAsync(cancellationToken);
+        var latest = requests
+            .GroupBy(r => (r.Project, r.Ecosystem))
+            .Select(g => g.OrderByDescending(r => r.SubmittedAt).ThenByDescending(r => r.Id).First())
+            .ToDictionary(r => r.Id);
+        var ids = latest.Keys.ToList();
+        var items = await db.Items.AsNoTracking()
+            .Where(i => ids.Contains(i.RequestId) && !i.Development)
+            .Select(i => new { i.RequestId, i.Name, i.Version, i.Direct })
+            .ToListAsync(cancellationToken);
+        return [.. items
+            .Select(i => new ProjectPackage(latest[i.RequestId].Project, latest[i.RequestId].Ecosystem, i.Name, i.Version, i.Direct))
+            .Distinct()
+            .OrderBy(p => p.Project, StringComparer.Ordinal).ThenBy(p => p.Ecosystem, StringComparer.Ordinal).ThenBy(p => p.Name, StringComparer.Ordinal)];
+    }
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
