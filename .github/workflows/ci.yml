@@ -37,7 +37,7 @@ jobs:
         env:
           FLOCK_TEST_POSTGRES: Host=localhost;Port=5432;Database=flock;Username=flock;Password=flock
         run: dotnet test tests/Flock.Host.Tests -c Release --no-build --logger "trx;LogFilePrefix=postgres" --results-directory TestResults
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
@@ -153,14 +153,14 @@ jobs:
         run: npx playwright test
       - name: report (open index.html, or `npx playwright show-report` on the unzipped folder)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: journeys-report
           path: e2e/playwright-report
           retention-days: 14
       - name: traces, screenshots and video of failed journeys
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: journeys-failures
           path: e2e/test-results
