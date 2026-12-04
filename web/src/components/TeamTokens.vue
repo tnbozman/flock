@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
@@ -8,7 +9,7 @@ import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import { describeError } from '../api/client'
 import type { AccessToken, CreatedAccessToken, TeamRef } from '../api/types'
-import { api } from '../auth/useAuth'
+import { api, useAuth } from '../auth/useAuth'
 import { ago } from '../requests'
 
 /** Tokens a team owns, such as one for its CI. They read the flock as the team, not as a person. */
@@ -22,6 +23,9 @@ const days = ref(90)
 const created = ref<CreatedAccessToken | null>(null)
 const busy = ref(false)
 const problem = ref<string | null>(null)
+const agent = ref(false)
+/** A team's agent (such as the flock agent) is set up by its lead; it reads, asks for packages and adds notes, never decides. */
+const lead = computed(() => useAuth().roles.value.includes('flock.team-lead'))
 
 function active(token: AccessToken) {
   return !token.revokedAt && new Date(token.expiresAt) > new Date()
@@ -40,8 +44,16 @@ async function create() {
   busy.value = true
   problem.value = null
   try {
-    created.value = await api.post<CreatedAccessToken>(`/api/v1/teams/${teamId.value}/tokens`, { name: name.value.trim() || 'CI', days: days.value })
+    created.value = agent.value
+      ? await api.post<CreatedAccessToken>(`/api/v1/teams/${teamId.value}/tokens`, {
+          name: name.value.trim() || 'flock agent',
+          days: days.value,
+          agent: true,
+          scopes: ['request', 'note'],
+        })
+      : await api.post<CreatedAccessToken>(`/api/v1/teams/${teamId.value}/tokens`, { name: name.value.trim() || 'CI', days: days.value })
     name.value = ''
+    agent.value = false
     await load()
   } catch (error) {
     problem.value = describeError(error)
@@ -98,6 +110,10 @@ onMounted(load)
       </div>
       <Button type="submit" label="Create team token" icon="pi pi-users" :loading="busy" />
     </form>
+    <div v-if="lead" class="flex items-center gap-2">
+      <Checkbox v-model="agent" input-id="team-token-agent" binary />
+      <label for="team-token-agent" class="text-sm">For the team's agent: it reads, asks for packages and adds notes, and never decides</label>
+    </div>
     <Message v-if="problem" severity="error" :closable="false">{{ problem }}</Message>
     <div v-if="created" class="space-y-2 rounded-xl border border-primary-300 bg-primary-50 p-4 dark:border-primary-700 dark:bg-primary-950" data-test="team-created">
       <p class="font-medium">Copy the token into your CI's secrets now. It won't be shown again.</p>
@@ -113,6 +129,7 @@ onMounted(load)
             <code>{{ token.prefix }}…</code> · made {{ ago(token.createdAt) }} · expires {{ new Date(token.expiresAt).toLocaleDateString() }}
           </span>
         </span>
+        <Tag v-if="token.agent" severity="info" icon="pi pi-sparkles" value="Agent" />
         <Tag :severity="active(token) ? 'success' : 'secondary'" :value="active(token) ? 'Active' : token.revokedAt ? 'Revoked' : 'Expired'" />
         <Button
           v-if="active(token)"

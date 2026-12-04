@@ -33,4 +33,6 @@ export const grantedBy: Record<Permission, string[]> = {
   'flock.evidence': ['flock.cyber-lead', 'flock.admin', 'flock.super-admin', 'flock.evidence-collector'],
   // CI workload identities hold it too, by their repository, without a role.
   'flock.sbom.write': ['flock.team-lead', 'flock.admin', 'flock.super-admin'],
+  // Agent tokens with the note scope hold it too.
+  'flock.note': ['flock.developer', 'flock.team-lead', 'flock.cyber-lead'],
 }

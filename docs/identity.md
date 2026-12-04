@@ -25,7 +25,9 @@ flock has five roles for the jobs people do, plus a reader role for machines:
 Every role can see the flock. Duties stay separate: a super admin or admin doesn't approve
 packages or assess risk unless they also hold `flock.team-lead` or `flock.cyber-lead`. A person
 can hold several roles; they add up. Personal access tokens always act as `flock.reader`, whatever
-their owner holds, so a leaked token can install but never decide.
+their owner holds, so a leaked token can install but never decide. An **agent token** is a personal or team
+token made for an assistant: it carries no role at all, only scopes (`read`, and `request` or `note` if its maker
+holds them), and no decision policy ever accepts it. See [agents.md](agents.md).
 
 What each role allows lives in one place, `FlockPolicies.Grants` in
 `Flock.Modules.Identity.Contracts`, and `GET /api/v1/me` returns the person's `permissions`

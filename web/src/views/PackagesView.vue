@@ -8,6 +8,7 @@ import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import { describeError } from '../api/client'
 import FixPathPanel from '../components/FixPathPanel.vue'
+import NotesPanel from '../components/NotesPanel.vue'
 import type { HistoryEntry, PackageState, PackageVersionView } from '../api/types'
 import { api } from '../auth/useAuth'
 import { packageStates } from '../packageStates'
@@ -21,7 +22,7 @@ const versions = ref<PackageVersionView[]>([])
 const problem = ref<string | null>(null)
 const loading = ref(false)
 
-const opened = ref<{ ecosystem: string; name: string } | null>(null)
+const opened = ref<{ ecosystem: string; name: string; version: string } | null>(null)
 const fixing = ref<string | null>(null)
 
 const purlOf = (v: PackageVersionView) => `pkg:${v.ecosystem}/${v.name}@${v.version}`
@@ -48,7 +49,7 @@ async function search() {
 }
 
 async function open(version: PackageVersionView) {
-  opened.value = { ecosystem: version.ecosystem, name: version.name }
+  opened.value = { ecosystem: version.ecosystem, name: version.name, version: version.version }
   history.value = []
   try {
     history.value = await api.get<HistoryEntry[]>(
@@ -132,6 +133,7 @@ onMounted(search)
             <p class="text-xs text-surface-500">{{ entry.by }} · {{ ago(entry.at) }}</p>
           </li>
         </ol>
+        <NotesPanel :purl="`pkg:${opened.ecosystem}/${opened.name}@${opened.version}`" />
       </aside>
     </div>
   </div>

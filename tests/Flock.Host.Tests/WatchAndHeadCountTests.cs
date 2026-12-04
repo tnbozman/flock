@@ -97,7 +97,8 @@ public sealed class WatchAndHeadCountTests : IAsyncLifetime
         Assert.DoesNotContain("left-pad@1.1.3 is quarantined", await Titles(Lead()));
 
         var inbox = await Json(await Dev().GetAsync(Path("/api/v1/notifications")), HttpStatusCode.OK);
-        Assert.Equal(2, inbox.GetProperty("unread").GetInt32()); // approved by policy, then quarantined
+        Assert.Equal(3, inbox.GetProperty("unread").GetInt32()); // approved by policy, quarantined, then a fix (1.2.0) is in the flock
+        Assert.Contains(await Titles(Dev()), t => t.Contains("1.2.0", StringComparison.Ordinal));
         await Json(await Dev().PostAsJsonAsync(Path("/api/v1/notifications/read"), new { all = true }), HttpStatusCode.OK);
         Assert.Equal(0, (await Json(await Dev().GetAsync(Path("/api/v1/notifications")), HttpStatusCode.OK)).GetProperty("unread").GetInt32());
     }

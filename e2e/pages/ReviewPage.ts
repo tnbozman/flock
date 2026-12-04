@@ -23,6 +23,11 @@ export class ReviewPage {
     return this.page.locator('section[aria-labelledby=decide-heading]').getByTestId('needs-assessment')
   }
 
+  /** Notes on the selected request, from agents (labelled) and people. A note never decides. */
+  get notes() {
+    return this.page.getByTestId('notes').getByTestId('note')
+  }
+
   async goto() {
     await this.page.goto('/review')
     await expect(this.page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()

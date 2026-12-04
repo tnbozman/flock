@@ -33,6 +33,17 @@ to the stack.
 The `load` workflow runs it weekly for 5 minutes at 50 requests a second, and on demand with any
 duration and rate (**Actions → load → Run workflow**). k6's summary is kept as an artifact.
 
+## Agents over MCP
+
+`tests/load/mcp.js` puts the MCP server ([agents.md](agents.md)) under the load of many assistants asking
+`check_package` at once: a stateless `tools/call` to `/mcp` at `RATE` per second (20 by default), checking the
+answer is Approved, with a p95 threshold of 300 ms. It uses the same `seed.sh` scene and token:
+
+```sh
+docker run --rm --network host --env-file load.env -e DURATION=2m -e RATE=20 \
+  -v "$PWD/tests/load:/load" grafana/k6:1.3.0 run /load/mcp.js
+```
+
 ## What it measured
 
 On the sandbox the sprint was built in (one replica, Postgres beside it, the upstream double on the
