@@ -31,9 +31,10 @@ export class GroupsPage {
     await expect(this.row(key)).toBeVisible()
   }
 
-  /** Opens a group's details by clicking its row. */
+  /** Opens a group's details by clicking its row, unless they are open already (as after creating it). */
   async open(key: string) {
-    await this.row(key).getByRole('button').first().click()
+    const toggle = this.row(key).getByRole('button').first()
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
     await expect(this.status(key)).toBeVisible()
   }
 
