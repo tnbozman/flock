@@ -49,7 +49,7 @@ jobs:
           # A failing contract is reported (and fails this job) only once the report is saved.
           test -f out/live.json || exit 1
           exit "$status"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-report
