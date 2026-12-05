@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The flock agent (docs/flock-agent.md). Build from the repository root:
 #   docker build -f agents/Flock.Agent/Dockerfile -t flock-agent .
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY Directory.Build.props .editorconfig ./
 COPY agents/Flock.Agent/ agents/Flock.Agent/
