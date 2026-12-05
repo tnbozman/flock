@@ -17,6 +17,13 @@ public sealed partial record FlockEvent(string Id, string Kind, string Subject, 
     public Guid? RequestId =>
         Kind.StartsWith("request-", StringComparison.Ordinal) && Guid.TryParse(Subject, out var id) ? id : null;
 
+    /// <summary>
+    /// What happened, once: the event id, except for <c>request-waiting</c>, which flock raises twice for a red request
+    /// (once for team leads, once for cyber leads). One look at a request is enough, so both count as one occurrence:
+    /// the queue runs it once and the note's idempotency key is the same.
+    /// </summary>
+    public string Occurrence => Kind == "request-waiting" && RequestId is { } id ? $"{Kind}:{id}" : Id;
+
     /// <summary>The package version it's about: the first package URL in the subject.</summary>
     public string? Purl => Purls.ElementAtOrDefault(0);
 

@@ -70,6 +70,15 @@ public sealed class EventEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_red_request_waiting_for_team_leads_and_cyber_leads_runs_once()
+    {
+        // flock raises request-waiting twice for a red request, with two event ids: one look is enough.
+        var client = _agent.CreateClient();
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync(new Uri("/events", UriKind.Relative), Signed(Waiting("evt-leads"), "evt-leads"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(new Uri("/events", UriKind.Relative), Signed(Waiting("evt-cyber"), "evt-cyber"))).StatusCode);
+    }
+
+    [Fact]
     public async Task A_huge_body_is_refused_before_it_is_read() =>
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await _agent.CreateClient().PostAsync(new Uri("/events", UriKind.Relative), Signed(new string('x', EventEndpoints.MaxBody + 1)))).StatusCode);
 

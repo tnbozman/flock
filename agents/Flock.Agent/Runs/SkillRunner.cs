@@ -184,7 +184,7 @@ public sealed partial class SkillRunner(
                             continue;
                         }
 
-                        drafts.Add(new NoteDraft(new NoteTarget(null, block.Purl), DraftText(block, skill), block.Assessment.AdvisoryIds, $"{flockEvent.Id}:{skill.Name}:{block.Purl}", block.Assessment));
+                        drafts.Add(new NoteDraft(new NoteTarget(null, block.Purl), DraftText(block, skill), block.Assessment.AdvisoryIds, $"{flockEvent.Occurrence}:{skill.Name}:{block.Purl}", block.Assessment));
                     }
                 }
             }
@@ -215,7 +215,7 @@ public sealed partial class SkillRunner(
 
             var body = string.Join("\n\n", new[] { read.Text ?? (own is null ? null : own.Text) }.Concat(lines).Where(p => !string.IsNullOrEmpty(p)));
             var evidence = suspicious is null ? read.Evidence : [.. read.Evidence.Take(NoteWriter.MaxEvidence - 1), "agent:package-text-addresses-ai"];
-            var note = new NoteDraft(target, NoteWriter.Compose(body, suspicious), evidence.Count == 0 && own is not null ? own.Evidence : evidence, $"{flockEvent.Id}:{skill.Name}", own?.Assessment);
+            var note = new NoteDraft(target, NoteWriter.Compose(body, suspicious), evidence.Count == 0 && own is not null ? own.Evidence : evidence, $"{flockEvent.Occurrence}:{skill.Name}", own?.Assessment);
             try
             {
                 await session.AddNoteAsync(note, timeout.Token);

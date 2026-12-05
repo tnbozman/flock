@@ -18,13 +18,14 @@ public sealed class RecordedUpstream : HttpMessageHandler
     public static string Fixture(params string[] path) =>
         Path.Combine([AppContext.BaseDirectory, "fixtures", .. path]);
 
-    /// <summary>The recorded npm registry: left-pad (15 versions, tarballs of 1.2.0 and 1.3.0), @types/node (3 versions) and esbuild (3 versions).</summary>
+    /// <summary>The recorded npm registry: left-pad (15 versions, tarballs of 1.1.3, 1.2.0 and 1.3.0), @types/node (3 versions) and esbuild (3 versions).</summary>
     public static RecordedUpstream Npm() => new RecordedUpstream()
         .Json("/left-pad", Fixture("npm", "left-pad.json"))
         .Json("/@types%2fnode", Fixture("npm", "types-node.json"))
         .Json("/esbuild", Fixture("npm", "esbuild.json"))
         .Bytes("/left-pad/-/left-pad-1.3.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.3.0.tgz")))
-        .Bytes("/left-pad/-/left-pad-1.2.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.2.0.tgz")));
+        .Bytes("/left-pad/-/left-pad-1.2.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.2.0.tgz")))
+        .Bytes("/left-pad/-/left-pad-1.1.3.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.1.3.tgz")));
 
     /// <summary>The recorded Python Package Index: six (4 releases) and requests (3, one yanked), six 1.17.0's wheel, and the sdists of six 1.16.0 and 1.17.0.</summary>
     public static RecordedUpstream PyPI() => new RecordedUpstream()

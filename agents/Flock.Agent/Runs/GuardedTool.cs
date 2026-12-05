@@ -59,7 +59,7 @@ public sealed partial class ToolGuard
         }
     }
 
-    [GeneratedRegex(@"pkg:[a-z]+/[^\s""',@]+@[^\s""',)]+", RegexOptions.None, matchTimeoutMilliseconds: 250)]
+    [GeneratedRegex(@"pkg:[a-z]+/[^\s""',@\\]+@[^\s""',)\\]+", RegexOptions.None, matchTimeoutMilliseconds: 250)]
     private static partial Regex PurlPattern();
 }
 

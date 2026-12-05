@@ -45,7 +45,7 @@ public sealed class SkillRunnerTests : IDisposable
         Assert.Equal(new NoteTarget(Guid.Parse(Webhook.RequestId), null), note.Target);
         Assert.Equal("billing-web asks for pdfmake-lite 2.1.0 from a new publisher.", note.Text);
         Assert.Equal(["new-publisher"], note.Evidence);
-        Assert.Equal("a1b2c3d4e5f60718293a4b5c6d7e8f90:review-summary", note.IdempotencyKey);
+        Assert.Equal($"request-waiting:{Webhook.RequestId}:review-summary", note.IdempotencyKey);
         Assert.Equal(["get_request"], flock.Calls);
         Assert.Contains("Request id: " + Webhook.RequestId, model.Turns[0].User, StringComparison.Ordinal);
         Assert.Contains("# Skill: review-summary", model.Turns[0].Options!.Instructions, StringComparison.Ordinal);

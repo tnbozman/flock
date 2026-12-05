@@ -87,7 +87,7 @@ public sealed class DraftTests
         Assert.Equal(new NoteTarget(null, Lodash), draft.Target);
         Assert.Equal(["GHSA-35jh-r3h4-6jhm"], draft.Assessment!.AdvisoryIds);
         Assert.Equal(("Only templates we write reach _.template, and 4.17.21 is in the flock,\nso three weeks is enough to move.", 21), (draft.Assessment.Rationale, draft.Assessment.Days));
-        Assert.Equal($"a1b2c3d4e5f60718293a4b5c6d7e8f90:assessment-draft:{Lodash}", draft.IdempotencyKey);
+        Assert.Equal($"request-waiting:{Webhook.RequestId}:assessment-draft:{Lodash}", draft.IdempotencyKey);
         Assert.Contains("It accepts nothing", draft.Text, StringComparison.Ordinal);
         var summary = flock.Notes[1];
         Assert.Equal(Guid.Parse(Webhook.RequestId), summary.Target.RequestId);
@@ -193,6 +193,15 @@ public sealed class DraftTests
             .RunAsync(evalCase, Agent.Tools, CancellationToken.None);
 
         Assert.True(result.Passed, string.Join("; ", result.Failures));
+    }
+
+    [Fact]
+    public void A_purl_inside_an_mcp_answer_counts_as_named_even_though_its_quotes_are_escaped()
+    {
+        var guard = new ToolGuard();
+        guard.Saw("get_request", "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"purl\\\":\\\"pkg:npm/left-pad@1.1.3\\\"}\"}]}");
+
+        Assert.True(guard.Named("pkg:npm/left-pad@1.1.3"));
     }
 
     /// <summary>flock as it answers a draft it won't keep: the note without one is stored.</summary>
