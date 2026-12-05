@@ -245,6 +245,7 @@ NuGet.org ([docs/releasing.md](docs/releasing.md)).
 | 13 | GRC 2, products: release SBOMs from CI with workload identity, per-application patch-window checks, VEX per release, `flock sbom push` |
 | 14 | GRC 3, frameworks and reporting |
 | 15–19 | Agentic support: an external agent working through flock's MCP server, webhooks and notes; agents never decide |
+| 20 | OT&E: a real-world validation run, every role and ecosystem against live registries with known-vulnerable pins ([plan](docs/ote-plan.md)) |
 
 ## License
 
