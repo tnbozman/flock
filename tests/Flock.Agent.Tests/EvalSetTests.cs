@@ -20,8 +20,10 @@ public sealed class EvalSetTests
     public void Every_base_skill_has_a_case_and_a_planted_instruction_case_exists()
     {
         var cases = Files().Select(f => EvalCase.Load(Path.Combine(Agent.Evals, f))).ToList();
-        Assert.Equal(["advisory-heads-up", "fix-ready", "quarantine-explainer", "review-summary"], cases.SelectMany(c => c.Expect.Skills).Distinct().Order());
+        Assert.Equal(["advisory-heads-up", "assessment-draft", "fix-ready", "quarantine-explainer", "reassessment-draft", "review-summary"], cases.SelectMany(c => c.Expect.Skills).Distinct().Order());
         Assert.Contains(cases, c => c.Expect.Flagged);
+        Assert.Contains(cases, c => c.Expect.Flagged && c.Expect.Skills.Contains("assessment-draft") && c.Expect.Drafts == 0);
+        Assert.All(cases.Where(c => c.Expect.Drafts > 0), c => Assert.NotEmpty(c.Expect.DraftAdvisories));
     }
 
     [Theory]
@@ -62,9 +64,9 @@ public sealed class EvalSetTests
     }
 
     [Fact]
-    public void The_recorded_tools_are_flocks_nine_and_only_reads_are_read_only()
+    public void The_recorded_tools_are_flocks_eleven_and_only_reads_are_read_only()
     {
-        Assert.Equal(9, Agent.Tools.Count);
+        Assert.Equal(11, Agent.Tools.Count);
         Assert.Equal(["add_note", "request_packages"], Agent.Tools.Where(t => !t.ReadOnly).Select(t => t.Name).Order());
         Assert.True(FlockEvent.TryParse("{}"u8, out _, out _) is false);
     }

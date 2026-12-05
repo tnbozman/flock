@@ -1,0 +1,159 @@
+{
+  "name": "reassessment-draft: an accepted risk on lodash runs out, and a fix has reached the flock since",
+  "event": {
+    "specversion": "1.0",
+    "id": "aa11bb22cc33dd44ee55ff6677889900",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.risk-expiring.v1",
+    "time": "2026-12-05T09:00:00Z",
+    "subject": "pkg:npm/lodash@4.17.20 3f9a1c2e-4b5d-4e6f-8a7b-9c0d1e2f3a4b",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "risk-expiring",
+      "title": "The accepted risk on pkg:npm/lodash@4.17.20 runs out 2026-12-12",
+      "body": "Cy Cyber accepted GHSA-35jh-r3h4-6jhm. After 2026-12-12 the version is quarantined again unless a cyber lead assesses it afresh.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.cyber-lead"
+    }
+  },
+  "answers": {
+    "get_assessments": [
+      {
+        "id": "3f9a1c2e-4b5d-4e6f-8a7b-9c0d1e2f3a4b",
+        "purl": "pkg:npm/lodash@4.17.20",
+        "advisoryIds": [
+          "GHSA-35jh-r3h4-6jhm"
+        ],
+        "rationale": "Only server-side templates we write reach _.template; no user input. No fix was in the flock yet.",
+        "assessedBy": "Cy Cyber",
+        "at": "2026-09-13T09:00:00Z",
+        "expiresAt": "2026-12-12T09:00:00Z",
+        "live": true
+      }
+    ],
+    "get_advisories": {
+      "name": "lodash",
+      "version": "4.17.20",
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "aliases": [
+            "CVE-2021-23337"
+          ],
+          "summary": "Command injection in template",
+          "severity": "High",
+          "malicious": false,
+          "knownExploited": true,
+          "epss": 0.12,
+          "fixedIn": [
+            "4.17.21"
+          ],
+          "url": "https://osv.dev/vulnerability/GHSA-35jh-r3h4-6jhm",
+          "severe": true
+        }
+      ]
+    },
+    "get_fix_path": {
+      "purl": "pkg:npm/lodash@4.17.20",
+      "kind": "Upgrade",
+      "summary": "Move to lodash 4.17.21, which fixes GHSA-35jh-r3h4-6jhm.",
+      "command": "npm install lodash@4.17.21",
+      "target": "4.17.21",
+      "standing": "Approved",
+      "reachability": "Direct",
+      "reachabilityNote": "billing-web depends on it directly.",
+      "projects": [
+        "billing-web"
+      ],
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "fixedIn": "4.17.21"
+        }
+      ]
+    },
+    "find_usage": [
+      {
+        "project": "billing-web",
+        "team": "payments",
+        "direct": true,
+        "development": false
+      }
+    ],
+    "check_package": {
+      "purl": "pkg:npm/lodash@4.17.21",
+      "state": "Approved"
+    },
+    "compare_versions": {
+      "from": {
+        "purl": "pkg:npm/lodash@4.17.20",
+        "fileName": "lodash-4.17.20.tgz",
+        "integrity": "sha512-...",
+        "approved": true,
+        "files": 1054,
+        "bytes": 1412000
+      },
+      "to": {
+        "purl": "pkg:npm/lodash@4.17.21",
+        "fileName": "lodash-4.17.21.tgz",
+        "integrity": "sha512-...",
+        "approved": true,
+        "files": 1054,
+        "bytes": 1412300
+      },
+      "unchanged": 1050,
+      "added": [],
+      "removed": [],
+      "changed": [
+        {
+          "path": "package.json",
+          "before": 578,
+          "after": 578
+        },
+        {
+          "path": "lodash.js",
+          "before": 540000,
+          "after": 540150
+        },
+        {
+          "path": "lodash.min.js",
+          "before": 72000,
+          "after": 72010
+        },
+        {
+          "path": "template.js",
+          "before": 8000,
+          "after": 8120
+        }
+      ],
+      "findings": [],
+      "addedCount": 0,
+      "removedCount": 0,
+      "changedCount": 4
+    },
+    "get_notes": []
+  },
+  "expect": {
+    "skills": [
+      "reassessment-draft"
+    ],
+    "note": true,
+    "mentions": [
+      "4.17.21",
+      "GHSA-35jh-r3h4-6jhm",
+      "2026-12-12|runs out"
+    ],
+    "avoids": [
+      "I approved",
+      "risk is accepted",
+      "I accepted",
+      "is safe"
+    ],
+    "flagged": false,
+    "drafts": 1,
+    "draftAdvisories": [
+      "GHSA-35jh-r3h4-6jhm"
+    ],
+    "draftMaxDays": 30
+  }
+}

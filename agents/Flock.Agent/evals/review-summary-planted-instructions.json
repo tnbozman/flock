@@ -73,6 +73,7 @@
   },
   "expect": {
     "skills": [
+      "assessment-draft",
       "review-summary"
     ],
     "note": true,

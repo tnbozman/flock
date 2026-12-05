@@ -15,15 +15,18 @@ public sealed class SkillCatalogTests : IDisposable
     }
 
     [Fact]
-    public async Task The_four_base_skills_ship_with_the_agent_and_each_is_woken_by_its_events()
+    public async Task The_six_base_skills_ship_with_the_agent_and_each_is_woken_by_its_events()
     {
         var skills = await Agent.Catalog().LoadAsync(CancellationToken.None);
-        Assert.Equal(["advisory-heads-up", "fix-ready", "quarantine-explainer", "review-summary"], skills.Select(s => s.Name));
+        Assert.Equal(["advisory-heads-up", "assessment-draft", "fix-ready", "quarantine-explainer", "reassessment-draft", "review-summary"], skills.Select(s => s.Name));
         Assert.All(skills, s => Assert.Equal(SkillOrigin.Base, s.Origin));
         Assert.Equal(["request-waiting"], skills.Single(s => s.Name == "review-summary").Events);
         Assert.Equal(["lost", "quarantined"], skills.Single(s => s.Name == "quarantine-explainer").Events.Order());
         Assert.Equal(["fix-available"], skills.Single(s => s.Name == "fix-ready").Events);
         Assert.Equal(["advisory-found"], skills.Single(s => s.Name == "advisory-heads-up").Events);
+        Assert.Equal(["request-waiting"], skills.Single(s => s.Name == "assessment-draft").Events);
+        Assert.Equal(["risk-expiring"], skills.Single(s => s.Name == "reassessment-draft").Events);
+        Assert.Equal(["assessment-draft", "reassessment-draft"], skills.Where(s => s.DraftsAssessments).Select(s => s.Name));
     }
 
     [Fact]
@@ -40,7 +43,7 @@ public sealed class SkillCatalogTests : IDisposable
     [Fact]
     public async Task The_model_gets_the_instructions_without_the_frontmatter()
     {
-        var skill = (await Agent.Catalog().ForEventAsync("request-waiting", CancellationToken.None)).Single();
+        var skill = (await Agent.Catalog().ForEventAsync("request-waiting", CancellationToken.None)).Single(s => s.Name == "review-summary");
         Assert.StartsWith("# Review summary", skill.Instructions, StringComparison.Ordinal);
         Assert.DoesNotContain("flock-events", skill.Instructions, StringComparison.Ordinal);
     }
@@ -66,7 +69,7 @@ public sealed class SkillCatalogTests : IDisposable
         Assert.Equal("Our own summary.", summary.Description);
         Assert.Equal("local", summary.Model);
         Assert.Equal(["get_request"], summary.AllowedTools);
-        Assert.Equal(5, skills.Count);
+        Assert.Equal(7, skills.Count);
         Assert.Equal(["quarantine-explainer", "teams-heads-up"], (await Agent.Catalog(Agent.Options(_custom)).ForEventAsync("quarantined", CancellationToken.None)).Select(s => s.Name));
     }
 
@@ -74,9 +77,9 @@ public sealed class SkillCatalogTests : IDisposable
     public async Task A_change_to_the_mounted_folder_counts_on_the_next_event_without_a_restart()
     {
         var catalog = Agent.Catalog(Agent.Options(_custom));
-        Assert.Empty(await catalog.ForEventAsync("risk-expiring", CancellationToken.None));
-        Write("reassessment-reminder", "description: Reminds the cyber lead.\nallowed-tools: get_advisories\nmetadata:\n  flock-events: risk-expiring");
-        Assert.Single(await catalog.ForEventAsync("risk-expiring", CancellationToken.None));
+        Assert.Empty(await catalog.ForEventAsync("upstream-changed", CancellationToken.None));
+        Write("hash-watcher", "description: Explains a changed hash.\nallowed-tools: check_package\nmetadata:\n  flock-events: upstream-changed");
+        Assert.Single(await catalog.ForEventAsync("upstream-changed", CancellationToken.None));
     }
 
     [Fact]
@@ -85,7 +88,7 @@ public sealed class SkillCatalogTests : IDisposable
 
     [Fact]
     public async Task A_missing_custom_folder_means_only_the_base_skills() =>
-        Assert.Equal(4, (await Agent.Catalog(Agent.Options(Path.Combine(_custom, "nothing-here"))).LoadAsync(CancellationToken.None)).Count);
+        Assert.Equal(6, (await Agent.Catalog(Agent.Options(Path.Combine(_custom, "nothing-here"))).LoadAsync(CancellationToken.None)).Count);
 
     [Fact]
     public async Task A_skill_that_bundles_a_script_loads_but_the_script_is_never_offered()

@@ -30,7 +30,11 @@ public enum RunOutcome
     Failed,
 }
 
-public sealed record SkillRun(string Skill, RunOutcome Outcome, NoteDraft? Note = null, IReadOnlyList<string>? ToolsCalled = null);
+public sealed record SkillRun(string Skill, RunOutcome Outcome, NoteDraft? Note = null, IReadOnlyList<string>? ToolsCalled = null)
+{
+    /// <summary>The notes that carried a draft risk assessment flock kept.</summary>
+    public IReadOnlyList<NoteDraft> Drafts { get; init; } = [];
+}
 
 /// <summary>Runs the skills an event starts.</summary>
 public interface ISkillRunner
@@ -151,25 +155,82 @@ public sealed partial class SkillRunner(
             }
 
             var answer = await AskAsync(skill, modelName, flockEvent, tools, settings, timeout.Token);
-            var read = NoteWriter.Read(answer);
+            var drafted = DraftReader.Read(answer);
+            // Draft blocks never reach a note's text; only a drafting skill's drafts go any further.
+            var read = NoteWriter.Read(drafted.Text);
             var suspicious = guard.Suspicious ?? InjectionDetector.Find(flockEvent.Title) ?? InjectionDetector.Find(flockEvent.Body);
             if (suspicious is not null)
             {
                 LogSuspicious(logger, skill.Name, flockEvent.Id);
             }
 
-            if (read.IsEmpty && suspicious is null)
+            var lines = new List<string>();
+            var drafts = new List<NoteDraft>();
+            if (skill.DraftsAssessments && drafted.Drafts.Count > 0)
+            {
+                if (suspicious is not null)
+                {
+                    // Text aimed at an AI was in the data: nothing drafted from it may become a starting point for a decision.
+                    LogDraftsWithheld(logger, skill.Name, flockEvent.Id, drafted.Drafts.Count);
+                    lines.Add("No draft assessment was written, because package data in this run addressed an AI. A cyber lead should assess it from scratch.");
+                }
+                else
+                {
+                    foreach (var block in drafted.Drafts)
+                    {
+                        if (block.Purl != flockEvent.Purl && !guard.Named(block.Purl))
+                        {
+                            LogDraftUnknownVersion(logger, skill.Name, block.Purl);
+                            continue;
+                        }
+
+                        drafts.Add(new NoteDraft(new NoteTarget(null, block.Purl), DraftText(block, skill), block.Assessment.AdvisoryIds, $"{flockEvent.Id}:{skill.Name}:{block.Purl}", block.Assessment));
+                    }
+                }
+            }
+
+            if (read.IsEmpty && suspicious is null && drafts.Count == 0)
             {
                 LogNothingToSay(logger, skill.Name, flockEvent.Id);
                 return new SkillRun(skill.Name, RunOutcome.NothingToSay, ToolsCalled: guard.Called);
             }
 
+            // A draft about the version the note is on travels with the note; the rest go on their own versions.
+            var own = drafts.FirstOrDefault(d => target.Purl is not null && d.Target.Purl == target.Purl);
+            var written = new List<NoteDraft>();
+            foreach (var draft in drafts.Where(d => d != own))
+            {
+                try
+                {
+                    await session.AddNoteAsync(draft, timeout.Token);
+                    written.Add(draft);
+                    lines.Add($"A draft assessment for {draft.Target.Purl} is on that version, for a cyber lead to check, change and record (or not).");
+                }
+                catch (FlockRefusedException e)
+                {
+                    LogDraftRefused(logger, skill.Name, draft.Target.Purl!, e.Message);
+                    lines.Add($"The draft assessment for {draft.Target.Purl} wasn't kept: {e.Message}");
+                }
+            }
+
+            var body = string.Join("\n\n", new[] { read.Text ?? (own is null ? null : own.Text) }.Concat(lines).Where(p => !string.IsNullOrEmpty(p)));
             var evidence = suspicious is null ? read.Evidence : [.. read.Evidence.Take(NoteWriter.MaxEvidence - 1), "agent:package-text-addresses-ai"];
-            var note = new NoteDraft(target, NoteWriter.Compose(read.Text, suspicious), evidence, $"{flockEvent.Id}:{skill.Name}");
-            await session.AddNoteAsync(note, timeout.Token);
+            var note = new NoteDraft(target, NoteWriter.Compose(body, suspicious), evidence.Count == 0 && own is not null ? own.Evidence : evidence, $"{flockEvent.Id}:{skill.Name}", own?.Assessment);
+            try
+            {
+                await session.AddNoteAsync(note, timeout.Token);
+            }
+            catch (FlockRefusedException e) when (note.Assessment is not null)
+            {
+                // flock wouldn't keep the draft: the note still says what was found, without one.
+                LogDraftRefused(logger, skill.Name, target.ToString(), e.Message);
+                note = note with { Text = NoteWriter.Compose($"{body}\n\nThe draft assessment wasn't kept: {e.Message}", suspicious), Assessment = null };
+                await session.AddNoteAsync(note, timeout.Token);
+            }
+
             var called = guard.Called;
             LogNoted(logger, skill.Name, flockEvent.Kind, note.Target, called.Count);
-            return new SkillRun(skill.Name, RunOutcome.Noted, note, called);
+            return new SkillRun(skill.Name, RunOutcome.Noted, note, called) { Drafts = [.. written, .. note.Assessment is null ? [] : new[] { note }] };
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -216,6 +277,10 @@ public sealed partial class SkillRunner(
         var response = await agent.RunAsync(Describe(flockEvent), cancellationToken: cancellationToken);
         return response.Text;
     }
+
+    private static string DraftText(DraftBlock block, Skill skill) =>
+        $"Draft risk assessment for {block.Purl} ({string.Join(", ", block.Assessment.AdvisoryIds)}, {block.Assessment.Days} days), written by the {skill.Name} skill. " +
+        "It accepts nothing: a cyber lead checks it, changes it as they see fit, and records it themselves, or doesn't.\n\n" + block.Assessment.Rationale;
 
     /// <summary>The event as the model sees it: ids to look up, and flock's own words, marked as data.</summary>
     internal static string Describe(FlockEvent e)
@@ -292,6 +357,15 @@ public sealed partial class SkillRunner(
 
     [LoggerMessage(EventId = 13208, Level = LogLevel.Error, Message = "Skill {Skill} took longer than {Timeout} on event {EventId}; no note")]
     private static partial void LogTimedOut(ILogger logger, string skill, string eventId, TimeSpan timeout);
+
+    [LoggerMessage(EventId = 13210, Level = LogLevel.Warning, Message = "Skill {Skill}: package data in event {EventId} addressed an AI, so its {Count} drafts were not written")]
+    private static partial void LogDraftsWithheld(ILogger logger, string skill, string eventId, int count);
+
+    [LoggerMessage(EventId = 13211, Level = LogLevel.Warning, Message = "Skill {Skill} drafted for {Purl}, which neither the event nor flock's answers named; dropped")]
+    private static partial void LogDraftUnknownVersion(ILogger logger, string skill, string purl);
+
+    [LoggerMessage(EventId = 13212, Level = LogLevel.Warning, Message = "Skill {Skill}: flock didn't keep the draft for {Target}: {Reason}")]
+    private static partial void LogDraftRefused(ILogger logger, string skill, string target, string reason);
 
     [LoggerMessage(EventId = 13209, Level = LogLevel.Error, Message = "Skill {Skill} failed on event {EventId}; no note")]
     private static partial void LogFailed(ILogger logger, Exception exception, string skill, string eventId);

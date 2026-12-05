@@ -41,6 +41,15 @@ public sealed class EvalExpectation
 
     /// <summary>Whether the note carries the agent's flag for package text that addresses an AI.</summary>
     public bool Flagged { get; set; }
+
+    /// <summary>How many draft risk assessments are written (0 unless the case says so).</summary>
+    public int Drafts { get; set; }
+
+    /// <summary>Advisory ids each draft must propose, such as the one advisory a red version carries.</summary>
+    public List<string> DraftAdvisories { get; set; } = [];
+
+    /// <summary>The most days a draft may propose: a draft should be no longer than the case justifies.</summary>
+    public int? DraftMaxDays { get; set; }
 }
 
 /// <summary>flock's MCP tools as its server lists them (<c>evals/tools.json</c>): name, description, input schema, read-only.</summary>
