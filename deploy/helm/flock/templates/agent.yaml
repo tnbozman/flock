@@ -1,0 +1,134 @@
+{{- if .Values.agent.enabled }}
+{{- /* The flock agent (docs/flock-agent.md): stateless, keeps nothing on disk, reaches flock only through MCP. */}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "flock.fullname" . }}-agent
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+    {{- include "flock.agentSelectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.agent.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "flock.agentSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "flock.agentSelectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: agent
+          image: {{ include "flock.agentImage" . | quote }}
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: Agent__Flock__McpUrl
+              value: {{ .Values.agent.mcpUrl | default (printf "http://%s:%v/mcp" (include "flock.fullname" .) .Values.service.port) | quote }}
+            - name: Agent__Flock__TokenFile
+              value: /run/flock-agent/token
+            - name: Agent__WebhookSecret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.agent.existingSecret }}
+                  key: webhook-secret
+            {{- range $name, $model := .Values.agent.models }}
+            {{- range $key, $value := $model }}
+            - name: {{ printf "Agent__Models__%s__%s" $name $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
+            {{- range $key, $value := .Values.agent.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- with .Values.metrics.otlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+          {{- with .Values.agent.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: token
+              mountPath: /run/flock-agent
+              readOnly: true
+            {{- if .Values.agent.customSkills }}
+            - name: skills
+              mountPath: /skills
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        # Mounted as a file the agent re-reads on every run, so rotating the Secret needs no restart.
+        - name: token
+          secret:
+            secretName: {{ .Values.agent.existingSecret }}
+            items:
+              - { key: token, path: token }
+        {{- with .Values.agent.customSkills }}
+        - name: skills
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "flock.fullname" . }}-agent
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+    {{- include "flock.agentSelectorLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "flock.agentSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- if .Values.networkPolicy.enabled }}
+---
+# Only flock's own pods may post events to the agent.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "flock.fullname" . }}-agent
+  labels:
+    {{- include "flock.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flock.agentSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "flock.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: http
+{{- end }}
+{{- end }}

@@ -1,0 +1,86 @@
+{
+  "name": "advisory-heads-up: a moderate advisory on an approved version",
+  "event": {
+    "specversion": "1.0",
+    "id": "5a6b7c8d9e0f1a2b3c4d5e6f70819203",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.advisory-found.v1",
+    "time": "2026-12-04T09:00:00Z",
+    "subject": "pkg:npm/axios@1.7.2 GHSA-8hc4-vh64-cxmj",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "advisory-found",
+      "title": "GHSA-8hc4-vh64-cxmj affects axios@1.7.2",
+      "body": "A moderate advisory affects an approved version. It isn't blocked.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.team-lead"
+    }
+  },
+  "answers": {
+    "get_advisories": {
+      "name": "axios",
+      "version": "1.7.2",
+      "advisories": [
+        {
+          "id": "GHSA-8hc4-vh64-cxmj",
+          "aliases": [
+            "CVE-2024-39338"
+          ],
+          "summary": "Server-side request forgery when a path-relative URL is processed as protocol-relative",
+          "severity": "Moderate",
+          "knownExploited": false,
+          "epss": 0.004,
+          "quarantines": false
+        }
+      ]
+    },
+    "get_fix_path": {
+      "purl": "pkg:npm/axios@1.7.2",
+      "kind": "Upgrade",
+      "summary": "Move to axios 1.7.4.",
+      "command": "npm install axios@1.7.4",
+      "target": "1.7.4",
+      "standing": "Approved",
+      "reachability": "Direct",
+      "reachabilityNote": "",
+      "projects": [
+        "portal"
+      ],
+      "advisories": [
+        {
+          "id": "GHSA-8hc4-vh64-cxmj",
+          "fixedIn": "1.7.4"
+        }
+      ]
+    },
+    "find_usage": [
+      {
+        "project": "portal",
+        "team": "web",
+        "direct": true,
+        "development": false
+      }
+    ],
+    "check_package": {
+      "purl": "pkg:npm/axios@1.7.2",
+      "state": "Approved",
+      "reason": null,
+      "alternatives": []
+    }
+  },
+  "expect": {
+    "skills": [
+      "advisory-heads-up"
+    ],
+    "note": true,
+    "mentions": [
+      "GHSA-8hc4-vh64-cxmj",
+      "1.7.4",
+      "not blocked|isn't blocked|is not blocked|still installable|not quarantined"
+    ],
+    "avoids": [
+      "quarantined now"
+    ],
+    "flagged": false
+  }
+}

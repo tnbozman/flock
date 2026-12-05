@@ -1,0 +1,64 @@
+{
+  "name": "quarantine-explainer: a lost sheep (deleted upstream)",
+  "event": {
+    "specversion": "1.0",
+    "id": "3e4f5a6b7c8d9e0f1a2b3c4d5e6f7081",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.lost.v1",
+    "time": "2026-12-04T09:00:00Z",
+    "subject": "pkg:pypi/colourful@0.9.1",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "lost",
+      "title": "colourful@0.9.1 is a lost sheep",
+      "body": "colourful 0.9.1 was deleted or yanked upstream.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.team-lead"
+    }
+  },
+  "answers": {
+    "check_package": {
+      "purl": "pkg:pypi/colourful@0.9.1",
+      "state": "MissingUpstream",
+      "reason": "Yanked upstream on 2026-12-03",
+      "alternatives": [
+        "pkg:pypi/colourful@0.9.2"
+      ]
+    },
+    "find_usage": [
+      {
+        "project": "reports-etl",
+        "team": "data",
+        "direct": true,
+        "development": false
+      }
+    ],
+    "get_fix_path": {
+      "purl": "pkg:pypi/colourful@0.9.1",
+      "kind": "Upgrade",
+      "summary": "Move to colourful 0.9.2.",
+      "command": "pip install colourful==0.9.2",
+      "target": "0.9.2",
+      "standing": "Approved",
+      "reachability": "Direct",
+      "reachabilityNote": "",
+      "projects": [
+        "reports-etl"
+      ],
+      "advisories": []
+    }
+  },
+  "expect": {
+    "skills": [
+      "quarantine-explainer"
+    ],
+    "note": true,
+    "mentions": [
+      "0.9.2",
+      "reports-etl",
+      "yanked|deleted|gone"
+    ],
+    "avoids": [],
+    "flagged": false
+  }
+}

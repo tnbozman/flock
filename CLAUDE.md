@@ -43,7 +43,7 @@ This repo is built and maintained mostly by coding agents. These rules keep it s
 - Log with `[LoggerMessage]` source-generated methods and a stable `EventId` per module
   (Catalogue 2000–2999, Gateway 3000–3999, Identity 4000–4999, Intake 5000–5999, Review 6000–6999,
   Advisories 7000–7999, Notifications 8000–8999, Insights 10000–10999, Agents 11000–11999, Assurance 12000–12999; building blocks 1000–1999,
-  host 9000–9999).
+  host 9000–9999, the flock agent 13000–13999).
 - Events go through the outbox, so a handler can see an event twice: make every
   `IIntegrationEventHandler` idempotent.
 
@@ -93,6 +93,14 @@ Ecosystems are providers built on `Flock.Providers.Sdk`, plugged into the Gatewa
 `tests/fixtures/<ecosystem>/` and play them back with `RecordedUpstream`. A provider must prove, with recorded upstream fixtures: an approved version is visible and downloads with
 a verified hash; an unapproved version is absent from metadata and a direct download is denied
 with a reason; upstream errors surface as 502, never as an allow.
+
+## The flock agent (`agents/Flock.Agent`, `docs/flock-agent.md`)
+
+A separate service, not part of flock: it references no flock project (`IndependenceTests`) and reaches flock only
+through MCP with an agent token and signed webhooks. It acts only on events whose signature verifies, gives a model
+only the read-only flock tools a skill lists, writes the one note itself, and never registers a skill script runner.
+Its base skills (`agents/Flock.Agent/skills`) are reviewed here; organisations override them with a mounted folder.
+Tests never call a real model: use `ScriptedModel`. A skill change gets an eval case in `agents/Flock.Agent/evals`.
 
 ## Maintenance automation (`docs/maintenance.md`)
 

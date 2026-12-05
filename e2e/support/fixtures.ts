@@ -150,9 +150,9 @@ export class Seed {
   }
 
   /** A developer's request for these versions, waiting for review. */
-  async pendingRequest(project: string, versions: Published[], by: Person = people.developer): Promise<RequestDetail> {
+  async pendingRequest(project: string, versions: Published[], by: Person = people.developer, justification = `Journey test: ${project} needs these.`): Promise<RequestDetail> {
     const api = await this.api(by)
-    return api.submit(project, lockfile(project, versions), `Journey test: ${project} needs these.`)
+    return api.submit(project, lockfile(project, versions), justification)
   }
 
   /** A developer's request for these versions, turned away by a team lead. */

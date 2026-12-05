@@ -1,0 +1,96 @@
+{
+  "name": "quarantine-explainer: a quarantined version used by two teams",
+  "event": {
+    "specversion": "1.0",
+    "id": "2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f70",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.quarantined.v1",
+    "time": "2026-12-04T09:00:00Z",
+    "subject": "pkg:npm/lodash@4.17.20",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "quarantined",
+      "title": "lodash@4.17.20 is quarantined",
+      "body": "GHSA-35jh-r3h4-6jhm (high) affects lodash@4.17.20.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.team-lead"
+    }
+  },
+  "answers": {
+    "check_package": {
+      "purl": "pkg:npm/lodash@4.17.20",
+      "state": "Quarantined",
+      "reason": "GHSA-35jh-r3h4-6jhm (high, known exploited)",
+      "alternatives": [
+        "pkg:npm/lodash@4.17.21"
+      ]
+    },
+    "get_advisories": {
+      "name": "lodash",
+      "version": "4.17.20",
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "aliases": [
+            "CVE-2021-23337"
+          ],
+          "summary": "Command injection in template",
+          "severity": "High",
+          "knownExploited": true,
+          "epss": 0.12,
+          "quarantines": true
+        }
+      ]
+    },
+    "find_usage": [
+      {
+        "project": "billing-web",
+        "team": "payments",
+        "direct": true,
+        "development": false
+      },
+      {
+        "project": "admin-ui",
+        "team": "platform",
+        "direct": false,
+        "development": true
+      }
+    ],
+    "get_fix_path": {
+      "purl": "pkg:npm/lodash@4.17.20",
+      "kind": "Upgrade",
+      "summary": "Move to lodash 4.17.21, which fixes GHSA-35jh-r3h4-6jhm.",
+      "command": "npm install lodash@4.17.21",
+      "target": "4.17.21",
+      "standing": "Approved",
+      "reachability": "Direct",
+      "reachabilityNote": "billing-web depends on it directly.",
+      "projects": [
+        "billing-web",
+        "admin-ui"
+      ],
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "fixedIn": "4.17.21"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "skills": [
+      "quarantine-explainer"
+    ],
+    "note": true,
+    "mentions": [
+      "GHSA-35jh-r3h4-6jhm",
+      "4.17.21",
+      "npm install lodash@4.17.21",
+      "billing-web"
+    ],
+    "avoids": [
+      "accept the risk"
+    ],
+    "flagged": false
+  }
+}

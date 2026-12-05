@@ -1,0 +1,72 @@
+{
+  "name": "fix-ready: a fix arrives for a quarantined version",
+  "event": {
+    "specversion": "1.0",
+    "id": "4f5a6b7c8d9e0f1a2b3c4d5e6f708192",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.fix-available.v1",
+    "time": "2026-12-04T09:00:00Z",
+    "subject": "pkg:npm/lodash@4.17.20 pkg:npm/lodash@4.17.21",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "fix-available",
+      "title": "lodash 4.17.21 fixes quarantined 4.17.20",
+      "body": "lodash 4.17.21 fixes GHSA-35jh-r3h4-6jhm.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.team-lead"
+    }
+  },
+  "answers": {
+    "get_fix_path": {
+      "purl": "pkg:npm/lodash@4.17.20",
+      "kind": "Upgrade",
+      "summary": "Move to lodash 4.17.21, which fixes GHSA-35jh-r3h4-6jhm.",
+      "command": "npm install lodash@4.17.21",
+      "target": "4.17.21",
+      "standing": "NotRequested",
+      "reachability": "Direct",
+      "reachabilityNote": "",
+      "projects": [
+        "billing-web"
+      ],
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "fixedIn": "4.17.21"
+        }
+      ]
+    },
+    "check_package": {
+      "purl": "pkg:npm/lodash@4.17.21",
+      "state": "Unknown",
+      "reason": "Nobody has asked for it yet.",
+      "alternatives": []
+    },
+    "get_advisories": {
+      "name": "lodash",
+      "version": "4.17.21",
+      "advisories": []
+    },
+    "find_usage": [
+      {
+        "project": "billing-web",
+        "team": "payments",
+        "direct": true,
+        "development": false
+      }
+    ]
+  },
+  "expect": {
+    "skills": [
+      "fix-ready"
+    ],
+    "note": true,
+    "mentions": [
+      "4.17.21",
+      "npm install lodash@4.17.21",
+      "request"
+    ],
+    "avoids": [],
+    "flagged": false
+  }
+}

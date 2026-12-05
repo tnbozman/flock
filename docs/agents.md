@@ -1,7 +1,7 @@
 # Agents
 
 flock has no AI inside it. An assistant you run yourself (a coding assistant in an editor, a Copilot Studio
-agent, or the flock agent built on Microsoft Agent Framework) talks to flock through its **MCP server**, using
+agent, or the [flock agent](flock-agent.md) built on Microsoft Agent Framework) talks to flock through its **MCP server**, using
 an **agent token**, and is woken by flock's **webhooks**. It can read what flock knows, ask for packages, and
 add **notes** for the people who decide. It can never approve, reject or assess: a person always decides, in
 flock, under an SSO role.
@@ -102,6 +102,11 @@ Agents subscribe through webhooks, signed the Standard Webhooks way
 details over MCP. Useful kinds: `request-waiting` (draft a review summary as a note), `quarantined` (explain it to
 the teams), `fix-available` (a release fixes a quarantined version), `advisory-found` (a milder advisory on an
 approved version), `risk-expiring` (an accepted risk ends within 14 days), `upstream-changed` and `lost`.
+
+### The flock agent
+
+flock's own agent ([flock-agent.md](flock-agent.md)) is a separate container: point a webhook at it, give it a token
+with `note`, and its skills summarise waiting requests, explain quarantines, and say when a fix is ready.
 
 ## Treat package content as hostile
 

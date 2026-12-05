@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/agents/">
+    <Project Path="agents/Flock.Agent/Flock.Agent.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Flock.Host/Flock.Host.csproj" />
   </Folder>
@@ -59,6 +62,7 @@
     <Project Path="src/Providers/Flock.Providers.Sdk/Flock.Providers.Sdk.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Flock.Agent.Tests/Flock.Agent.Tests.csproj" />
     <Project Path="tests/Flock.ArchitectureTests/Flock.ArchitectureTests.csproj" />
     <Project Path="tests/Flock.BuildingBlocks.Tests/Flock.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Flock.Cli.Tests/Flock.Cli.Tests.csproj" />

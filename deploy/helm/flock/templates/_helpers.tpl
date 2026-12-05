@@ -88,3 +88,17 @@ app.kubernetes.io/component: trivy
   value: {{ $value | quote }}
 {{- end }}
 {{- end -}}
+
+{{- define "flock.agentSelectorLabels" -}}
+app.kubernetes.io/name: {{ include "flock.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: agent
+{{- end -}}
+
+{{- define "flock.agentImage" -}}
+{{- if .Values.agent.image.digest -}}
+{{ .Values.agent.image.repository }}@{{ .Values.agent.image.digest }}
+{{- else -}}
+{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag | default .Chart.AppVersion }}
+{{- end -}}
+{{- end -}}

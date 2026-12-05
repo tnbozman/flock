@@ -1,6 +1,7 @@
 # Journey tests (docs/e2e.md): the compose stack, with a double standing in for everything flock
 # reads from the internet (the npm registry, the Python Package Index, a Maven repository, a container registry, Trivy reports, OSV, CISA KEV and FIRST EPSS), so runs are deterministic
-# and tests seed exactly the packages and advisories they need.
+# and tests seed exactly the packages and advisories they need. The flock agent runs too, on a recorded model the
+# double serves, so no journey calls a real model.
 #   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
 #   (cd e2e && npm ci && npx playwright install chromium && npx playwright test)
 services:
@@ -19,11 +20,48 @@ services:
       interval: 2s
       retries: 30
 
+  # Makes the agent's token once flock is up, as a developer would in flock (e2e/agent/make-token.mjs).
+  agent-token:
+    image: node:22-alpine
+    command: ["node", "/e2e-agent/make-token.mjs"]
+    depends_on:
+      flock:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    volumes:
+      - ./e2e/agent:/e2e-agent:ro
+      - agent-token:/run/flock-agent
+
+  # The flock agent (docs/flock-agent.md), woken by flock's signed webhook for waiting requests.
+  agent:
+    build:
+      context: .
+      dockerfile: agents/Flock.Agent/Dockerfile
+    depends_on:
+      agent-token:
+        condition: service_completed_successfully
+    environment:
+      Agent__Flock__McpUrl: http://flock:8080/mcp
+      Agent__Flock__TokenFile: /run/flock-agent/token
+      Agent__WebhookSecret: whsec_ZTJlLW9ubHktYWdlbnQtd2ViaG9vay1zZWNyZXQ=
+      Agent__Models__default__Provider: openai-compatible
+      Agent__Models__default__Endpoint: http://upstream:4873/model/v1
+      Agent__Models__default__Model: recorded
+    volumes:
+      - agent-token:/run/flock-agent:ro
+    ports: ["8082:8080"]
+
   flock:
     depends_on:
       upstream:
         condition: service_healthy
     environment:
+      # Waiting requests wake the flock agent, signed with the secret it checks.
+      Notifications__Webhooks__agent__Url: http://agent:8080/events
+      Notifications__Webhooks__agent__Format: cloudevents
+      Notifications__Webhooks__agent__Kinds__0: request-waiting
+      Notifications__Webhooks__agent__Secret: whsec_ZTJlLW9ubHktYWdlbnQtd2ViaG9vay1zZWNyZXQ=
       Providers__npm__Upstream: http://upstream:4873/npm/
       # The double's index serves its files from the same host, so no extra file host is needed.
       Providers__pypi__Upstream: http://upstream:4873/pypi/simple/
@@ -43,3 +81,6 @@ services:
       # otherwise act on other tests' packages mid-run, so the watch is slowed and the nightly count is off.
       Advisories__WatchInterval: "06:00:00"
       Gateway__HeadCount__Enabled: "false"
+
+volumes:
+  agent-token:
