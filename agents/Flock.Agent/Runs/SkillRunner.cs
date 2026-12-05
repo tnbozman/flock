@@ -189,7 +189,9 @@ public sealed partial class SkillRunner(
                 }
             }
 
-            if (read.IsEmpty && suspicious is null && drafts.Count == 0)
+            // A drafting skill with nothing to draft stays quiet even when it saw text aimed at an AI: it runs beside a
+            // summary skill on the same event, which flags it, and one flag per event is enough for a person.
+            if (read.IsEmpty && drafts.Count == 0 && lines.Count == 0 && (suspicious is null || skill.DraftsAssessments))
             {
                 LogNothingToSay(logger, skill.Name, flockEvent.Id);
                 return new SkillRun(skill.Name, RunOutcome.NothingToSay, ToolsCalled: guard.Called);

@@ -28,7 +28,8 @@ flock ──signed webhook──▶ agent /events ──▶ skill for the event 
 
 `review-summary` and `assessment-draft` both look at a waiting request: the first for the team lead, the second only
 when the request is red. flock raises `request-waiting` twice for a red request (once for team leads, once for cyber
-leads); the agent treats both deliveries as one, so each skill looks once.
+leads); the agent treats both deliveries as one, so each skill looks once. When package text addresses an AI,
+`review-summary` flags it; `assessment-draft` adds a note only if it had something to draft.
 
 ### Draft risk assessments
 
