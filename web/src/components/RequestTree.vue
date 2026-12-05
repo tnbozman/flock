@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import Tag from 'primevue/tag'
 import type { ItemVerdict, RequestDetail } from '../api/types'
 import { lanes, tiers, verdicts } from '../requests'
 import { useAuth } from '../auth/useAuth'
+import ComparePanel from './ComparePanel.vue'
 
 const { can } = useAuth()
 
@@ -23,6 +24,12 @@ function percent(epss: number): string {
 }
 
 const props = defineProps<{ request: RequestDetail }>()
+
+/** Versions waiting for a decision can be compared with the one before; images aren't archives flock can compare. */
+const comparable = (item: RequestDetail['items'][number]) =>
+  ['New', 'Quarantined', 'PreviouslyRejected'].includes(item.verdict) && !item.purl.startsWith('pkg:oci/') && !item.purl.startsWith('pkg:docker/')
+const comparing = ref<string | null>(null)
+const toggleCompare = (purl: string) => (comparing.value = comparing.value === purl ? null : purl)
 
 /** Blocked first, then what needs deciding, then what's already in the flock. */
 const order: ItemVerdict[] = ['HashMismatch', 'MissingUpstream', 'Quarantined', 'PreviouslyRejected', 'New', 'InFlock']
@@ -67,6 +74,14 @@ const groups = computed(() =>
               :data-test="`assess-${item.name}`"
             >Assess the risk</RouterLink>
           </template>
+          <button
+            v-if="comparable(item)"
+            type="button"
+            class="text-xs text-primary-700 underline dark:text-primary-300"
+            :aria-expanded="comparing === item.purl"
+            :data-test="`compare-${item.name}`"
+            @click="toggleCompare(item.purl)"
+          >What changed</button>
           <span v-if="item.note" class="w-full text-surface-600 dark:text-surface-300">{{ item.note }}</span>
           <details v-if="item.files" class="w-full text-xs" :data-test="`files-${item.name}`">
             <summary class="cursor-pointer text-surface-500">
@@ -96,6 +111,7 @@ const groups = computed(() =>
               <span v-if="advisory.in?.length" class="block pl-3 text-surface-500">in {{ advisory.in.join('; ') }}</span>
             </li>
           </ul>
+          <ComparePanel v-if="comparing === item.purl" :purl="item.purl" class="w-full" />
         </li>
       </ul>
     </section>

@@ -9,7 +9,7 @@ import Tag from 'primevue/tag'
 import Textarea from 'primevue/textarea'
 import { describeError } from '../api/client'
 import FixPathPanel from '../components/FixPathPanel.vue'
-import type { Assessment, HeadCountResult, PackageVersionView, ScanResult, VersionAdvisories, WatchStatus } from '../api/types'
+import type { Assessment, HeadCountResult, Note, PackageVersionView, ScanResult, VersionAdvisories, WatchStatus } from '../api/types'
 import { api, useAuth } from '../auth/useAuth'
 import { looksLikePurl } from '../packageStates'
 import { ago } from '../requests'
@@ -36,6 +36,10 @@ const days = ref(30)
 const recording = ref(false)
 const recordProblem = ref<string | null>(null)
 const recorded = ref<Assessment | null>(null)
+
+// Draft assessments on the version (from the flock agent or a person): a starting point, never a decision.
+const drafts = ref<Note[]>([])
+const startedFrom = ref<Note | null>(null)
 
 const scanning = ref(false)
 const scan = ref<ScanResult | null>(null)
@@ -115,12 +119,38 @@ async function check(target = purl.value) {
     const result = await api.get<VersionAdvisories>(`/api/v1/advisories?purl=${encodeURIComponent(purl.value)}`)
     checked.value = { purl: purl.value, result }
     chosen.value = result.advisories.filter((a) => !a.malicious && a.severe && !a.accepted).map((a) => a.id)
+    startedFrom.value = null
+    await loadDrafts(purl.value)
   } catch (error) {
     checked.value = null
     checkProblem.value = describeError(error)
   } finally {
     checking.value = false
   }
+}
+
+async function loadDrafts(target: string) {
+  // Drafts are a help, not a requirement: if they can't be read, the cyber lead assesses as usual.
+  try {
+    const notes = await api.get<Note[]>(`/api/v1/notes?purl=${encodeURIComponent(target)}`)
+    drafts.value = notes.filter((n) => n.draft)
+  } catch {
+    drafts.value = []
+  }
+}
+
+function drafter(note: Note): string {
+  return note.agent ? `${note.agentName ?? 'an agent'}, for ${note.authorName}` : note.authorName
+}
+
+/** Fills the form from a draft. The cyber lead reads it, changes what they disagree with, and records it as theirs. */
+function startFrom(note: Note) {
+  if (!note.draft || !checked.value) return
+  const offered = new Set(acceptable.value.map((a) => a.id))
+  chosen.value = note.draft.advisoryIds.filter((id) => offered.has(id))
+  rationale.value = note.draft.rationale
+  days.value = note.draft.days
+  startedFrom.value = note
 }
 
 async function assess() {
@@ -141,8 +171,10 @@ async function assess() {
       advisoryIds: chosen.value,
       rationale: rationale.value.trim(),
       days: days.value,
+      draftNoteId: startedFrom.value?.id,
     })
     rationale.value = ''
+    startedFrom.value = null
     const accepted = checked.value.purl
     await Promise.all([loadPen(), check(accepted)])
     recorded.value = saved
@@ -280,6 +312,39 @@ onMounted(async () => {
           This version is reported as malware. Malware can't be risk-accepted; use another package.
         </Message>
 
+        <div v-if="canAssess && acceptable.length && drafts.length" class="space-y-2 border-t border-surface-200 pt-4 dark:border-surface-800" data-test="drafts">
+          <h3 class="font-semibold">Drafts to start from</h3>
+          <p class="text-xs text-surface-500">A draft decides nothing. Read it, change what you disagree with, and record the assessment as yours.</p>
+          <ul class="space-y-2">
+            <li
+              v-for="note in drafts"
+              :key="note.id"
+              class="rounded-lg border px-3 py-2 text-sm"
+              :class="note.agent ? 'border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950' : 'border-surface-200 dark:border-surface-800'"
+              data-test="draft"
+            >
+              <div class="flex flex-wrap items-center gap-2 text-xs text-surface-500">
+                <Tag v-if="note.agent" severity="info" icon="pi pi-sparkles" value="Agent draft" />
+                <Tag v-else severity="secondary" value="Draft" />
+                <span data-test="draft-author">{{ drafter(note) }}</span>
+                <span>· {{ ago(note.createdAt) }} · {{ note.draft?.advisoryIds.join(', ') }} · {{ note.draft?.days }} days</span>
+              </div>
+              <p class="mt-1 whitespace-pre-line break-words" data-test="draft-rationale">{{ note.draft?.rationale }}</p>
+              <Button
+                type="button"
+                class="mt-2"
+                size="small"
+                outlined
+                :label="startedFrom?.id === note.id ? 'Started from this draft' : 'Start from this draft'"
+                icon="pi pi-pencil"
+                :disabled="startedFrom?.id === note.id"
+                data-test="start-from-draft"
+                @click="startFrom(note)"
+              />
+            </li>
+          </ul>
+        </div>
+
         <form v-if="canAssess && acceptable.length" class="space-y-3 border-t border-surface-200 pt-4 dark:border-surface-800" data-test="assess-form" @submit.prevent="assess">
           <h3 class="font-semibold">Accept the risk</h3>
           <div class="space-y-1">
@@ -301,6 +366,9 @@ onMounted(async () => {
             </div>
             <Button type="submit" label="Accept the risk" icon="pi pi-check" :loading="recording" data-test="assess" />
           </div>
+          <p v-if="startedFrom" class="text-xs text-surface-500" data-test="started-from">
+            Started from {{ drafter(startedFrom) }}'s draft. The audit trail keeps the draft and your assessment apart, and says whether you changed it.
+          </p>
           <p class="text-xs text-surface-500">When it runs out, the version goes back to the sick pen until someone assesses it again.</p>
           <Message v-if="recordProblem" severity="error" :closable="false" data-test="assess-problem">{{ recordProblem }}</Message>
         </form>
@@ -337,6 +405,9 @@ onMounted(async () => {
             <Tag :severity="a.live ? 'success' : 'secondary'" :value="a.live ? `Until ${day(a.expiresAt)}` : `Ran out ${day(a.expiresAt)}`" />
             <span class="text-xs text-surface-500">{{ a.assessedBy }} · {{ ago(a.at) }} · {{ a.advisoryIds.join(', ') }}</span>
           </div>
+          <p v-if="a.draftedBy" class="mt-1 text-xs text-surface-500" data-test="drafted-by">
+            From {{ a.draftedBy }}'s draft, {{ a.asDrafted ? 'unchanged' : 'changed by ' + a.assessedBy }}.
+          </p>
           <p class="mt-1 text-surface-700 dark:text-surface-200">{{ a.rationale }}</p>
         </li>
       </ul>
