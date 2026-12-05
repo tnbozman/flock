@@ -375,7 +375,8 @@ const affecting = (name, version) =>
 
 /**
  * The flock agent's model, recorded. Asked about a waiting request, it calls get_request; given flock's answer, it
- * writes a one-line summary. It answers anything else with NO NOTE. Deterministic, so journeys can look for its words.
+ * writes a one-line summary. Running the assessment-draft skill, it drafts an assessment for the first red version, or
+ * answers NO NOTE when there's none. It answers anything else with NO NOTE. Deterministic, so journeys can look for its words.
  */
 function recordedModel(body) {
   const messages = body.messages ?? []
@@ -397,7 +398,48 @@ function recordedModel(body) {
   }
   const request = text(answered[0])
   const project = /\\?"project\\?":\s*\\?"([^"\\]+)/.exec(request)?.[1] ?? 'This request'
+  // The assessment-draft skill: a draft for the first red version's severe advisories, for the cyber lead to check.
+  if (messages.some((m) => m.role === 'system' && text(m).includes('# Skill: assessment-draft'))) {
+    const red = redVersions(request)[0]
+    if (!red) return message('NO NOTE')
+    return message(
+      `Recorded model: ${project} has 1 red version, ${red.purl} (${red.advisories.join(', ')}); a draft assessment for the cyber lead follows.\n` +
+        `Evidence: ${red.advisories.join(', ')}\n` +
+        `DRAFT ${red.purl}\nAdvisories: ${red.advisories.join(', ')}\nDays: 30\n` +
+        `Rationale: Recorded draft. The advisory is in code ${project} may not reach; check how the package is called before accepting it.\nEND DRAFT`,
+    )
+  }
   return message(`Recorded model: ${project} waits for a review. Nothing in the vet check stands out to the model.\nEvidence: none`)
+}
+
+/** Red versions in a get_request answer, with their severe advisories that aren't malware. */
+function redVersions(answer) {
+  const found = []
+  const visit = (value) => {
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('"')) {
+        try {
+          visit(JSON.parse(trimmed))
+        } catch {
+          // Not JSON: just text.
+        }
+      }
+      return
+    }
+    if (Array.isArray(value)) return value.forEach(visit)
+    if (!value || typeof value !== 'object') return
+    const evidence = value.evidence ?? value.Evidence
+    if (typeof value.purl === 'string' && evidence && String(evidence.tier ?? evidence.Tier) === 'Red') {
+      const advisories = (evidence.advisories ?? [])
+        .filter((a) => a.severe && !a.malicious)
+        .map((a) => a.id)
+      if (advisories.length) found.push({ purl: value.purl, advisories })
+    }
+    Object.values(value).forEach(visit)
+  }
+  visit(answer)
+  return found
 }
 
 async function route(req, res) {

@@ -55,4 +55,12 @@ export class RequestDetailPage {
   assessLink(name: string) {
     return this.page.getByTestId(`assess-${name}`)
   }
+
+  /** Opens what changed inside a version since the one before it, and returns the panel. */
+  async compare(name: string) {
+    await this.page.getByTestId(`compare-${name}`).click()
+    const panel = this.page.getByTestId('compare')
+    await expect(panel.getByTestId('compare-summary').or(panel.getByTestId('compare-problem'))).toBeVisible()
+    return panel
+  }
 }
