@@ -28,7 +28,7 @@ jobs:
       - name: Claude needs a key
         if: env.HAS_CLAUDE != 'true'
         run: echo "::warning title=upstream watch skipped::Add the ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) repository secret. See docs/maintenance.md."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_CLAUDE == 'true'
       - name: labels
         if: env.HAS_CLAUDE == 'true'
