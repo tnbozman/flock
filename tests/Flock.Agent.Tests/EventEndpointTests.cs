@@ -3,11 +3,14 @@ using System.Net;
 using System.Text;
 using Flock.Agent.Runs;
 using Flock.Agent.Webhooks;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Flock.Agent.Tests;
 
@@ -94,11 +97,18 @@ public sealed class EventEndpointTests : IDisposable
     [InlineData("Agent:Flock:McpUrl", "Agent:Flock:McpUrl is required")]
     [InlineData("Agent:Flock:Token", "Agent:Flock:Token or Agent:Flock:TokenFile is required")]
     [InlineData("Agent:Models:default:Provider", "Provider must be one of")]
-    public void It_refuses_to_start_without_what_it_needs_to_work_safely(string missing, string message)
+    public async Task It_refuses_to_start_without_what_it_needs_to_work_safely(string missing, string message)
     {
-        using var agent = new AgentFactory { Without = missing };
-        var error = Assert.ThrowsAny<Exception>(() => agent.CreateClient());
-        Assert.Contains(message, error.ToString(), StringComparison.Ordinal);
+        // Built directly rather than through WebApplicationFactory: when a minimal-hosting app fails to start, the
+        // factory can race the app's own shutdown and report ObjectDisposedException instead of the real reason.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(AgentFactory.Settings.Where(s => s.Key != missing).Select(s => KeyValuePair.Create(s.Key, (string?)s.Value)));
+        builder.AddFlockAgent();
+        await using var app = builder.Build();
+
+        var error = await Assert.ThrowsAnyAsync<OptionsValidationException>(() => app.StartAsync());
+        Assert.Contains(message, error.Message, StringComparison.Ordinal);
     }
 
     private sealed class RecordingRunner : ISkillRunner
@@ -116,20 +126,19 @@ public sealed class EventEndpointTests : IDisposable
     {
         public RecordingRunner Runner { get; } = new();
 
-        public string? Without { get; init; }
+        public static Dictionary<string, string> Settings => new()
+        {
+            ["Agent:WebhookSecret"] = Webhook.Secret,
+            ["Agent:Flock:McpUrl"] = "http://flock.test/mcp",
+            ["Agent:Flock:Token"] = "flock_test",
+            ["Agent:Skills:Base"] = Agent.Source,
+            ["Agent:Models:default:Provider"] = "anthropic",
+            ["Agent:Models:default:Model"] = "claude-sonnet-5-5",
+        };
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            var settings = new Dictionary<string, string>
-            {
-                ["Agent:WebhookSecret"] = Webhook.Secret,
-                ["Agent:Flock:McpUrl"] = "http://flock.test/mcp",
-                ["Agent:Flock:Token"] = "flock_test",
-                ["Agent:Skills:Base"] = Agent.Source,
-                ["Agent:Models:default:Provider"] = "anthropic",
-                ["Agent:Models:default:Model"] = "claude-sonnet-5-5",
-            };
-            foreach (var (key, value) in settings.Where(s => s.Key != Without))
+            foreach (var (key, value) in Settings)
             {
                 builder.UseSetting(key, value);
             }

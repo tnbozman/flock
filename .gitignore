@@ -495,3 +495,6 @@ blob-report/
 # Maintenance tool output and the weekly triage inputs (never committed)
 /out/
 .flock-triage/
+
+# Recorded upstream archives are test fixtures, not build output.
+!tests/fixtures/**/*.tar.gz
