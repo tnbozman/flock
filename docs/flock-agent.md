@@ -104,7 +104,7 @@ needs, in flock:
 
    ```json
    "agent": { "Url": "http://flock-agent:8080/events", "Format": "cloudevents", "Secret": "whsec_...",
-              "Kinds": ["request-waiting", "quarantined", "lost", "fix-available", "advisory-found"] }
+              "Kinds": ["request-waiting", "quarantined", "lost", "fix-available", "advisory-found", "risk-expiring"] }
    ```
 
 And for the agent:
