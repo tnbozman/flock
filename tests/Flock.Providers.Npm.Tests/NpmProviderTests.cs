@@ -179,4 +179,31 @@ public sealed class NpmProviderTests
 
         Assert.Equal(UpstreamFailure.Unavailable, ex.Failure);
     }
+
+    [Fact]
+    public async Task A_versions_tarball_opens_for_comparing_with_the_hash_upstream_publishes()
+    {
+        var archive = (await Provider(RecordedUpstream.Npm()).OpenArchiveAsync("left-pad", "1.2.0", null, CancellationToken.None))!;
+        await using var artifact = archive.Artifact;
+
+        Assert.Equal("left-pad-1.2.0.tgz", archive.FileName);
+        Assert.Equal(ArchiveFormat.TarGzip, archive.Format);
+        using var bytes = new MemoryStream();
+        await artifact.Content.CopyToAsync(bytes);
+        Assert.True(archive.Expected.Matches(System.Security.Cryptography.SHA512.HashData(bytes.ToArray())));
+    }
+
+    [Fact]
+    public async Task An_approved_version_opens_only_while_upstream_still_matches_its_approval()
+    {
+        var approved = await Provider(RecordedUpstream.Npm()).OpenArchiveAsync("left-pad", "1.3.0", new ApprovedVersion("1.3.0", LeftPad130), CancellationToken.None);
+        await approved!.Artifact.DisposeAsync();
+        var changed = await Assert.ThrowsAsync<UpstreamException>(() =>
+            Provider(RecordedUpstream.Npm()).OpenArchiveAsync("left-pad", "1.3.0", new ApprovedVersion("1.3.0", Integrity.FromDigest("sha512", new byte[64])), CancellationToken.None));
+        var missing = await Assert.ThrowsAsync<UpstreamException>(() => Provider(RecordedUpstream.Npm()).OpenArchiveAsync("left-pad", "9.9.9", null, CancellationToken.None));
+
+        Assert.Equal(LeftPad130, approved.Expected);
+        Assert.Equal(UpstreamFailure.Mismatch, changed.Failure);
+        Assert.Equal(UpstreamFailure.NotFound, missing.Failure);
+    }
 }

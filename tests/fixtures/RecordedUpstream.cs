@@ -18,28 +18,32 @@ public sealed class RecordedUpstream : HttpMessageHandler
     public static string Fixture(params string[] path) =>
         Path.Combine([AppContext.BaseDirectory, "fixtures", .. path]);
 
-    /// <summary>The recorded npm registry: left-pad (15 versions), @types/node (3 versions) and esbuild (3 versions).</summary>
+    /// <summary>The recorded npm registry: left-pad (15 versions, tarballs of 1.2.0 and 1.3.0), @types/node (3 versions) and esbuild (3 versions).</summary>
     public static RecordedUpstream Npm() => new RecordedUpstream()
         .Json("/left-pad", Fixture("npm", "left-pad.json"))
         .Json("/@types%2fnode", Fixture("npm", "types-node.json"))
         .Json("/esbuild", Fixture("npm", "esbuild.json"))
-        .Bytes("/left-pad/-/left-pad-1.3.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.3.0.tgz")));
+        .Bytes("/left-pad/-/left-pad-1.3.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.3.0.tgz")))
+        .Bytes("/left-pad/-/left-pad-1.2.0.tgz", File.ReadAllBytes(Fixture("npm", "left-pad-1.2.0.tgz")));
 
-    /// <summary>The recorded Python Package Index: six (4 releases) and requests (3, one yanked), and six 1.17.0's wheel.</summary>
+    /// <summary>The recorded Python Package Index: six (4 releases) and requests (3, one yanked), six 1.17.0's wheel, and the sdists of six 1.16.0 and 1.17.0.</summary>
     public static RecordedUpstream PyPI() => new RecordedUpstream()
         .Json("/simple/six/", Fixture("pypi", "six.json"))
         .Json("/simple/requests/", Fixture("pypi", "requests.json"))
-        .Bytes(Six1170WheelPath, File.ReadAllBytes(Fixture("pypi", "six-1.17.0-py2.py3-none-any.whl")));
+        .Bytes(Six1170WheelPath, File.ReadAllBytes(Fixture("pypi", "six-1.17.0-py2.py3-none-any.whl")))
+        .Bytes(Six1160SdistPath, File.ReadAllBytes(Fixture("pypi", "six-1.16.0.tar.gz")))
+        .Bytes(Six1170SdistPath, File.ReadAllBytes(Fixture("pypi", "six-1.17.0.tar.gz")));
 
     /// <summary>
     /// The recorded nuget.org v3 API: flat container version lists, registrations and catalog leaves
     /// for Microsoft.Bcl.HashCode (1.1.0, 1.1.1, 6.0.0), Newtonsoft.Json (10.0.3, 13.0.3, 13.0.4; its
-    /// registration page isn't inlined) and Microsoft.SourceLink.GitHub (11.0.100), and HashCode 6.0.0's package.
+    /// registration page isn't inlined) and Microsoft.SourceLink.GitHub (11.0.100), and HashCode 1.1.1's and 6.0.0's packages.
     /// </summary>
     public static RecordedUpstream NuGet()
     {
         var upstream = new RecordedUpstream()
             .Bytes("/v3-flatcontainer/microsoft.bcl.hashcode/6.0.0/microsoft.bcl.hashcode.6.0.0.nupkg", File.ReadAllBytes(Fixture("nuget", "microsoft.bcl.hashcode.6.0.0.nupkg")))
+            .Bytes("/v3-flatcontainer/microsoft.bcl.hashcode/1.1.1/microsoft.bcl.hashcode.1.1.1.nupkg", File.ReadAllBytes(Fixture("nuget", "microsoft.bcl.hashcode.1.1.1.nupkg")))
             .Json("/v3/registration5-gz-semver2/newtonsoft.json/page/10.0.3/13.0.4.json", Fixture("nuget", "newtonsoft.json.registration-page.json"));
         foreach (var id in new[] { "microsoft.bcl.hashcode", "newtonsoft.json", "microsoft.sourcelink.github" })
         {
@@ -158,6 +162,10 @@ public sealed class RecordedUpstream : HttpMessageHandler
     public const string HashCode600Integrity = "sha512-k0mXL9QMC7IN4nRuAHuLWykH8H/ng04IWmGSj72aqlaHztvyA6NNc90Nipuavy1iqByVwiJVoIDkNH/IlcnfLQ==";
 
     /// <summary>Where files.pythonhosted.org serves six 1.17.0's wheel.</summary>
+    public const string Six1160SdistPath = "/packages/71/39/171f1c67cd00715f190ba0b100d606d440a28c93c7714febeca8b79af85e/six-1.16.0.tar.gz";
+
+    public const string Six1170SdistPath = "/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz";
+
     public const string Six1170WheelPath = "/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl";
 
     /// <summary>The sha256 of six 1.17.0's wheel, as PyPI lists it.</summary>

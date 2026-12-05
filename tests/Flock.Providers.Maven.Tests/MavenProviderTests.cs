@@ -255,4 +255,19 @@ public sealed class MavenProviderTests
         Assert.Equal([MavenProvider.BuildPlugin], facts.InstallScripts);
         Assert.Equal(2, facts.Files!.Files.Count);
     }
+
+    [Fact]
+    public async Task A_versions_jar_opens_for_comparing_at_the_hash_flock_computed_and_a_pom_only_version_has_nothing()
+    {
+        var archive = (await Provider(RecordedUpstream.Maven()).OpenArchiveAsync(Jspecify, "1.0.0", null, CancellationToken.None))!;
+        await using var artifact = archive.Artifact;
+        using var bytes = new MemoryStream();
+        await artifact.Content.CopyToAsync(bytes);
+        var pomOnly = await Assert.ThrowsAsync<UpstreamException>(() => Provider(RecordedUpstream.Maven()).OpenArchiveAsync("org.slf4j/slf4j-parent", "2.0.9", null, CancellationToken.None));
+
+        Assert.Equal("jspecify-1.0.0.jar", archive.FileName);
+        Assert.Equal(ArchiveFormat.Zip, archive.Format);
+        Assert.True(archive.Expected.Matches(System.Security.Cryptography.SHA256.HashData(bytes.ToArray())));
+        Assert.Equal(UpstreamFailure.NotFound, pomOnly.Failure);
+    }
 }

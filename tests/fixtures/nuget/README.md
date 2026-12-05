@@ -10,6 +10,7 @@ Recorded from nuget.org's v3 API on 2026-12-03, so provider tests never touch th
 | `catalog.<id>.<version>.json` | The catalog leaf each registration entry points at: `packageHash` (sha512 of the `.nupkg`), `published` and `packageEntries` (files in the package). Description and dependency groups removed |
 | `microsoft.bcl.hashcode.6.0.0.nupkg` | `GET https://api.nuget.org/v3-flatcontainer/microsoft.bcl.hashcode/6.0.0/microsoft.bcl.hashcode.6.0.0.nupkg` (sha512 `k0mXL9QM...IlcnfLQ==`) |
 | `packages.lock.json` | Written by `dotnet restore` (RestorePackagesWithLockFile) for Microsoft.Bcl.HashCode 6.0.0 and FluentAssertions.Json 6.1.0, plus a hand-added project reference and a second target framework with a central transitive pin |
+| `microsoft.bcl.hashcode.1.1.1.nupkg` | `GET /v3-flatcontainer/microsoft.bcl.hashcode/1.1.1/microsoft.bcl.hashcode.1.1.1.nupkg`, recorded 2026-12-05 for comparing versions |
 
 Versions kept: Microsoft.Bcl.HashCode 1.1.0, 1.1.1 and 6.0.0 (1.1.0 has no catalog leaf here, as if it were
 gone); Newtonsoft.Json 10.0.3, 13.0.3 and 13.0.4; Microsoft.SourceLink.GitHub 11.0.100 (it ships MSBuild

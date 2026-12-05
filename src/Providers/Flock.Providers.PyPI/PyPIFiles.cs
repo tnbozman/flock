@@ -164,6 +164,20 @@ internal sealed class PyPIProject
         return null;
     }
 
+    /// <summary>
+    /// The file to compare a release by: its sdist, which holds the code that runs at install (<c>setup.py</c>),
+    /// or else its most portable wheel. The same choice for every release, so two releases compare like for like.
+    /// Null when it has neither in a form flock reads (gzipped tar or zip).
+    /// </summary>
+    public static DistributionFile? ArchiveToCompare(IReadOnlyList<DistributionFile> files) =>
+        files.Where(f => f.Yanked is null && (f.FileName.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || f.FileName.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase) || (f.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && !f.IsWheel)))
+            .OrderBy(f => f.FileName, StringComparer.Ordinal)
+            .FirstOrDefault()
+        ?? files.Where(f => f.Yanked is null && f.IsWheel)
+            .OrderBy(f => f.FileName.Contains("-none-any.whl", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(f => f.FileName, StringComparer.Ordinal)
+            .FirstOrDefault();
+
     /// <summary>True for the kinds of distribution file pip installs from: wheels, sdists and eggs.</summary>
     public static bool IsDistribution(string fileName) =>
         fileName.Length is > 0 and <= 255

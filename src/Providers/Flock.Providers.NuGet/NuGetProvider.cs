@@ -106,6 +106,23 @@ public sealed class NuGetProvider(IHttpClientFactory clients, IOptions<NuGetProv
         }
     }
 
+    public async Task<PackageArchive?> OpenArchiveAsync(string name, string version, ApprovedVersion? approved, CancellationToken cancellationToken)
+    {
+        var id = name.ToLowerInvariant();
+        var normalised = NuGetVersion.TryNormalize(version)
+            ?? throw new UpstreamException(UpstreamFailure.NotFound, $"{version} isn't a NuGet version.");
+        var facts = await DescribeVersionsAsync(id, [normalised], cancellationToken);
+        var integrity = facts.GetValueOrDefault(normalised)?.Integrity
+            ?? throw new UpstreamException(UpstreamFailure.NotFound, $"nuget.org no longer has {id} {normalised}.");
+        if (approved is not null && !approved.Integrity.Equals(integrity))
+        {
+            throw new UpstreamException(UpstreamFailure.Mismatch, $"nuget.org's hash for {id} {normalised} no longer matches the one approved.");
+        }
+
+        var fileName = $"{id}.{normalised}.nupkg";
+        return new PackageArchive(await OpenArtifactAsync(new ArtifactRequest(id, normalised, fileName), cancellationToken), fileName, ArchiveFormat.Zip, integrity);
+    }
+
     public Lockfile ReadLockfile(string content) => PackagesLockReader.Read(content);
 
     public async Task<IReadOnlyDictionary<string, Integrity?>> GetUpstreamIntegritiesAsync(

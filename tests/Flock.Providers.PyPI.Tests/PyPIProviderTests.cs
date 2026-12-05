@@ -241,4 +241,27 @@ public sealed class PyPIProviderTests
         Assert.Null(hashes["2.32.0"]);
         Assert.NotNull(hashes["2.32.3"]);
     }
+
+    [Fact]
+    public async Task A_release_is_compared_by_its_sdist_which_holds_the_code_that_runs_at_install()
+    {
+        var archive = (await Provider(RecordedUpstream.PyPI()).OpenArchiveAsync("six", "1.16.0", null, CancellationToken.None))!;
+        await using var artifact = archive.Artifact;
+        using var bytes = new MemoryStream();
+        await artifact.Content.CopyToAsync(bytes);
+
+        Assert.Equal("six-1.16.0.tar.gz", archive.FileName);
+        Assert.Equal(ArchiveFormat.TarGzip, archive.Format);
+        Assert.Equal("sha256", archive.Expected.Algorithm);
+        Assert.True(archive.Expected.Matches(System.Security.Cryptography.SHA256.HashData(bytes.ToArray())));
+    }
+
+    [Fact]
+    public async Task A_release_whose_files_no_longer_match_its_approval_isnt_opened()
+    {
+        var error = await Assert.ThrowsAsync<UpstreamException>(() =>
+            Provider(RecordedUpstream.PyPI()).OpenArchiveAsync("six", "1.17.0", new ApprovedVersion("1.17.0", Integrity.FromDigest("sha256", new byte[32])), CancellationToken.None));
+
+        Assert.Equal(UpstreamFailure.Mismatch, error.Failure);
+    }
 }
