@@ -10,8 +10,14 @@ public sealed record NoteTarget(Guid? RequestId, string? Purl)
     public override string ToString() => RequestId?.ToString() ?? Purl ?? "nothing";
 }
 
-/// <summary>The note a skill run leaves for the people who decide.</summary>
-public sealed record NoteDraft(NoteTarget Target, string Text, IReadOnlyList<string> Evidence, string IdempotencyKey);
+/// <summary>
+/// A risk assessment drafted for a cyber lead: the advisories it proposes to accept, why, and for how long. flock
+/// checks it can be recorded; only a cyber lead ever records it.
+/// </summary>
+public sealed record DraftAssessment(IReadOnlyList<string> AdvisoryIds, string Rationale, int Days);
+
+/// <summary>The note a skill run leaves for the people who decide, and the draft assessment it carries, if any.</summary>
+public sealed record NoteDraft(NoteTarget Target, string Text, IReadOnlyList<string> Evidence, string IdempotencyKey, DraftAssessment? Assessment = null);
 
 /// <summary>One run's session with flock.</summary>
 public interface IFlockSession : IAsyncDisposable
@@ -97,6 +103,13 @@ public sealed class McpFlockConnector(IOptions<AgentOptions> options, IHttpClien
                 ["evidence"] = note.Evidence,
                 ["idempotencyKey"] = note.IdempotencyKey,
             };
+            if (note.Assessment is { } draft)
+            {
+                arguments["draftAdvisoryIds"] = draft.AdvisoryIds;
+                arguments["draftRationale"] = draft.Rationale;
+                arguments["draftDays"] = draft.Days;
+            }
+
             var result = await client.CallToolAsync(AddNoteTool, arguments, cancellationToken: cancellationToken);
             if (result.IsError == true)
             {

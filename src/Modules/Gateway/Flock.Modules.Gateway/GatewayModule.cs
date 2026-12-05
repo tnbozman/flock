@@ -36,6 +36,10 @@ public sealed class GatewayModule : IModule
         services.AddRequestHandler<ReadLockfile, Result<LockfileTree>, ReadLockfileHandler>();
         services.AddRequestHandler<GetUpstreamIntegrities, Result<IReadOnlyDictionary<string, string?>>, GetUpstreamIntegritiesHandler>();
         services.AddRequestHandler<DescribeUpstreamVersions, Result<IReadOnlyDictionary<string, UpstreamVersion?>>, DescribeUpstreamVersionsHandler>();
+        services.AddOptions<CompareOptions>().Bind(configuration.GetSection(CompareOptions.Section));
+        services.AddSingleton<ComparisonSlots>();
+        services.AddScoped<IComparisonService, ComparisonService>();
+        services.AddRequestHandler<CompareVersions, Result<VersionComparison>, CompareVersionsHandler>();
         services.AddRequestHandler<GetEcosystems, IReadOnlyList<string>, GetEcosystemsHandler>();
     }
 }

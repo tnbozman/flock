@@ -76,6 +76,11 @@ export class FlockApi {
     return this.send('GET', `/api/v1/notes?request=${requestId}`)
   }
 
+  /** The notes on a package version, such as an agent's draft risk assessment. */
+  versionNotes(purl: string): Promise<Note[]> {
+    return this.send('GET', `/api/v1/notes?purl=${encodeURIComponent(purl)}`)
+  }
+
   createToken(name: string, days = 1): Promise<CreatedAccessToken> {
     return this.send('POST', '/api/v1/tokens', { name, days })
   }

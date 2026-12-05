@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
@@ -72,6 +73,10 @@ watch(query, load)
         </div>
         <p class="mt-1 whitespace-pre-line break-words text-sm" data-test="note-text">{{ note.text }}</p>
         <p v-if="note.evidence.length" class="mt-1 text-xs text-surface-500">Cites {{ note.evidence.join(', ') }}</p>
+        <div v-if="note.draft" class="mt-2 rounded border border-dashed border-sky-300 px-2 py-1 text-xs dark:border-sky-800" data-test="note-draft">
+          <span class="font-medium">Draft risk assessment</span>: accept {{ note.draft.advisoryIds.join(', ') }} for {{ note.draft.days }} days. It decides nothing;
+          <RouterLink :to="{ path: '/advisories', query: { purl: note.purl ?? undefined } }" class="underline" data-test="draft-link">a cyber lead can start from it</RouterLink>.
+        </div>
       </li>
     </ul>
     <Message v-if="problem" severity="warn" :closable="false">{{ problem }}</Message>

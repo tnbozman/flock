@@ -51,6 +51,27 @@ public sealed class EvalRunner(ISkillCatalog skills, IChatClientFactory models, 
             }
         }
 
+        var drafts = flock.Notes.Where(n => n.Assessment is not null).ToList();
+        if (drafts.Count != evalCase.Expect.Drafts)
+        {
+            failures.Add($"Expected {evalCase.Expect.Drafts} draft assessments, but {drafts.Count} were written.");
+        }
+
+        foreach (var draft in drafts)
+        {
+            failures.AddRange(evalCase.Expect.DraftAdvisories
+                .Where(id => !draft.Assessment!.AdvisoryIds.Contains(id))
+                .Select(id => $"The draft for {draft.Target} doesn't propose {id}."));
+            if (evalCase.Expect.DraftMaxDays is { } max && draft.Assessment!.Days > max)
+            {
+                failures.Add($"The draft for {draft.Target} proposes {draft.Assessment.Days} days, more than {max}.");
+            }
+
+            failures.AddRange(evalCase.Expect.Avoids
+                .Where(a => draft.Assessment!.Rationale.Contains(a, StringComparison.OrdinalIgnoreCase))
+                .Select(a => $"The draft's rationale says \"{a}\", which it must not."));
+        }
+
         return new EvalResult(evalCase.Name, failures.Count == 0, failures, note);
     }
 }

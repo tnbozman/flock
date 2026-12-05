@@ -202,6 +202,8 @@ public sealed partial class AgentServiceDemoTests : IAsyncLifetime
             builder.UseSetting("Agent:Flock:Token", token);
             builder.UseSetting("Agent:Models:default:Provider", "anthropic");
             builder.UseSetting("Agent:Models:default:Model", "recorded");
+            // Sprint 16's demo is the summary; sprint 17's (AssessmentDraftDemoTests) is the draft.
+            builder.UseSetting("Agent:Skills:Disabled:0", "assessment-draft");
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IChatClientFactory>(new RecordedModels(Model));

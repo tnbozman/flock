@@ -145,7 +145,7 @@ public sealed class AgentDemoTests : IAsyncLifetime
         await using var mcp = await McpAsync(await AgentTokenAsync(Dev()));
 
         var tools = (await mcp.ListToolsAsync()).Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(["check_package", "find_usage", "get_advisories", "get_approved_versions", "get_fix_path", "get_notes", "get_request"], tools);
+        Assert.Equal(["check_package", "compare_versions", "find_usage", "get_advisories", "get_approved_versions", "get_assessments", "get_fix_path", "get_notes", "get_request"], tools);
 
         var refused = await CallOrErrorAsync(mcp, "request_packages", new() { ["ecosystem"] = "npm", ["project"] = "x", ["justification"] = "y", ["lockfile"] = Lockfile });
         Assert.True(refused, "request_packages ran for a token without the request scope");

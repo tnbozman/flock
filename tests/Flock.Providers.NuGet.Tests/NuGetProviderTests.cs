@@ -213,4 +213,20 @@ public sealed class NuGetProviderTests
         Assert.Equal(["6.0.0"], versions);
         Assert.Contains("/v3-flatcontainer/microsoft.bcl.hashcode/index.json", upstream.Requests);
     }
+
+    [Fact]
+    public async Task A_versions_package_opens_for_comparing_at_the_catalogs_hash()
+    {
+        var archive = (await Provider(RecordedUpstream.NuGet()).OpenArchiveAsync("Microsoft.Bcl.HashCode", "1.1.1", null, CancellationToken.None))!;
+        await using var artifact = archive.Artifact;
+        using var bytes = new MemoryStream();
+        await artifact.Content.CopyToAsync(bytes);
+
+        Assert.Equal("microsoft.bcl.hashcode.1.1.1.nupkg", archive.FileName);
+        Assert.Equal(ArchiveFormat.Zip, archive.Format);
+        Assert.True(archive.Expected.Matches(System.Security.Cryptography.SHA512.HashData(bytes.ToArray())));
+        var changed = await Assert.ThrowsAsync<UpstreamException>(() =>
+            Provider(RecordedUpstream.NuGet()).OpenArchiveAsync("Microsoft.Bcl.HashCode", "6.0.0", new ApprovedVersion("6.0.0", Integrity.FromDigest("sha512", new byte[64])), CancellationToken.None));
+        Assert.Equal(UpstreamFailure.Mismatch, changed.Failure);
+    }
 }

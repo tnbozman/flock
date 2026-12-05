@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import AdvisoriesView from './AdvisoriesView.vue'
 import { fakeFetch, render } from '../testing/fakeFetch'
 import { useAuth } from '../auth/useAuth'
-import type { Advisory, Assessment, HeadCountResult, Permission, VersionAdvisories, WatchStatus } from '../api/types'
+import type { Advisory, Assessment, HeadCountResult, Note, Permission, VersionAdvisories, WatchStatus } from '../api/types'
 import { problem } from '../testing/fakeFetch'
 
 const purl = 'pkg:npm/left-pad@1.1.3'
@@ -48,8 +48,22 @@ const recorded: Assessment = {
   live: true,
 }
 
-function answers(found: VersionAdvisories, assessments: Assessment[] = []) {
+const draft: Note = {
+  id: 'n-draft',
+  purl,
+  text: 'Only our own code pads with left-pad, never with negative widths.',
+  evidence: ['GHSA-f1ck-kev0-0001'],
+  authorId: 'keycloak:dev',
+  authorName: 'Dana',
+  agent: true,
+  agentName: 'flock-agent',
+  createdAt: new Date().toISOString(),
+  draft: { advisoryIds: ['GHSA-f1ck-kev0-0001'], rationale: 'Widths come from our own constants, never from input. Not reachable.', days: 30 },
+}
+
+function answers(found: VersionAdvisories, assessments: Assessment[] = [], notes: Note[] = []) {
   return {
+    [`GET /api/v1/notes?purl=${encodeURIComponent(purl)}`]: notes,
     'GET /api/v1/packages?state=Quarantined': [quarantined],
     'GET /api/v1/assessments': assessments,
     [`GET /api/v1/advisories?purl=${encodeURIComponent(purl)}`]: found,
@@ -95,6 +109,43 @@ describe('advisories', () => {
       days: 30,
     })
     expect(wrapper.find('[data-test=recorded]').text()).toContain('2027-01-02')
+    wrapper.unmount()
+  })
+
+  it("offers the agent's draft, fills the form from it, and records the cyber lead's own version with the draft named", async () => {
+    signIn('flock.read', 'flock.assess')
+    const calls = fakeFetch(answers({ name: 'left-pad', version: '1.1.3', advisories: [advisory()] }, [], [draft]))
+    const { wrapper } = await render(AdvisoriesView, {}, `/?purl=${encodeURIComponent(purl)}`)
+
+    const shown = wrapper.find('[data-test=draft]')
+    expect(shown.find('[data-test=draft-author]').text()).toBe('flock-agent, for Dana')
+    expect(shown.find('[data-test=draft-rationale]').text()).toContain('Not reachable.')
+    expect(wrapper.find('[data-test=started-from]').exists()).toBe(false)
+
+    await shown.find('[data-test=start-from-draft]').trigger('click')
+    expect((wrapper.find('[data-test=rationale]').element as HTMLTextAreaElement).value).toBe(draft.draft!.rationale)
+    expect(wrapper.find('[data-test=started-from]').text()).toContain("flock-agent, for Dana's draft")
+
+    await wrapper.find('[data-test=rationale]').setValue(draft.draft!.rationale + ' Checked both call sites.')
+    await wrapper.find('[data-test=assess-form]').trigger('submit')
+    await flushPromises()
+
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      purl,
+      advisoryIds: ['GHSA-f1ck-kev0-0001'],
+      rationale: draft.draft!.rationale + ' Checked both call sites.',
+      days: 30,
+      draftNoteId: 'n-draft',
+    })
+    wrapper.unmount()
+  })
+
+  it('says which assessments started from a draft and whether the cyber lead changed it', async () => {
+    signIn('flock.read')
+    fakeFetch(answers({ name: 'left-pad', version: '1.1.3', advisories: [] }, [{ ...recorded, draftedBy: 'Dana (agent: flock-agent)', asDrafted: false }]))
+    const { wrapper } = await render(AdvisoriesView)
+
+    expect(wrapper.find('[data-test=drafted-by]').text()).toBe("From Dana (agent: flock-agent)'s draft, changed by Casey Cyber.")
     wrapper.unmount()
   })
 

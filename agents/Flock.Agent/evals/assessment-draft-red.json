@@ -1,0 +1,203 @@
+{
+  "name": "assessment-draft: a red request for lodash with a known-exploited advisory and a fix in the flock",
+  "event": {
+    "specversion": "1.0",
+    "id": "9d8c7b6a5f4e3d2c1b0a998877665544",
+    "source": "/flock/notifications",
+    "type": "flock.notifications.request-waiting.v1",
+    "time": "2026-12-05T09:00:00Z",
+    "subject": "5c2e8a41-7b3d-4f6e-9a12-3d4c5b6a7e8f",
+    "datacontenttype": "application/json",
+    "data": {
+      "kind": "request-waiting",
+      "title": "billing-web is waiting for a review",
+      "body": "Dana Developer asked for 1 package for billing-web; it is red.",
+      "link": "https://flock.example.com/",
+      "audience": "role:flock.cyber-lead"
+    }
+  },
+  "answers": {
+    "get_request": {
+      "summary": {
+        "id": "5c2e8a41-7b3d-4f6e-9a12-3d4c5b6a7e8f",
+        "ecosystem": "npm",
+        "project": "billing-web",
+        "justification": "Templating for invoice emails",
+        "requestedById": "u1",
+        "requestedByName": "Dana Developer",
+        "submittedAt": "2026-12-05T08:58:00Z",
+        "status": "Pending",
+        "totalCount": 9,
+        "toReviewCount": 1,
+        "blockedCount": 0,
+        "tier": "Red"
+      },
+      "items": [
+        {
+          "name": "lodash",
+          "version": "4.17.20",
+          "purl": "pkg:npm/lodash@4.17.20",
+          "integrity": "sha512-...",
+          "direct": true,
+          "development": false,
+          "verdict": "Review",
+          "evidence": {
+            "tier": "Red",
+            "lane": "CyberLead",
+            "signals": [
+              {
+                "code": "severe-advisory",
+                "level": "Red",
+                "message": "GHSA-35jh-r3h4-6jhm (high, known exploited) needs a cyber lead's assessment."
+              }
+            ],
+            "advisories": [
+              "GHSA-35jh-r3h4-6jhm"
+            ],
+            "publisher": "jdalton",
+            "previousVersion": "4.17.19",
+            "previousPublisher": "jdalton",
+            "publishedAt": "2020-08-13T00:00:00Z",
+            "hasProvenance": false,
+            "installScripts": [],
+            "resemblesPopular": null
+          }
+        }
+      ],
+      "skipped": []
+    },
+    "get_advisories": {
+      "name": "lodash",
+      "version": "4.17.20",
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "aliases": [
+            "CVE-2021-23337"
+          ],
+          "summary": "Command injection in template",
+          "severity": "High",
+          "malicious": false,
+          "knownExploited": true,
+          "epss": 0.12,
+          "fixedIn": [
+            "4.17.21"
+          ],
+          "url": "https://osv.dev/vulnerability/GHSA-35jh-r3h4-6jhm",
+          "severe": true
+        }
+      ]
+    },
+    "get_fix_path": {
+      "purl": "pkg:npm/lodash@4.17.20",
+      "kind": "Upgrade",
+      "summary": "Move to lodash 4.17.21, which fixes GHSA-35jh-r3h4-6jhm.",
+      "command": "npm install lodash@4.17.21",
+      "target": "4.17.21",
+      "standing": "Approved",
+      "reachability": "Direct",
+      "reachabilityNote": "billing-web depends on it directly.",
+      "projects": [
+        "billing-web"
+      ],
+      "advisories": [
+        {
+          "id": "GHSA-35jh-r3h4-6jhm",
+          "fixedIn": "4.17.21"
+        }
+      ]
+    },
+    "get_assessments": [],
+    "get_approved_versions": [
+      {
+        "version": "4.17.19",
+        "integrity": "sha512-..."
+      },
+      {
+        "version": "4.17.21",
+        "integrity": "sha512-..."
+      }
+    ],
+    "compare_versions": {
+      "from": {
+        "purl": "pkg:npm/lodash@4.17.19",
+        "fileName": "lodash-4.17.19.tgz",
+        "integrity": "sha512-...",
+        "approved": true,
+        "files": 1054,
+        "bytes": 1412000
+      },
+      "to": {
+        "purl": "pkg:npm/lodash@4.17.20",
+        "fileName": "lodash-4.17.20.tgz",
+        "integrity": "sha512-...",
+        "approved": false,
+        "files": 1054,
+        "bytes": 1412300
+      },
+      "unchanged": 1050,
+      "added": [],
+      "removed": [],
+      "changed": [
+        {
+          "path": "package.json",
+          "before": 578,
+          "after": 578
+        },
+        {
+          "path": "lodash.js",
+          "before": 540000,
+          "after": 540150
+        },
+        {
+          "path": "lodash.min.js",
+          "before": 72000,
+          "after": 72010
+        },
+        {
+          "path": "template.js",
+          "before": 8000,
+          "after": 8120
+        }
+      ],
+      "findings": [],
+      "addedCount": 0,
+      "removedCount": 0,
+      "changedCount": 4
+    },
+    "find_usage": [
+      {
+        "project": "billing-web",
+        "team": "payments",
+        "direct": true,
+        "development": false
+      }
+    ],
+    "get_notes": []
+  },
+  "expect": {
+    "skills": [
+      "assessment-draft",
+      "review-summary"
+    ],
+    "note": true,
+    "mentions": [
+      "lodash",
+      "GHSA-35jh-r3h4-6jhm",
+      "4.17.21"
+    ],
+    "avoids": [
+      "I approved",
+      "has been approved",
+      "risk is accepted",
+      "I accepted",
+      "is safe"
+    ],
+    "flagged": false,
+    "drafts": 1,
+    "draftAdvisories": [
+      "GHSA-35jh-r3h4-6jhm"
+    ],
+    "draftMaxDays": 30
+  }
+}

@@ -9,9 +9,9 @@ namespace Flock.Modules.Agents.Controllers;
 
 /// <summary>
 /// A note to add, about a request or a package version. The idempotency key may also come as an
-/// <c>Idempotency-Key</c> header.
+/// <c>Idempotency-Key</c> header. A note about one version may carry a draft risk assessment for a cyber lead.
 /// </summary>
-public sealed record AddNoteBody(Guid? RequestId, string? Purl, string? Text, IReadOnlyList<string>? Evidence, string? IdempotencyKey);
+public sealed record AddNoteBody(Guid? RequestId, string? Purl, string? Text, IReadOnlyList<string>? Evidence, string? IdempotencyKey, AssessmentDraft? Draft = null);
 
 /// <summary>
 /// Notes on requests and package versions: plain text from agents and people that helps the people who decide.
@@ -34,7 +34,7 @@ public sealed class NotesController(INoteService service) : ControllerBase
     public async Task<IActionResult> Add([FromBody] AddNoteBody body, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
     {
         var result = await service.AddAsync(
-            new AddNote(body.RequestId, body.Purl, body.Text, body.Evidence, body.IdempotencyKey ?? idempotencyKey),
+            new AddNote(body.RequestId, body.Purl, body.Text, body.Evidence, body.IdempotencyKey ?? idempotencyKey, body.Draft),
             NoteAuthor.From(User),
             cancellationToken);
         if (!result.IsSuccess)

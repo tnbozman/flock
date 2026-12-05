@@ -104,6 +104,26 @@ public sealed class PyPIProvider(IHttpClientFactory clients, IOptions<PyPIProvid
         return new ApprovedArtifact(await DownloadAsync(file, cancellationToken), expected);
     }
 
+    public async Task<PackageArchive?> OpenArchiveAsync(string name, string version, ApprovedVersion? approved, CancellationToken cancellationToken)
+    {
+        var project = await FetchAsync(PyPINames.Normalize(name), cancellationToken);
+        var release = project.Release(version);
+        if (release is null || PyPIProject.IsYanked(release))
+        {
+            throw new UpstreamException(UpstreamFailure.NotFound, $"The package index no longer has {name} {version} (deleted or yanked).");
+        }
+
+        var files = approved is null
+            ? release
+            : PyPIProject.ApprovedFiles(release, approved.Integrity)
+                ?? throw new UpstreamException(UpstreamFailure.Mismatch, $"The files of {name} {version} no longer match the ones approved.");
+        var file = PyPIProject.ArchiveToCompare(files)
+            ?? throw new UpstreamException(UpstreamFailure.NotFound, $"{name} {version} has no sdist or wheel flock can read.");
+        var format = file.IsWheel || file.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ArchiveFormat.Zip : ArchiveFormat.TarGzip;
+        var expected = Integrity.FromDigest("sha256", Convert.FromHexString(file.Sha256));
+        return new PackageArchive(await DownloadAsync(file, cancellationToken), file.FileName, format, expected);
+    }
+
     public Lockfile ReadLockfile(string content) => RequirementsReader.Read(content);
 
     public async Task<IReadOnlyDictionary<string, Integrity?>> GetUpstreamIntegritiesAsync(

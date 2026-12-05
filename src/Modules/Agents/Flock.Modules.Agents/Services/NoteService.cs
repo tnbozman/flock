@@ -4,6 +4,7 @@ using Flock.BuildingBlocks.Events;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Packages;
 using Flock.BuildingBlocks.Results;
+using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Agents.Contracts;
 using Flock.Modules.Agents.Data;
 using Flock.Modules.Identity.Contracts;
@@ -18,7 +19,8 @@ namespace Flock.Modules.Agents.Services;
 /// <param name="Text">Up to 4,000 characters of plain text.</param>
 /// <param name="Evidence">Up to 10 ids of the evidence it cites, such as advisory ids or signal codes.</param>
 /// <param name="IdempotencyKey">An agent passes the id of the event it acts on, so the same note twice is stored once.</param>
-public sealed record AddNote(Guid? RequestId, string? Purl, string? Text, IReadOnlyList<string>? Evidence, string? IdempotencyKey);
+/// <param name="Draft">A draft risk assessment for a cyber lead to start from. Only on a note about one version.</param>
+public sealed record AddNote(Guid? RequestId, string? Purl, string? Text, IReadOnlyList<string>? Evidence, string? IdempotencyKey, AssessmentDraft? Draft = null);
 
 /// <summary>
 /// A note as flock shows it. <c>Agent</c> is true for a note an agent wrote: <c>AgentName</c> is its token's name and
@@ -34,7 +36,8 @@ public sealed record NoteView(
     string AuthorName,
     bool Agent,
     string? AgentName,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    AssessmentDraft? Draft = null);
 
 /// <summary>A note and whether this call stored it (false when the same note was already there).</summary>
 public sealed record NoteResult(NoteView Note, bool Created);
@@ -65,6 +68,9 @@ public interface INoteService
 
     /// <summary>The notes on a request, or on a package version, oldest first.</summary>
     Task<Result<IReadOnlyList<NoteView>>> ListAsync(Guid? requestId, string? purl, CancellationToken cancellationToken);
+
+    /// <summary>The draft assessment a note carries, or null.</summary>
+    Task<DraftView?> GetDraftAsync(Guid noteId, CancellationToken cancellationToken);
 }
 
 internal sealed partial class NoteService(
@@ -109,6 +115,18 @@ internal sealed partial class NoteService(
             return new Error(AgentsErrors.UnknownRequest, "flock has no such request.");
         }
 
+        AssessmentDraft? draft = null;
+        if (note.Draft is not null)
+        {
+            var checkedDraft = await CheckDraftAsync(note.Draft, about.Value, cancellationToken);
+            if (!checkedDraft.IsSuccess)
+            {
+                return checkedDraft.Error!;
+            }
+
+            draft = checkedDraft.Value;
+        }
+
         var id = Guid.NewGuid();
         var record = new NoteRecord
         {
@@ -123,13 +141,16 @@ internal sealed partial class NoteService(
             AgentName = author.AgentName,
             IdempotencyKey = string.IsNullOrEmpty(key) ? id.ToString() : key,
             CreatedAt = clock.GetUtcNow(),
+            DraftAdvisoryIds = draft is null ? null : string.Join(' ', draft.AdvisoryIds),
+            DraftRationale = draft?.Rationale,
+            DraftDays = draft?.Days,
         };
         var (stored, created) = await repository.AddOnceAsync(record, cancellationToken);
         if (created)
         {
             var where = stored.RequestId is { } on ? on.ToString() : stored.Purl!;
             LogAdded(logger, stored.Id, where, author.Id, author.AgentName ?? "-");
-            await events.PublishAsync(EventSource, new NoteAdded(stored.Id, stored.RequestId, stored.Purl, stored.AuthorId, stored.AuthorName, stored.AgentName, evidence), cancellationToken);
+            await events.PublishAsync(EventSource, new NoteAdded(stored.Id, stored.RequestId, stored.Purl, stored.AuthorId, stored.AuthorName, stored.AgentName, evidence) { Draft = stored.DraftDays is not null }, cancellationToken);
         }
         else
         {
@@ -152,6 +173,66 @@ internal sealed partial class NoteService(
             : await repository.ForPurlAsync(about.Value!, cancellationToken);
         return notes.Select(View).ToList();
     }
+
+    public async Task<DraftView?> GetDraftAsync(Guid noteId, CancellationToken cancellationToken) =>
+        await repository.GetAsync(noteId, cancellationToken) is { Purl: { } purl } note && Draft(note) is { } draft
+            ? new DraftView(note.Id, purl, draft, note.AuthorName, note.AgentName, note.CreatedAt)
+            : null;
+
+    /// <summary>
+    /// Holds a draft to what a cyber lead could record: about one version, only advisories that affect it now and
+    /// none that report malware, a rationale and a length within the assessment rules. A draft decides nothing, but
+    /// one that couldn't be recorded would only mislead.
+    /// </summary>
+    private async Task<Result<AssessmentDraft>> CheckDraftAsync(AssessmentDraft draft, string? purl, CancellationToken cancellationToken)
+    {
+        if (purl is null || !PackageUrl.TryParse(purl, out var version))
+        {
+            return new Error(AgentsErrors.InvalidDraft, "A draft assessment is about one package version: put it on a note about that version, not on a request.");
+        }
+
+        var rules = await sender.SendAsync(new GetAssessmentRules(), cancellationToken);
+        var rationale = Clean(draft.Rationale);
+        if (rationale.Length < rules.MinRationale || rationale.Length > MaxLength)
+        {
+            return new Error(AgentsErrors.InvalidDraft, $"A draft's rationale is {rules.MinRationale} to {MaxLength} characters of plain text.");
+        }
+
+        if (draft.Days < 1 || draft.Days > rules.MaxDays)
+        {
+            return new Error(AgentsErrors.InvalidDraft, $"A draft proposes 1 to {rules.MaxDays} days.");
+        }
+
+        var ids = (draft.AdvisoryIds ?? []).Select(i => i.Trim()).Where(i => i.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count is 0 or > MaxEvidence)
+        {
+            return new Error(AgentsErrors.InvalidDraft, $"A draft names 1 to {MaxEvidence} advisories to accept.");
+        }
+
+        var found = await sender.SendAsync(new FindAdvisories(version.Type, [new AdvisoryQuery(version.FullName, version.Version!)]), cancellationToken);
+        if (!found.IsSuccess)
+        {
+            return found.Error!;
+        }
+
+        var affecting = found.Value!.SelectMany(v => v.Advisories).ToList();
+        if (ids.FirstOrDefault(id => affecting.All(a => a.Id != id)) is { } unknown)
+        {
+            return new Error(AgentsErrors.InvalidDraft, $"{unknown} doesn't affect {purl}. A draft names only advisories flock shows for the version.");
+        }
+
+        if (affecting.FirstOrDefault(a => a.Malicious && ids.Contains(a.Id)) is { } malware)
+        {
+            return new Error(AgentsErrors.InvalidDraft, $"{malware.Id} reports {purl} as malware, which can't be risk-accepted, so there's nothing to draft.");
+        }
+
+        return new AssessmentDraft(ids, rationale, draft.Days);
+    }
+
+    private static AssessmentDraft? Draft(NoteRecord n) =>
+        n.DraftDays is { } days && n.DraftRationale is { } rationale
+            ? new AssessmentDraft((n.DraftAdvisoryIds ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries), rationale, days)
+            : null;
 
     /// <summary>The canonical package URL a note is about, or null for a request; an error unless exactly one is given.</summary>
     private static Result<string?> About(Guid? requestId, string? purl)
@@ -192,7 +273,7 @@ internal sealed partial class NoteService(
     }
 
     private static NoteView View(NoteRecord n) => new(
-        n.Id, n.RequestId, n.Purl, n.Text, n.Evidence.Split(' ', StringSplitOptions.RemoveEmptyEntries), n.AuthorId, n.AuthorName, n.AgentTokenId is not null, n.AgentName, n.CreatedAt);
+        n.Id, n.RequestId, n.Purl, n.Text, n.Evidence.Split(' ', StringSplitOptions.RemoveEmptyEntries), n.AuthorId, n.AuthorName, n.AgentTokenId is not null, n.AgentName, n.CreatedAt, Draft(n));
 
     [LoggerMessage(EventId = 11001, Level = LogLevel.Information, Message = "Note {NoteId} added to {About} by {AuthorId} (agent {Agent})")]
     private static partial void LogAdded(ILogger logger, Guid noteId, string about, string authorId, string agent);

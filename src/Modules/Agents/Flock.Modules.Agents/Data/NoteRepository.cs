@@ -16,6 +16,9 @@ public interface INoteRepository
 
     /// <summary>The notes on a package version, oldest first.</summary>
     Task<IReadOnlyList<NoteRecord>> ForPurlAsync(string purl, CancellationToken cancellationToken);
+
+    /// <summary>One note, or null.</summary>
+    Task<NoteRecord?> GetAsync(Guid id, CancellationToken cancellationToken);
 }
 
 internal sealed class NoteRepository(AgentsDbContext db) : INoteRepository
@@ -46,6 +49,9 @@ internal sealed class NoteRepository(AgentsDbContext db) : INoteRepository
 
     public async Task<IReadOnlyList<NoteRecord>> ForPurlAsync(string purl, CancellationToken cancellationToken) =>
         Oldest(await db.Notes.AsNoTracking().Where(n => n.Purl == purl).ToListAsync(cancellationToken));
+
+    public Task<NoteRecord?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Notes.AsNoTracking().SingleOrDefaultAsync(n => n.Id == id, cancellationToken);
 
     private Task<NoteRecord?> FindAsync(string authorId, string key, CancellationToken cancellationToken) =>
         db.Notes.AsNoTracking().SingleOrDefaultAsync(n => n.AuthorId == authorId && n.IdempotencyKey == key, cancellationToken);

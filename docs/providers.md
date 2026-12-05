@@ -74,3 +74,5 @@ first night:
    `tests/Flock.Maintenance.Tests/Recorded.cs`.
 3. Add a row above and its watch sources, and any JSON answers worth tracking to `UpstreamDrift.Targets`.
 4. Add its real client to the nightly `installs` job (and a `deploy/e2e/<client>.sh`).
+5. Implement `OpenArchiveAsync` if its packages are archives, so reviewers and the flock agent can see what changed
+   inside a version ([content-diff.md](content-diff.md)), with a recorded archive under `tests/fixtures/<ecosystem>/`.

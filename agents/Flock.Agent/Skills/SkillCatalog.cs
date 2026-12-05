@@ -86,7 +86,10 @@ public sealed partial class SkillCatalog(IOptions<AgentOptions> options, ILogger
             }
 
             var instructions = StripFrontmatter(await definition.GetContentAsync(cancellationToken));
-            skills.Add(new Skill(front.Name, front.Description, events, Words(front.AllowedTools), NullIfBlank(Meta(front, Skill.ModelKey)), instructions, origin, definition));
+            skills.Add(new Skill(front.Name, front.Description, events, Words(front.AllowedTools), NullIfBlank(Meta(front, Skill.ModelKey)), instructions, origin, definition)
+            {
+                DraftsAssessments = Words(Meta(front, Skill.DraftsKey)).Contains("assessment"),
+            });
         }
 
         return skills;

@@ -49,6 +49,8 @@ public sealed class AdvisoriesModule : IModule
         services.AddSingleton<IFlockWatch, FlockWatch>();
         services.AddHostedService<FlockWatchWorker>();
         services.AddRequestHandler<FindAdvisories, Result<IReadOnlyList<VersionAdvisories>>, FindAdvisoriesHandler>();
+        services.AddRequestHandler<GetAssessmentRules, AssessmentRules, AssessmentHandlers>();
+        services.AddRequestHandler<ListAssessments, IReadOnlyList<AssessmentSummary>, AssessmentHandlers>();
     }
 
     private static void AddFeed(IServiceCollection services, string name, Func<AdvisoriesOptions, Uri> address) =>

@@ -220,7 +220,7 @@ internal sealed partial class Notifier(INotificationService notifications, ISend
 
     public Task HandleAsync(CloudEvent<RiskExpiring> envelope, CancellationToken cancellationToken) =>
         Safely(envelope.Type, () => notifications.RaiseAsync(
-            new NotificationDraft(NotificationKinds.RiskExpiring, envelope.Data.AssessmentId.ToString(), $"The accepted risk on {envelope.Data.Purl} runs out {envelope.Data.Until:yyyy-MM-dd}",
+            new NotificationDraft(NotificationKinds.RiskExpiring, $"{envelope.Data.Purl} {envelope.Data.AssessmentId}", $"The accepted risk on {envelope.Data.Purl} runs out {envelope.Data.Until:yyyy-MM-dd}",
                 $"{envelope.Data.AssessedBy} accepted {string.Join(", ", envelope.Data.AdvisoryIds)}. After {envelope.Data.Until:yyyy-MM-dd} the version is quarantined again unless a cyber lead assesses it afresh.",
                 $"/advisories?purl={Uri.EscapeDataString(envelope.Data.Purl)}"),
             [new RoleAudience(FlockRoles.CyberLead)], cancellationToken));

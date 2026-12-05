@@ -108,6 +108,34 @@ public sealed class NpmProvider(IHttpClientFactory clients, IOptions<NpmProvider
         }
     }
 
+    public async Task<PackageArchive?> OpenArchiveAsync(string name, string version, ApprovedVersion? approved, CancellationToken cancellationToken)
+    {
+        var packument = await FetchPackumentAsync(name, abbreviated: true, cancellationToken);
+        var dist = packument["versions"]?[version]?["dist"]
+            ?? throw new UpstreamException(UpstreamFailure.NotFound, $"The npm registry no longer has {name}@{version}.");
+        var integrity = dist["integrity"] is JsonValue i && i.TryGetValue<string>(out var sri) ? Integrity.Strongest(sri) : null;
+        if (integrity is null)
+        {
+            throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry publishes no sha256 or stronger hash for {name}@{version}.");
+        }
+
+        if (approved is not null && !approved.Integrity.Equals(integrity))
+        {
+            throw new UpstreamException(UpstreamFailure.Mismatch, $"The npm registry's hash for {name}@{version} no longer matches the one approved.");
+        }
+
+        // The tarball's own name, from the link upstream gives; the gate's route keeps it in the package's folder.
+        var link = dist["tarball"] is JsonValue t && t.TryGetValue<string>(out var url) && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null;
+        var fileName = link is null ? null : Uri.UnescapeDataString(link.Segments[^1]);
+        if (fileName is null || !fileName.EndsWith(".tgz", StringComparison.Ordinal) || fileName.Contains('/', StringComparison.Ordinal) || fileName.Contains('\\', StringComparison.Ordinal) || fileName.StartsWith('.'))
+        {
+            throw new UpstreamException(UpstreamFailure.Invalid, $"The npm registry's tarball link for {name}@{version} isn't one flock can follow.");
+        }
+
+        var artifact = await OpenArtifactAsync(new ArtifactRequest(name, version, fileName), cancellationToken);
+        return new PackageArchive(artifact, fileName, ArchiveFormat.TarGzip, approved?.Integrity ?? integrity);
+    }
+
     public async Task<UpstreamArtifact> OpenArtifactAsync(ArtifactRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Get, $"{NpmRequestParser.ForUrl(request.Name)}/-/{request.FileName}");

@@ -201,6 +201,10 @@ export interface Assessment {
   at: string
   expiresAt: string
   live: boolean
+  /** Whose draft it started from, such as "Dana (agent: flock-agent)", when the cyber lead started from one. */
+  draftedBy?: string | null
+  /** True when the cyber lead recorded the draft unchanged; false when they changed it. */
+  asDrafted?: boolean | null
 }
 
 /** One version in a requested tree. */
@@ -266,6 +270,53 @@ export interface Note {
   /** The agent token's name. */
   agentName?: string | null
   createdAt: string
+  /** A draft risk assessment for the note's version, for a cyber lead to check, change and record (or not). */
+  draft?: AssessmentDraft | null
+}
+
+/** A draft risk assessment on a note. flock checked its advisories and limits; it decides nothing. */
+export interface AssessmentDraft {
+  advisoryIds: string[]
+  rationale: string
+  days: number
+}
+
+/** A file in a version comparison: its size before and after, in bytes. */
+export interface FileChange {
+  path: string
+  before?: number | null
+  after?: number | null
+}
+
+/** Something in an added or changed file that's worth a look, such as an install script. Never the file's text. */
+export interface ContentFinding {
+  code: string
+  path: string
+  detail?: string | null
+}
+
+/** One side of a comparison: the archive flock read in memory and checked against its hash. */
+export interface ArchiveSummary {
+  purl: string
+  fileName: string
+  integrity: string
+  approved: boolean
+  files: number
+  bytes: number
+}
+
+/** What changed inside a package between two versions, from GET /api/v1/compare. */
+export interface VersionComparison {
+  from: ArchiveSummary
+  to: ArchiveSummary
+  unchanged: number
+  added: FileChange[]
+  removed: FileChange[]
+  changed: FileChange[]
+  findings: ContentFinding[]
+  addedCount: number
+  removedCount: number
+  changedCount: number
 }
 
 /** A token just created: the only time its value is shown. */

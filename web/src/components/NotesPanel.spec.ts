@@ -37,6 +37,21 @@ describe('notes', () => {
     wrapper.unmount()
   })
 
+  it('shows a draft risk assessment on a note, and where a cyber lead can start from it', async () => {
+    const purl = 'pkg:npm/left-pad@1.1.3'
+    fakeFetch({
+      [`GET /api/v1/notes?purl=${encodeURIComponent(purl)}`]: [
+        { ...agentNote, requestId: null, purl, draft: { advisoryIds: ['GHSA-f1ck-kev0-0001'], rationale: 'Not reachable.', days: 30 } },
+      ],
+    })
+    const { wrapper } = await render(NotesPanel, { purl })
+
+    const shown = wrapper.find('[data-test=note-draft]')
+    expect(shown.text()).toContain('accept GHSA-f1ck-kev0-0001 for 30 days')
+    expect(shown.find('[data-test=draft-link]').attributes('href')).toBe(`/advisories?purl=${purl}`)
+    wrapper.unmount()
+  })
+
   it('lets someone who may add notes add one to a version', async () => {
     useAuth().profile.value = person(['flock.read', 'flock.note'])
     let listed: Note[] = []

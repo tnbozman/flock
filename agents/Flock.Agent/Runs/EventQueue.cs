@@ -22,12 +22,12 @@ public sealed class EventQueue(IOptions<AgentOptions> options)
 
     public ChannelReader<FlockEvent> Reader => channel.Reader;
 
-    /// <summary>Queues an event, unless this replica saw it recently (flock retried a delivery that did arrive).</summary>
+    /// <summary>Queues an event, unless this replica saw it recently (flock retried a delivery that did arrive, or raised the same occurrence twice).</summary>
     public QueueResult TryEnqueue(FlockEvent flockEvent)
     {
         lock (recent)
         {
-            if (recent.Contains(flockEvent.Id))
+            if (recent.Contains(flockEvent.Occurrence))
             {
                 return QueueResult.Duplicate;
             }
@@ -37,8 +37,8 @@ public sealed class EventQueue(IOptions<AgentOptions> options)
                 return QueueResult.Full;
             }
 
-            recent.Add(flockEvent.Id);
-            recentOrder.Enqueue(flockEvent.Id);
+            recent.Add(flockEvent.Occurrence);
+            recentOrder.Enqueue(flockEvent.Occurrence);
             if (recentOrder.Count > Remembered)
             {
                 recent.Remove(recentOrder.Dequeue());

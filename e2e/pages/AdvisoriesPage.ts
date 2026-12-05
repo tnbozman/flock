@@ -70,4 +70,28 @@ export class AdvisoriesPage {
   penned(purl: string) {
     return this.page.locator(`[data-test=pen-item][data-purl="${purl}"]`)
   }
+
+  /** Drafts of a risk assessment for the checked version, from the flock agent or a person. */
+  get drafts() {
+    return this.page.getByTestId('draft')
+  }
+
+  /** Fills the form from a draft; the cyber lead still reads, changes and records it. */
+  async startFromDraft(author: string) {
+    await this.drafts.filter({ hasText: author }).getByTestId('start-from-draft').click()
+    await expect(this.page.getByTestId('started-from')).toBeVisible()
+  }
+
+  /** Adds words to the rationale already in the form (from a draft), and records the assessment. */
+  async amendAndAccept(more: string) {
+    const rationale = this.page.getByTestId('rationale')
+    await rationale.fill(`${await rationale.inputValue()} ${more}`)
+    await this.page.getByTestId('assess').click()
+    await expect(this.recorded).toBeVisible()
+  }
+
+  /** The recorded assessments list's line saying whose draft an assessment started from. */
+  draftedBy(purl: string) {
+    return this.page.getByTestId('assessments').locator('li', { hasText: purl }).getByTestId('drafted-by')
+  }
 }

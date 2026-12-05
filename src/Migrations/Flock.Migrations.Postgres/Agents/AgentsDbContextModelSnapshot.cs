@@ -49,6 +49,17 @@ namespace Flock.Migrations.Postgres.Agents
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DraftAdvisoryIds")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<int?>("DraftDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DraftRationale")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<string>("Evidence")
                         .IsRequired()
                         .HasMaxLength(2048)

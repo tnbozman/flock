@@ -32,7 +32,8 @@ public static class AuditDescriber
         TreeApproved e => new(e.Reviewer, $"{e.Reviewer} approved a {e.Ecosystem} tree: {Plural(e.ApprovedCount, "version")} joined the flock."),
         TreeRejected e => new(e.Reviewer, $"{e.Reviewer} rejected a {e.Ecosystem} tree: {e.Reason}" + (e.Alternative is { } alt ? $" Use {alt} instead." : string.Empty)),
         ReviewPolicyChanged e => new(e.ChangedBy, $"{e.ChangedBy} set the review policy {e.Setting} to {e.Value}."),
-        RiskAccepted e => new(e.AssessedBy, $"{e.AssessedBy} accepted the risk of {string.Join(", ", e.AdvisoryIds)} on {e.Subject} until {e.Until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}."),
+        RiskAccepted e => new(e.AssessedBy, $"{e.AssessedBy} accepted the risk of {string.Join(", ", e.AdvisoryIds)} on {e.Subject} until {e.Until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"
+            + (e.DraftedBy is { } drafter ? $", starting from {drafter}'s draft{(e.AsDrafted == true ? " unchanged" : ", which they changed")}." : ".")),
         FlockScanned e => new(e.By, $"{e.By} scanned {Plural(e.Checked, "version")} for advisories: {e.Affected} affected, {e.Quarantined} quarantined."),
         WatchFailed e => new("the hourly watch", $"The hourly watch is failing: {e.Reason}"),
         PackageVersionsChanged e => new(e.DecidedBy, $"{Outcome(e.Outcome)}: {string.Join(", ", e.Purls.Count > 0 ? e.Purls : e.Names.Select(n => $"{e.Ecosystem}/{n}"))}."),
@@ -41,7 +42,7 @@ public static class AuditDescriber
         AdvisoryFound e => new("the hourly watch", $"{e.AdvisoryId} ({e.Severity.ToString().ToLowerInvariant()}, below severe) affects approved {e.Purl}; it still installs."),
         RiskExpiring e => new("flock", $"{e.AssessedBy}'s acceptance of {string.Join(", ", e.AdvisoryIds)} on {e.Purl} runs out {e.Until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}."),
         NoteAdded e => new(e.AgentName is { } agent ? $"agent {agent} for {e.AuthorName}" : e.AuthorName,
-            $"{(e.AgentName is { } by ? $"Agent {by}, for {e.AuthorName}," : e.AuthorName)} added a note to {(e.RequestId is { } request ? $"request {request}" : e.Purl)}" + (e.Evidence.Count > 0 ? $", citing {string.Join(", ", e.Evidence)}." : ".")),
+            $"{(e.AgentName is { } by ? $"Agent {by}, for {e.AuthorName}," : e.AuthorName)} added {(e.Draft ? "a draft risk assessment (a cyber lead decides)" : "a note")} to {(e.RequestId is { } request ? $"request {request}" : e.Purl)}" + (e.Evidence.Count > 0 ? $", citing {string.Join(", ", e.Evidence)}." : ".")),
         VersionDeprecated e => new("the head count", $"{e.Purl} was deprecated upstream (\"{e.Message}\"). It's still served; applications that ship it are flagged."),
         IntegrityMismatch e => new("the gate", $"{e.Purl} no longer matches the hash approved for it ({e.Where}); the gate refused it."),
         FlockCounted e => new(e.By, $"Head count: {Plural(e.Checked, "version")} looked for upstream, {e.Lost} lost, {e.Changed} changed, {e.Unreachable} unreachable."),

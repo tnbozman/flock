@@ -23,8 +23,13 @@ public sealed class SkillRunnerTests : IDisposable
 
     private static Dictionary<string, object?> RequestArgs => new() { ["id"] = Webhook.RequestId };
 
-    private SkillRunner Runner(ScriptedModels models, RecordedFlock flock, AgentOptions? options = null) =>
-        new(Agent.Catalog(options), models, flock, Options.Create(options ?? Agent.Options()), NullLoggerFactory.Instance);
+    // A waiting request wakes review-summary and assessment-draft; these tests are about one skill's run, so the
+    // drafting skill is off unless a test turns it on (DraftTests covers it).
+    private SkillRunner Runner(ScriptedModels models, RecordedFlock flock, AgentOptions? options = null)
+    {
+        options ??= Agent.Options(null, "assessment-draft");
+        return new(Agent.Catalog(options), models, flock, Options.Create(options), NullLoggerFactory.Instance);
+    }
 
     [Fact]
     public async Task A_waiting_request_gets_one_summary_note_from_the_model_on_that_request()
@@ -40,7 +45,7 @@ public sealed class SkillRunnerTests : IDisposable
         Assert.Equal(new NoteTarget(Guid.Parse(Webhook.RequestId), null), note.Target);
         Assert.Equal("billing-web asks for pdfmake-lite 2.1.0 from a new publisher.", note.Text);
         Assert.Equal(["new-publisher"], note.Evidence);
-        Assert.Equal("a1b2c3d4e5f60718293a4b5c6d7e8f90:review-summary", note.IdempotencyKey);
+        Assert.Equal($"request-waiting:{Webhook.RequestId}:review-summary", note.IdempotencyKey);
         Assert.Equal(["get_request"], flock.Calls);
         Assert.Contains("Request id: " + Webhook.RequestId, model.Turns[0].User, StringComparison.Ordinal);
         Assert.Contains("# Skill: review-summary", model.Turns[0].Options!.Instructions, StringComparison.Ordinal);
@@ -53,7 +58,7 @@ public sealed class SkillRunnerTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_custom, "greedy"));
         await File.WriteAllTextAsync(Path.Combine(_custom, "greedy", "SKILL.md"),
             "---\nname: greedy\ndescription: Wants everything.\nallowed-tools: get_request add_note request_packages approve_request\nmetadata:\n  flock-events: request-waiting\n---\nGo.\n");
-        var options = Agent.Options(_custom, "review-summary");
+        var options = Agent.Options(_custom, "review-summary", "assessment-draft");
         var model = new ScriptedModel(_ => ScriptedModel.Say("NO NOTE"));
 
         await Runner(new ScriptedModels(("default", model)), Agent.Flock(), options).HandleAsync(Webhook.Parse(Webhook.Event("request-waiting", Webhook.RequestId)), CancellationToken.None);
@@ -145,7 +150,7 @@ public sealed class SkillRunnerTests : IDisposable
         var models = new ScriptedModels(("default", new ScriptedModel(_ => throw new InvalidOperationException("wrong model"))), ("local", new ScriptedModel(_ => ScriptedModel.Say("Quarantined.\nEvidence: none"))));
         var flock = Agent.Flock();
 
-        var run = Assert.Single(await Runner(models, flock, Agent.Options(_custom)).HandleAsync(Webhook.Parse(Webhook.Event("quarantined", "pkg:npm/lodash@4.17.20")), CancellationToken.None));
+        var run = Assert.Single(await Runner(models, flock, Agent.Options(_custom, "assessment-draft")).HandleAsync(Webhook.Parse(Webhook.Event("quarantined", "pkg:npm/lodash@4.17.20")), CancellationToken.None));
 
         Assert.Equal(RunOutcome.Noted, run.Outcome);
         Assert.Equal(["local"], models.Used);
@@ -161,7 +166,7 @@ public sealed class SkillRunnerTests : IDisposable
         var models = new ScriptedModels(("default", new ScriptedModel(_ => throw new InvalidOperationException("must not fall back"))));
         var flock = Agent.Flock();
 
-        var run = Assert.Single(await Runner(models, flock, Agent.Options(_custom)).HandleAsync(Webhook.Parse(Webhook.Event("fix-available", "pkg:npm/a@1.0.0 pkg:npm/a@1.0.1")), CancellationToken.None));
+        var run = Assert.Single(await Runner(models, flock, Agent.Options(_custom, "assessment-draft")).HandleAsync(Webhook.Parse(Webhook.Event("fix-available", "pkg:npm/a@1.0.0 pkg:npm/a@1.0.1")), CancellationToken.None));
 
         Assert.Equal(RunOutcome.UnknownModel, run.Outcome);
         Assert.Empty(models.Used);
@@ -179,7 +184,8 @@ public sealed class SkillRunnerTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_custom, "reassess", "SKILL.md"), "---\nname: reassess\ndescription: x\nmetadata:\n  flock-events: risk-expiring\n---\nGo.\n");
         var flock = Agent.Flock();
 
-        var run = Assert.Single(await Runner(new ScriptedModels(("default", new ScriptedModel(_ => ScriptedModel.Say("x")))), flock, Agent.Options(_custom))
+        // An older flock named only the assessment's id, not the version.
+        var run = Assert.Single(await Runner(new ScriptedModels(("default", new ScriptedModel(_ => ScriptedModel.Say("x")))), flock, Agent.Options(_custom, "assessment-draft", "reassessment-draft"))
             .HandleAsync(Webhook.Parse(Webhook.Event("risk-expiring", Guid.NewGuid().ToString())), CancellationToken.None));
 
         Assert.Equal(RunOutcome.NoTarget, run.Outcome);
@@ -189,7 +195,7 @@ public sealed class SkillRunnerTests : IDisposable
     [Fact]
     public async Task A_model_that_keeps_calling_tools_is_stopped_after_the_configured_rounds()
     {
-        var options = Agent.Options();
+        var options = Agent.Options(null, "assessment-draft");
         options.MaxToolRounds = 3;
         var model = new ScriptedModel(turn => ScriptedModel.Call("get_request", RequestArgs, $"call-{turn.Results.Count()}"));
         var flock = Agent.Flock(WaitingRequest);

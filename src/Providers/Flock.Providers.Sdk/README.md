@@ -39,3 +39,13 @@ manifest's `Digest` (the sha256 of its canonical text), and flock keeps the mani
 the approval. The gate hands it back as `ApprovedVersion.Files`; read it with
 `FileManifest.TryRead`, which refuses one that no longer hashes to the approved value, and verify
 each download against `ExpectedFor(fileName)`. Files that aren't in the manifest aren't served.
+
+## Comparing what changed inside a version
+
+`OpenArchiveAsync(name, version, approved)` tells flock where a version's package archive is, its format
+(`TarGzip` or `Zip`) and the hash to check it against: the approval's hash for an approved version, upstream's
+otherwise. flock downloads it into memory, checks the hash before reading a byte of it, and compares file names,
+sizes and indicators with another version ([docs/content-diff.md](../../../docs/content-diff.md)). Nothing is
+stored. If upstream's hash for an approved version differs from the approval's, throw `UpstreamException.Mismatch`.
+
+The default returns `null`: the ecosystem can't be compared. OCI images do this, since an image isn't one archive.

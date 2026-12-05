@@ -119,6 +119,37 @@ public sealed class MavenProvider(IHttpClientFactory clients, IOptions<MavenProv
         return new ApprovedArtifact(artifact, manifest.ExpectedFor(file)!);
     }
 
+    public async Task<PackageArchive?> OpenArchiveAsync(string name, string version, ApprovedVersion? approved, CancellationToken cancellationToken)
+    {
+        var coordinates = Coordinates(name);
+        FileManifest? manifest;
+        if (approved is not null)
+        {
+            if (!FileManifest.TryRead(approved.Files, approved.Integrity, out manifest))
+            {
+                throw new UpstreamException(UpstreamFailure.Mismatch,
+                    $"flock's record of the files approved for {coordinates.Gav(version)} doesn't match the hash it was approved at.");
+            }
+        }
+        else
+        {
+            manifest = (MavenCoordinates.IsVersion(version) ? await DescribeAsync(coordinates, version, cancellationToken) : null)?.Files
+                ?? throw new UpstreamException(UpstreamFailure.NotFound, $"Maven Central has no {coordinates.Gav(version)}.");
+        }
+
+        // The artifact's own code: the jar (or war, ear, aar...) beside the pom, never sources or javadoc.
+        var stem = coordinates.Stem(version);
+        var main = manifest.Files.Keys
+            .Where(f => f.StartsWith(stem + ".", StringComparison.Ordinal) && ArchiveExtensions.Contains(Path.GetExtension(f)))
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault()
+            ?? throw new UpstreamException(UpstreamFailure.NotFound, $"{coordinates.Gav(version)} is a pom only: there is no code to compare.");
+        var artifact = await DownloadAsync(MavenRequestParser.FilePath(coordinates, version, main), main, cancellationToken);
+        return new PackageArchive(artifact, main, ArchiveFormat.Zip, manifest.ExpectedFor(main)!);
+    }
+
+    private static readonly HashSet<string> ArchiveExtensions = new(StringComparer.Ordinal) { ".jar", ".war", ".ear", ".aar", ".rar" };
+
     public Lockfile ReadLockfile(string content) => MavenLockfileReader.Read(content);
 
     public async Task<IReadOnlyDictionary<string, Integrity?>> GetUpstreamIntegritiesAsync(

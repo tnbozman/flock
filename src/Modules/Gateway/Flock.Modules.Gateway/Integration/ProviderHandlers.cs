@@ -88,6 +88,13 @@ internal sealed class DescribeUpstreamVersionsHandler(IGatewayService gateway)
         new(v.Integrity.ToString(), v.Publisher, v.PreviousVersion, v.PreviousPublisher, v.PublisherChanged, v.PublishedAt, v.InstallScripts, v.HasProvenance, v.ResemblesPopular, v.Files?.Text);
 }
 
+/// <summary>Compares two versions' contents, for the Agents module's MCP tool and anyone else who asks.</summary>
+internal sealed class CompareVersionsHandler(IComparisonService comparisons) : IRequestHandler<CompareVersions, Result<VersionComparison>>
+{
+    public Task<Result<VersionComparison>> HandleAsync(CompareVersions request, CancellationToken cancellationToken) =>
+        comparisons.CompareAsync(request, cancellationToken);
+}
+
 /// <summary>Lists the ecosystems the gate serves.</summary>
 internal sealed class GetEcosystemsHandler(IEnumerable<IEcosystemProvider> providers) : IRequestHandler<GetEcosystems, IReadOnlyList<string>>
 {

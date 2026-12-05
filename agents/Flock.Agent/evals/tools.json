@@ -6,8 +6,8 @@
       "type": "object",
       "properties": {
         "purl": {
-          "type": "string",
-          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0 or pkg:pypi/requests@2.32.3.",
+          "type": "string"
         }
       },
       "required": [
@@ -23,12 +23,12 @@
       "type": "object",
       "properties": {
         "ecosystem": {
-          "type": "string",
-          "description": "npm, pypi, nuget, maven or oci."
+          "description": "npm, pypi, nuget, maven or oci.",
+          "type": "string"
         },
         "name": {
-          "type": "string",
-          "description": "The package's name, with its scope or group where it has one, such as @types/node or org.slf4j/slf4j-api."
+          "description": "The package's name, with its scope or group where it has one, such as @types/node or org.slf4j/slf4j-api.",
+          "type": "string"
         }
       },
       "required": [
@@ -45,8 +45,8 @@
       "type": "object",
       "properties": {
         "purl": {
-          "type": "string",
-          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+          "description": "The package version as a package URL, such as pkg:npm/lodash@4.17.20.",
+          "type": "string"
         }
       },
       "required": [
@@ -62,8 +62,8 @@
       "type": "object",
       "properties": {
         "purl": {
-          "type": "string",
-          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+          "description": "The package version as a package URL.",
+          "type": "string"
         }
       },
       "required": [
@@ -79,8 +79,8 @@
       "type": "object",
       "properties": {
         "purl": {
-          "type": "string",
-          "description": "The package version as a package URL, such as pkg:npm/left-pad@1.3.0."
+          "description": "The package version as a package URL.",
+          "type": "string"
         }
       },
       "required": [
@@ -96,9 +96,9 @@
       "type": "object",
       "properties": {
         "id": {
+          "description": "The request's id.",
           "type": "string",
-          "format": "uuid",
-          "description": "The request's id."
+          "format": "uuid"
         }
       },
       "required": [
@@ -114,46 +114,92 @@
       "type": "object",
       "properties": {
         "requestId": {
+          "description": "The request's id.",
           "type": [
             "string",
             "null"
           ],
           "format": "uuid",
-          "description": "The request's id.",
           "default": null
         },
         "purl": {
+          "description": "The package version as a package URL.",
           "type": [
             "string",
             "null"
           ],
-          "description": "The package version as a package URL.",
+          "default": null
+        }
+      }
+    },
+    "readOnly": true
+  },
+  {
+    "name": "compare_versions",
+    "description": "What changed inside a package between two versions: files added, removed and changed, and what the newer one does that the older one didn't (install scripts, network hosts, starting processes, code built at run time, encoded payloads, native binaries, reading credentials, text addressed to an AI). flock reads both archives in memory and keeps nothing; you get paths, sizes and short findings, never file contents. npm, PyPI, NuGet and Maven.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purl": {
+          "description": "The newer version as a package URL, such as pkg:npm/left-pad@1.3.0.",
+          "type": "string"
+        },
+        "fromVersion": {
+          "description": "The version to compare it with, such as 1.2.0: usually one already approved (get_approved_versions). Leave it out for the release upstream lists before it.",
+          "type": [
+            "string",
+            "null"
+          ],
           "default": null
         }
       },
-      "required": []
+      "required": [
+        "purl"
+      ]
+    },
+    "readOnly": true
+  },
+  {
+    "name": "get_assessments",
+    "description": "The risk assessments cyber leads recorded for a package version, newest first: the advisories accepted, why, by whom, until when, whether it is still live, and whether it was recorded from a draft.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purl": {
+          "description": "The package version as a package URL.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "purl"
+      ]
     },
     "readOnly": true
   },
   {
     "name": "request_packages",
-    "description": "Asks for a lockfile's whole tree to join the flock, for a person in flock to review. This never approves anything.",
+    "description": "Asks for a lockfile's whole tree to join the flock, for a person in flock to review. Versions already in the flock need nothing; green ones join on their own; the rest wait for a team lead, and red ones for a cyber lead's assessment first. This never approves anything.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "ecosystem": {
+          "description": "npm, pypi, nuget, maven or oci.",
           "type": "string"
         },
         "project": {
+          "description": "The project the packages are for, such as billing-web.",
           "type": "string"
         },
         "justification": {
+          "description": "Why the project needs them, in a sentence the reviewer will read.",
           "type": "string"
         },
         "lockfile": {
+          "description": "The lockfile's whole contents: package-lock.json, poetry.lock or uv.lock, packages.lock.json, a Maven dependency list, or an image reference.",
           "type": "string"
         },
         "teamId": {
+          "description": "The team it's for, when the token's person is in more than one.",
           "type": [
             "string",
             "null"
@@ -173,14 +219,16 @@
   },
   {
     "name": "add_note",
-    "description": "Adds a plain-text note to a request or a package version for the people who decide, labelled as yours. It advises; it decides nothing.",
+    "description": "Adds a plain-text note to a request or a package version for the people who decide, labelled as yours. It advises; it decides nothing. A note on one version may carry a draft risk assessment (draftAdvisoryIds, draftRationale, draftDays) that a cyber lead can start from; nothing is accepted until they record it themselves. Pass the id of the event you act on as idempotencyKey, so a note sent twice is stored once.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "text": {
+          "description": "The note: up to 4,000 characters of plain text. Say what you found and cite the evidence.",
           "type": "string"
         },
         "requestId": {
+          "description": "The request it's about.",
           "type": [
             "string",
             "null"
@@ -189,6 +237,7 @@
           "default": null
         },
         "purl": {
+          "description": "The package version it's about, as a package URL.",
           "type": [
             "string",
             "null"
@@ -196,18 +245,53 @@
           "default": null
         },
         "evidence": {
+          "description": "Ids of the evidence it cites (advisory ids, signal codes), up to 10.",
           "type": [
             "array",
             "null"
           ],
           "items": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "default": null
         },
         "idempotencyKey": {
+          "description": "The id of the event or task this note answers.",
           "type": [
             "string",
+            "null"
+          ],
+          "default": null
+        },
+        "draftAdvisoryIds": {
+          "description": "For a draft risk assessment: the advisories it proposes to accept, which must affect the version and not be malware.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "draftRationale": {
+          "description": "For a draft risk assessment: why the risk might be acceptable, for the cyber lead to check.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "draftDays": {
+          "description": "For a draft risk assessment: how many days the acceptance would last.",
+          "type": [
+            "integer",
             "null"
           ],
           "default": null

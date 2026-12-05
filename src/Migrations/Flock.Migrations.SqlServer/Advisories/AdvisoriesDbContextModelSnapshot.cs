@@ -53,6 +53,9 @@ namespace Flock.Migrations.SqlServer.Advisories
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<bool?>("AsDrafted")
+                        .HasColumnType("bit");
+
                     b.Property<string>("AssessorId")
                         .IsRequired()
                         .HasMaxLength(330)
@@ -65,6 +68,13 @@ namespace Flock.Migrations.SqlServer.Advisories
 
                     b.Property<DateTimeOffset>("At")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("DraftNoteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DraftedBy")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<string>("Ecosystem")
                         .IsRequired()

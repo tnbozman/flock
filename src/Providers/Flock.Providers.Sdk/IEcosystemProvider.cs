@@ -70,6 +70,18 @@ public interface IEcosystemProvider
         new(await OpenArtifactAsync(request, cancellationToken).ConfigureAwait(false), approved.Integrity);
 
     /// <summary>
+    /// Opens the archive that holds a version's code (an npm tarball, a Python sdist or wheel, a <c>.nupkg</c>, a
+    /// jar), so flock can compare what is inside two versions. flock reads it in memory, verifies it against
+    /// <see cref="PackageArchive.Expected"/>, keeps no byte of it, and hands on only a summary. For a version in
+    /// the flock, <paramref name="approved"/> is its approval: the provider opens only what was approved, and throws
+    /// <see cref="UpstreamFailure.Mismatch"/> when upstream no longer matches it. Null when the ecosystem has no
+    /// such archive (container images), which is what this default answers.
+    /// </summary>
+    /// <exception cref="UpstreamException">The upstream registry failed, doesn't have the version, or no longer matches its approval.</exception>
+    Task<PackageArchive?> OpenArchiveAsync(string name, string version, ApprovedVersion? approved, CancellationToken cancellationToken) =>
+        Task.FromResult<PackageArchive?>(null);
+
+    /// <summary>
     /// Reads the ecosystem's lockfile (for npm, <c>package-lock.json</c>) into the full tree it pins,
     /// transitive dependencies included. Nothing is fetched.
     /// </summary>
@@ -259,6 +271,28 @@ public sealed class UpstreamArtifact(Stream content, long? length, string conten
         owner?.Dispose();
     }
 }
+
+/// <summary>How a <see cref="PackageArchive"/> is packed.</summary>
+public enum ArchiveFormat
+{
+    /// <summary>A gzipped tar, such as an npm tarball or a Python sdist.</summary>
+    TarGzip,
+
+    /// <summary>A zip, such as a wheel, a <c>.nupkg</c> or a jar.</summary>
+    Zip,
+}
+
+/// <summary>
+/// The archive holding a version's code, being streamed from upstream.
+/// </summary>
+/// <param name="Artifact">The upstream bytes.</param>
+/// <param name="FileName">The archive's file name, such as <c>left-pad-1.3.0.tgz</c>.</param>
+/// <param name="Format">How it is packed.</param>
+/// <param name="Expected">
+/// The hash its bytes must match: for an approved version, the one recorded at approval (or, for a version of
+/// several files, this file's hash bound to it); otherwise the one upstream publishes.
+/// </param>
+public sealed record PackageArchive(UpstreamArtifact Artifact, string FileName, ArchiveFormat Format, Integrity Expected);
 
 /// <summary>An artifact being streamed from upstream, and the hash its bytes must match.</summary>
 public sealed record ApprovedArtifact(UpstreamArtifact Artifact, Integrity Expected);

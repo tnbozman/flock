@@ -102,7 +102,8 @@ flock is a .NET 10 **modular monolith**.
   `ProviderCatalog`, and each gets a route at `/{ecosystem}/`.
 - `agents/Flock.Agent` is the optional **flock agent**, a separate service on Microsoft Agent Framework that
   references no flock project: woken by flock's signed webhooks, it reads through flock's MCP server and adds notes,
-  as its skills say. People still decide ([docs/flock-agent.md](docs/flock-agent.md)).
+  as its skills say, including draft risk assessments a cyber lead can start from. People still decide
+  ([docs/flock-agent.md](docs/flock-agent.md)).
 
 The database is EF Core with Postgres by default and SQL Server supported
 (`Database:Provider` = `postgres` or `sqlserver`).
@@ -249,7 +250,8 @@ NuGet.org ([docs/releasing.md](docs/releasing.md)).
 | 14 | GRC 3, frameworks and reporting |
 | 15 | Agentic 1: flock opens up to agents: agent tokens, notes, the MCP server, fix-available, advisory-found and risk-expiring events |
 | 16 | Agentic 2: the flock agent: a separate Agent Framework service driven by skills, on OpenAI, Anthropic or a local model |
-| 17–19 | Agentic support continues: assessment drafts and package content diffs; agents never decide |
+| 17 | Agentic 3: what changed inside a version ([content diff](docs/content-diff.md)), and the agent's draft risk assessments and re-assessments that cyber leads start from; agents never decide |
+| 18–19 | Agentic support continues |
 | 20 | OT&E: a real-world validation run, every role and ecosystem against live registries with known-vulnerable pins ([plan](docs/ote-plan.md)) |
 
 ## License
