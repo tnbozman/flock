@@ -1,7 +1,9 @@
 using Flock.BuildingBlocks.Data;
 using Flock.BuildingBlocks.Mediator;
 using Flock.BuildingBlocks.Modules;
+using Flock.Modules.Agents.Contracts;
 using Flock.Modules.Agents.Controllers;
+using Flock.Modules.Agents.Integration;
 using Flock.Modules.Agents.Data;
 using Flock.Modules.Agents.Services;
 using Flock.Modules.Identity.Contracts;
@@ -27,6 +29,7 @@ public sealed class AgentsModule : IModule
         services.AddModuleDbContext<AgentsDbContext>(AgentsDbContext.Schema);
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<INoteService, NoteService>();
+        services.AddRequestHandler<GetAssessmentDraft, DraftView?, GetAssessmentDraftHandler>();
 
         services.AddMcpServer(o =>
             {

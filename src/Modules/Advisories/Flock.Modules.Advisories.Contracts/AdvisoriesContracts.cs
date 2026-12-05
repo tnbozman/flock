@@ -187,7 +187,38 @@ public static class AdvisoryErrors
     public const string UnknownAdvisory = "advisories.unknown-advisory";
     public const string NothingToAssess = "advisories.nothing-to-assess";
     public const string MalwareCantBeAccepted = "advisories.malware";
+
+    /// <summary>The assessment names a draft flock doesn't have, or one drafted for another version.</summary>
+    public const string UnknownDraft = "advisories.unknown-draft";
 }
+
+/// <summary>The limits a risk assessment keeps to, for anyone drafting one.</summary>
+/// <param name="MaxDays">The longest an acceptance may last.</param>
+/// <param name="MinRationale">The fewest characters a rationale may have.</param>
+public sealed record AssessmentRules(int MaxDays, int MinRationale);
+
+/// <summary>Asks the Advisories module for the limits a risk assessment keeps to.</summary>
+public sealed record GetAssessmentRules : IRequest<AssessmentRules>;
+
+/// <summary>
+/// A recorded risk assessment of one version, as other modules (and agents, through MCP) see it. A person made it.
+/// <c>Live</c> is false once it has run out. <c>DraftedBy</c> names who drafted it when the cyber lead started from a
+/// draft (such as an agent), and <c>AsDrafted</c> says whether they recorded it unchanged.
+/// </summary>
+public sealed record AssessmentSummary(
+    Guid Id,
+    string Purl,
+    IReadOnlyList<string> AdvisoryIds,
+    string Rationale,
+    string AssessedBy,
+    DateTimeOffset At,
+    DateTimeOffset ExpiresAt,
+    bool Live,
+    string? DraftedBy = null,
+    bool? AsDrafted = null);
+
+/// <summary>Asks for the risk assessments of one version, newest first.</summary>
+public sealed record ListAssessments(string Purl) : IRequest<IReadOnlyList<AssessmentSummary>>;
 
 /// <summary>
 /// A cyber lead accepted the risk of advisories on one version until a date. Intake re-checks
@@ -205,6 +236,12 @@ public sealed record RiskAccepted(
     public static string EventType => "flock.advisories.risk-accepted.v1";
 
     public string Subject => $"pkg:{Ecosystem}/{Name}@{Version}";
+
+    /// <summary>When the cyber lead started from a drafted assessment, who drafted it, such as "Dana (agent: flock agent)".</summary>
+    public string? DraftedBy { get; init; }
+
+    /// <summary>True when recorded exactly as drafted, false when the cyber lead changed it, null when there was no draft.</summary>
+    public bool? AsDrafted { get; init; }
 }
 
 /// <summary>Someone scanned the whole flock for advisories; severe ones were quarantined at once.</summary>

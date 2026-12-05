@@ -53,6 +53,9 @@ namespace Flock.Migrations.Postgres.Advisories
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<bool?>("AsDrafted")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("AssessorId")
                         .IsRequired()
                         .HasMaxLength(330)
@@ -65,6 +68,13 @@ namespace Flock.Migrations.Postgres.Advisories
 
                     b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DraftNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DraftedBy")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
 
                     b.Property<string>("Ecosystem")
                         .IsRequired()

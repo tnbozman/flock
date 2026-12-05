@@ -40,6 +40,15 @@ public sealed class NoteRecord
     public required string IdempotencyKey { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>For a note carrying a draft risk assessment: the advisories it proposes to accept, separated by spaces.</summary>
+    public string? DraftAdvisoryIds { get; set; }
+
+    /// <summary>The draft's rationale, plain text.</summary>
+    public string? DraftRationale { get; set; }
+
+    /// <summary>How many days the draft proposes.</summary>
+    public int? DraftDays { get; set; }
 }
 
 /// <summary>The Agents data layer. Owns the <c>agents</c> schema and nothing else.</summary>
@@ -63,6 +72,8 @@ public sealed class AgentsDbContext(DbContextOptions<AgentsDbContext> options) :
             e.Property(x => x.AuthorName).HasMaxLength(400);
             e.Property(x => x.AgentName).HasMaxLength(100);
             e.Property(x => x.IdempotencyKey).HasMaxLength(200);
+            e.Property(x => x.DraftAdvisoryIds).HasMaxLength(2048);
+            e.Property(x => x.DraftRationale).HasMaxLength(4000);
             e.HasIndex(x => x.RequestId);
             e.HasIndex(x => x.Purl);
             e.HasIndex(x => new { x.AuthorId, x.IdempotencyKey }).IsUnique();

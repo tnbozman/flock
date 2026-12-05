@@ -30,6 +30,15 @@ public sealed class AssessmentRecord
 
     public DateTimeOffset ExpiresAt { get; set; }
 
+    /// <summary>The note whose draft the cyber lead started from, or null.</summary>
+    public Guid? DraftNoteId { get; set; }
+
+    /// <summary>Who drafted it, such as "Dana (agent: flock agent)".</summary>
+    public string? DraftedBy { get; set; }
+
+    /// <summary>True when recorded exactly as drafted.</summary>
+    public bool? AsDrafted { get; set; }
+
     public IReadOnlyList<string> Advisories => AdvisoryIds.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 }
 
@@ -93,6 +102,7 @@ public sealed class AdvisoriesDbContext(DbContextOptions<AdvisoriesDbContext> op
             e.Property(x => x.Rationale).HasMaxLength(4000);
             e.Property(x => x.AssessorId).HasMaxLength(330);
             e.Property(x => x.AssessorName).HasMaxLength(256);
+            e.Property(x => x.DraftedBy).HasMaxLength(512);
             e.Ignore(x => x.Advisories);
             e.HasIndex(x => new { x.Ecosystem, x.Name, x.Version });
         });

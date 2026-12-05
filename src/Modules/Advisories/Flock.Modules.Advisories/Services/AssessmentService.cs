@@ -5,6 +5,7 @@ using Flock.BuildingBlocks.Results;
 using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Advisories.Data;
 using Flock.Modules.Advisories.Integration;
+using Flock.Modules.Agents.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Identity.Contracts;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,11 @@ namespace Flock.Modules.Advisories.Services;
 /// <param name="AdvisoryIds">The advisories accepted. Empty means every advisory affecting it now.</param>
 /// <param name="Rationale">Why the risk is acceptable: not reachable, mitigated, no fix yet and needed, and so on.</param>
 /// <param name="Days">How long the acceptance lasts, from 1 to <see cref="AdvisoriesOptions.MaxAssessmentDays"/>.</param>
-public sealed record RecordAssessment(string Purl, IReadOnlyList<string>? AdvisoryIds, string Rationale, int Days);
+/// <param name="DraftNoteId">
+/// The note carrying the draft the cyber lead started from, if any. The assessment is still theirs: the draft only
+/// lets the audit trail show who drafted it and whether they changed it.
+/// </param>
+public sealed record RecordAssessment(string Purl, IReadOnlyList<string>? AdvisoryIds, string Rationale, int Days, Guid? DraftNoteId = null);
 
 /// <summary>An assessment as the web app shows it.</summary>
 public sealed record AssessmentView(
@@ -30,7 +35,9 @@ public sealed record AssessmentView(
     string AssessedBy,
     DateTimeOffset At,
     DateTimeOffset ExpiresAt,
-    bool Live);
+    bool Live,
+    string? DraftedBy = null,
+    bool? AsDrafted = null);
 
 /// <summary>Risk assessments: the vet check. Only cyber leads record them; agents never do.</summary>
 public interface IAssessmentService
@@ -38,6 +45,9 @@ public interface IAssessmentService
     Task<Result<AssessmentView>> RecordAsync(RecordAssessment assessment, PersonRef assessor, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AssessmentView>> ListAsync(string? purl, CancellationToken cancellationToken);
+
+    /// <summary>The limits an assessment keeps to.</summary>
+    AssessmentRules Rules { get; }
 }
 
 internal sealed partial class AssessmentService(
@@ -51,6 +61,8 @@ internal sealed partial class AssessmentService(
 {
     private const int MinimumRationale = 20;
     private const int ListLimit = 200;
+
+    public AssessmentRules Rules => new(options.Value.MaxAssessmentDays, MinimumRationale);
 
     public async Task<Result<AssessmentView>> RecordAsync(RecordAssessment assessment, PersonRef assessor, CancellationToken cancellationToken)
     {
@@ -96,6 +108,16 @@ internal sealed partial class AssessmentService(
             return new Error(AdvisoryErrors.MalwareCantBeAccepted, $"{malware.Id} reports {purl} as malware. Malware can't be risk-accepted; use another package.");
         }
 
+        DraftView? draft = null;
+        if (assessment.DraftNoteId is { } noteId)
+        {
+            draft = await sender.SendAsync(new GetAssessmentDraft(noteId), cancellationToken);
+            if (draft is null || draft.Purl != purl.ToString())
+            {
+                return new Error(AdvisoryErrors.UnknownDraft, $"flock has no draft assessment {noteId} for {purl}.");
+            }
+        }
+
         var now = clock.GetUtcNow();
         var key = purl.ToString();
         var record = new AssessmentRecord
@@ -110,6 +132,9 @@ internal sealed partial class AssessmentService(
             AssessorName = assessor.Name,
             At = now,
             ExpiresAt = now.AddDays(assessment.Days),
+            DraftNoteId = draft?.NoteId,
+            DraftedBy = draft?.DraftedBy,
+            AsDrafted = draft is null ? null : AsDrafted(draft.Draft, wanted, rationale, assessment.Days),
         };
 
         // Once every severe advisory is accepted, a quarantined version may come back, until the earliest
@@ -130,7 +155,7 @@ internal sealed partial class AssessmentService(
         await repository.AddAsync(record, cancellationToken);
         LogAssessed(logger, key, record.AdvisoryIds, record.ExpiresAt, assessor.Id);
         await events.PublishAsync(AdvisoryService.EventSource,
-            new RiskAccepted(record.Id, purl.Type, purl.FullName, purl.Version, wanted, record.ExpiresAt, assessor.Name), cancellationToken);
+            new RiskAccepted(record.Id, purl.Type, purl.FullName, purl.Version, wanted, record.ExpiresAt, assessor.Name) { DraftedBy = record.DraftedBy, AsDrafted = record.AsDrafted }, cancellationToken);
         return View(record, now);
     }
 
@@ -150,7 +175,13 @@ internal sealed partial class AssessmentService(
     }
 
     private static AssessmentView View(AssessmentRecord a, DateTimeOffset now) =>
-        new(a.Id, PackageUrl.Create(a.Ecosystem, a.Name, a.Version).ToString(), a.Advisories, a.Rationale, a.AssessorName, a.At, a.ExpiresAt, a.ExpiresAt > now);
+        new(a.Id, PackageUrl.Create(a.Ecosystem, a.Name, a.Version).ToString(), a.Advisories, a.Rationale, a.AssessorName, a.At, a.ExpiresAt, a.ExpiresAt > now, a.DraftedBy, a.AsDrafted);
+
+    /// <summary>Whether the cyber lead recorded the draft unchanged: the same advisories, rationale and length.</summary>
+    internal static bool AsDrafted(AssessmentDraft draft, IReadOnlyCollection<string> accepted, string rationale, int days) =>
+        draft.Days == days
+        && string.Equals(draft.Rationale.Trim(), rationale.Trim(), StringComparison.Ordinal)
+        && draft.AdvisoryIds.ToHashSet(StringComparer.Ordinal).SetEquals(accepted);
 
     [LoggerMessage(EventId = 7005, Level = LogLevel.Information, Message = "Risk of {Purl} accepted for {Advisories} until {Until} by {Assessor}")]
     private static partial void LogAssessed(ILogger logger, string purl, string advisories, DateTimeOffset until, string assessor);

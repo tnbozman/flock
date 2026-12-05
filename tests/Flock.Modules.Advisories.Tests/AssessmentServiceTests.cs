@@ -1,6 +1,7 @@
 using Flock.BuildingBlocks.Results;
 using Flock.Modules.Advisories.Contracts;
 using Flock.Modules.Advisories.Services;
+using Flock.Modules.Agents.Contracts;
 using Flock.Modules.Catalogue.Contracts;
 using Flock.Modules.Identity.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -98,5 +99,39 @@ public sealed class AssessmentServiceTests : Feeds
 
         Assert.Equal(["pkg:npm/%40types/node@22.1.0", "pkg:npm/left-pad@1.1.3"], all.Select(a => a.Purl));
         Assert.False(Assert.Single(leftPad).Live);
+    }
+
+    [Theory]
+    [InlineData(30, Why, true)]
+    [InlineData(14, Why, false)]
+    [InlineData(30, "Only runs in our build container; checked the call sites myself.", false)]
+    public async Task Starting_from_a_draft_records_who_drafted_it_and_whether_the_cyber_lead_changed_it(int days, string rationale, bool asDrafted)
+    {
+        var note = Guid.NewGuid();
+        Sender.Answer<GetAssessmentDraft, DraftView?>(get => get.NoteId == note
+            ? new DraftView(note, "pkg:npm/left-pad@1.1.3", new AssessmentDraft(["GHSA-f1ck-kev0-0001"], Why, 30), "Dana", "flock agent", Clock.GetUtcNow())
+            : null);
+
+        var view = (await Assessments().RecordAsync(new RecordAssessment("pkg:npm/left-pad@1.1.3", ["GHSA-f1ck-kev0-0001"], rationale, days, note), Cyber, CancellationToken.None)).Value!;
+
+        Assert.Equal(("Dana (agent: flock agent)", asDrafted, "Cy"), (view.DraftedBy, view.AsDrafted, view.AssessedBy));
+        var accepted = Assert.IsType<RiskAccepted>(Assert.Single(Events.Published));
+        Assert.Equal(("Dana (agent: flock agent)", (bool?)asDrafted), (accepted.DraftedBy, accepted.AsDrafted));
+    }
+
+    [Fact]
+    public async Task A_draft_for_another_version_or_none_at_all_is_refused()
+    {
+        var note = Guid.NewGuid();
+        Sender.Answer<GetAssessmentDraft, DraftView?>(get => get.NoteId == note
+            ? new DraftView(note, "pkg:npm/left-pad@1.3.0", new AssessmentDraft(["GHSA-f1ck-kev0-0001"], Why, 30), "Dana", "flock agent", Clock.GetUtcNow())
+            : null);
+
+        var other = await Assessments().RecordAsync(new RecordAssessment("pkg:npm/left-pad@1.1.3", null, Why, 30, note), Cyber, CancellationToken.None);
+        var none = await Assessments().RecordAsync(new RecordAssessment("pkg:npm/left-pad@1.1.3", null, Why, 30, Guid.NewGuid()), Cyber, CancellationToken.None);
+
+        Assert.Equal(AdvisoryErrors.UnknownDraft, other.Error!.Code);
+        Assert.Equal(AdvisoryErrors.UnknownDraft, none.Error!.Code);
+        Assert.Empty(await Db.Assessments.ToListAsync());
     }
 }

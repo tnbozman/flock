@@ -49,6 +49,17 @@ namespace Flock.Migrations.SqlServer.Agents
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("DraftAdvisoryIds")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<int?>("DraftDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DraftRationale")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<string>("Evidence")
                         .IsRequired()
                         .HasMaxLength(2048)
