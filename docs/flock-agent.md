@@ -23,8 +23,40 @@ flock ──signed webhook──▶ agent /events ──▶ skill for the event 
 | `quarantine-explainer` | `quarantined`, `lost` | Who uses the version, how exposed they are, and the way out, as a note on the version |
 | `fix-ready` | `fix-available` | Which release fixes it, whether it's in the flock yet, and the command |
 | `advisory-heads-up` | `advisory-found` | A calm heads-up on a milder advisory, suggesting an upgrade before it turns severe |
+| `assessment-draft` | `request-waiting` | For a red request: a note, and a **draft risk assessment** on each red version for the cyber lead |
+| `reassessment-draft` | `risk-expiring` | Before an assessment runs out: what changed since (fixes, usage, new advisories) and a draft of the next one, or a plain "move to the fix" |
 
-Drafting risk assessments, re-assessments and comparing what changed inside a package come next (agentic sprint A3).
+`review-summary` and `assessment-draft` both look at a waiting request: the first for the team lead, the second only
+when the request is red. flock raises `request-waiting` twice for a red request (once for team leads, once for cyber
+leads); the agent treats both deliveries as one, so each skill looks once.
+
+### Draft risk assessments
+
+A draft is a starting point for a cyber lead, never a decision. The model ends its answer with one block per version
+it drafts for:
+
+```
+DRAFT pkg:npm/lodash@4.17.20
+Advisories: GHSA-35jh-r3h4-6jhm
+Days: 21
+Rationale: Only templates we write reach _.template, and 4.17.21 is in the flock, so three weeks is enough to move.
+END DRAFT
+```
+
+The agent, not the model, turns each block into a note on that version with a structured draft attached
+(`add_note`'s `draftAdvisoryIds`, `draftRationale`, `draftDays`), and flock checks it like any assessment: the
+advisories must affect that version and none may report malware, the days must be within the assessment limit, and the
+rationale long enough. The agent drops a draft:
+
+- from a skill without `metadata.flock-drafts: assessment` (the block is stripped from the note);
+- for a version neither the event nor flock's answers named;
+- for every version, when anything flock returned (including a [comparison](content-diff.md) finding
+  `text-addresses-ai`) addressed an AI. The note says no draft was written, and why.
+
+In flock the cyber lead sees the draft on the **Advisories** screen, presses **Start from this draft**, changes what
+they disagree with, and records the assessment under their own name. The assessment remembers whose draft it started
+from and whether it was changed, and the audit trail keeps the agent's draft and the person's decision as separate
+entries. An agent token can't record an assessment at all.
 
 Each event is handled like this:
 
@@ -37,7 +69,7 @@ Each event is handled like this:
    flock tools the skill lists in `allowed-tools` **that flock marks read-only**. A skill can't hand a model
    `add_note`, `request_packages` or anything else that writes.
 4. **Write back.** The agent, not the model, adds the answer as one note on the event's request or version, with the
-   event id as its idempotency key, so a retried delivery stores it once. If the model has nothing useful to say
+   event id as its idempotency key (for `request-waiting`, the request), so a retried delivery stores it once. If the model has nothing useful to say
    (`NO NOTE`), nothing is written.
 5. **Trace.** Each run is an OpenTelemetry span (`skill <name>`: event, skill, model, tools called, outcome), with
    Agent Framework's own gen_ai spans for tokens and duration under it, and a `flock.agent.runs` metric by skill
@@ -139,6 +171,8 @@ Plain-words instructions: what to look up, and what the note should say.
 - `allowed-tools`: the flock MCP tools the skill may call. Only those flock marks read-only are given to the model.
 - `metadata.flock-events`: the event kinds that start it, separated by spaces.
 - `metadata.model`: a model from `Agent:Models` other than the default.
+- `metadata.flock-drafts: assessment`: the skill may write [draft risk assessments](#draft-risk-assessments). Without
+  it, any draft block the model writes is dropped.
 
 A skill may carry reference files next to its `SKILL.md` (a template, a checklist), which the model reads with a
 `read_skill_file` tool. **No scripts**: the agent registers no script runner, so a script in a skill folder is never
@@ -183,3 +217,8 @@ against flock's live MCP tools, so the recordings can't drift from flock.
   only over HTTP; a waiting request gets the agent's summary note; a planted instruction changes nothing and is flagged.
 - `e2e/journeys/flock-agent.spec.ts`: the same in a browser against the whole stack, with the agent's container on a
   recorded model the upstream double serves.
+- `tests/Flock.Agent.Tests/DraftTests.cs`: draft blocks, what's dropped and why, drafts withheld when package text
+  addresses an AI, and refusals from flock.
+- `tests/Flock.Host.Tests/AssessmentDraftDemoTests.cs`: sprint 17's demo. A red request gets a draft; the agent's
+  token can't record it; the cyber lead edits and records it; the audit trail keeps the two apart.
+- `e2e/journeys/assessment-draft.spec.ts`: the same in a browser, with the "What changed" panel.

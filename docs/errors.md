@@ -306,6 +306,36 @@ idempotency key of at most 200 characters. Returned as 400.
 
 The note names a request flock doesn't have. Returned as 404.
 
+## agents.invalid-draft
+
+A draft risk assessment on a note must be about a package version, name 1 to 10 advisories that affect that
+version now (none reporting malware), last 1 to `Advisories:MaxAssessmentDays` days, and give a rationale long
+enough for an assessment (20 to 4,000 characters). A draft accepts nothing. Returned as 400.
+
+## advisories.unknown-draft
+
+The assessment names a `draftNoteId` that isn't a draft for that version. Record it without the draft, or pick the
+draft from the version's notes. Returned as 400.
+
+## gateway.not-comparable
+
+flock can't compare these two versions: one isn't upstream, there's no earlier version to compare with, or the
+ecosystem's packages aren't archives flock reads (container images). Returned as 400.
+
+## gateway.archive-too-large
+
+A version's archive, its file count or its unpacked size is over the limits in `Gateway:Compare` (64 MB, 20,000
+files, 512 MB by default), so flock won't read it. Returned as 422.
+
+## gateway.archive-mismatch
+
+An archive upstream doesn't match the hash flock approved it with, or the one upstream publishes. flock reads
+nothing from it. Returned as 409.
+
+## gateway.invalid-archive
+
+The archive isn't a readable tar.gz or zip, or holds a path that leaves the archive. Returned as 422.
+
 ## unexpected
 
 flock hit an error it didn't expect. Nothing about the internals is returned.
