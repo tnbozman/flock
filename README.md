@@ -250,6 +250,7 @@ NuGet.org ([docs/releasing.md](docs/releasing.md)).
 | 15 | Agentic 1: flock opens up to agents: agent tokens, notes, the MCP server, fix-available, advisory-found and risk-expiring events |
 | 16 | Agentic 2: the flock agent: a separate Agent Framework service driven by skills, on OpenAI, Anthropic or a local model |
 | 17–19 | Agentic support continues: assessment drafts and package content diffs; agents never decide |
+| 20 | OT&E: a real-world validation run, every role and ecosystem against live registries with known-vulnerable pins ([plan](docs/ote-plan.md)) |
 
 ## License
 
