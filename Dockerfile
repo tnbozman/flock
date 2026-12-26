@@ -8,7 +8,7 @@ RUN npm run build
 
 # Trivy scans container images for the vet check (Advisories:Trivy). Pinned by digest: 0.69.4 to
 # 0.69.6 were a supply-chain compromise (GHSA-69fq-xp46-6x23), so a tag alone is never trusted here.
-FROM aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb AS trivy
+FROM aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 AS trivy
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
