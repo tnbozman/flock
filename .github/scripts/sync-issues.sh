@@ -3,7 +3,7 @@
 #   - an issue whose key is already open gets a comment, not a twin;
 #   - a new issue is opened, labelled, and assigned to the repository's owner;
 #   - an open issue whose key this run proved fixed is closed (drill issues close with their PR, not here).
-# Writes `fix=<JSON array>` to $GITHUB_OUTPUT: the new issues labelled claude-fix, for the fix job.
+# Claude's scheduled task picks up the open issues labelled claude-fix (.github/claude/scheduled.md).
 # Needs GH_TOKEN with issues:write, and GITHUB_REPOSITORY.
 set -euo pipefail
 
@@ -18,7 +18,6 @@ key_of='(.body // "") | capture("<!-- flock-maintenance:(?<k>[^ ]+) -->").k // "
 open_issues=$(gh api "repos/$repo/issues?state=open&labels=maintenance&per_page=100" \
   --jq "[.[] | select(.pull_request == null) | {number, key: ($key_of), drill: ([.labels[].name] | index(\"drill\") != null)}]")
 
-fix='[]'
 count=$(jq '.open | length' "$plan")
 for i in $(seq 0 $((count - 1))); do
   draft=$(jq -c ".open[$i]" "$plan")
@@ -35,9 +34,6 @@ for i in $(seq 0 $((count - 1))); do
     '{title: $d.title, body: $d.body, labels: ($d.labels + ["maintenance"]), assignees: [$owner]}')
   number=$(gh api "repos/$repo/issues" --input - --jq .number <<<"$body")
   echo "opened #$number ($key)"
-  if jq -e '.labels | index("claude-fix")' <<<"$draft" >/dev/null; then
-    fix=$(jq -c --argjson n "$number" '. + [$n]' <<<"$fix")
-  fi
 done
 
 for key in $(jq -r '.resolved[]' "$plan"); do
@@ -47,5 +43,3 @@ for key in $(jq -r '.resolved[]' "$plan"); do
     echo "closed #$number ($key)"
   done
 done
-
-echo "fix=$fix" >> "${GITHUB_OUTPUT:-/dev/stdout}"
