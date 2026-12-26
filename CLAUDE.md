@@ -104,8 +104,9 @@ Tests never call a real model: use `ScriptedModel`. A skill change gets an eval 
 
 ## Maintenance automation (`docs/maintenance.md`)
 
-Nightly live checks, weekly security triage, the innovation scan and the upstream watch run Claude in
-GitHub Actions with the prompts in `.github/claude/`. Those prompts are held to this file. Claude's PRs
-are reviewed and merged by a person; automation never merges, approves, dismisses alerts or fixes a
+GitHub Actions runs the nightly live checks and files issues, with no AI and no Claude credential (never add
+one). Claude's fixes, weekly security triage, innovation scan and upstream watch run from the owner's scheduled
+task in Claude cloud, with the prompts in `.github/claude/` (`scheduled.md` is the entry point). Those prompts
+are held to this file. Claude's PRs are reviewed and merged by a person; automation never merges, approves, dismisses alerts or fixes a
 changed hash of a published version. A new provider needs a canary in `tools/Flock.Maintenance` and a
 section in `docs/providers.md` (`Flock.Maintenance.Tests` fails without them).

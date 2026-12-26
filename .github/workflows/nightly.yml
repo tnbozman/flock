@@ -5,8 +5,9 @@ name: nightly
 #              plus drift of the live answers against the recorded fixtures.
 #   installs   the real clients, at their latest releases, installing through the gate against live upstreams.
 #   report     opens, updates and closes issues from the results.
-#   fix        asks Claude for a fix PR for each newly opened `claude-fix` issue. A person reviews and merges.
-# A drill (workflow_dispatch) simulates an upstream break to rehearse the whole loop; the registries are untouched.
+# No AI runs here. Claude picks up the `claude-fix` issues from a scheduled task in Claude cloud, and a person
+# reviews and merges its PRs.
+# A drill (workflow_dispatch) simulates an upstream break to rehearse the loop; the registries are untouched.
 on:
   schedule:
     - cron: "23 4 * * *"
@@ -122,8 +123,6 @@ jobs:
     permissions:
       contents: read
       issues: write
-    outputs:
-      fix: ${{ steps.sync.outputs.fix }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -141,26 +140,6 @@ jobs:
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           --out out/plan.json
       - name: open, update and close issues
-        id: sync
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/sync-issues.sh out/plan.json
-
-  fix:
-    needs: report
-    if: always() && needs.report.outputs.fix != '' && needs.report.outputs.fix != '[]'
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        issue: ${{ fromJSON(needs.report.outputs.fix) }}
-    permissions:
-      contents: write
-      pull-requests: write
-      issues: write
-      id-token: write
-      actions: read
-    uses: ./.github/workflows/claude-fix.yml
-    with:
-      issue: ${{ matrix.issue }}
-    secrets: inherit
