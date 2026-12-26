@@ -93,7 +93,8 @@ issue it says why in a comment, and later runs leave it alone until the owner re
   secret's value): a fix PR for what it can fix with a test, "needs a person" for leaked secrets and judgement
   calls, and a reasoned recommendation to dismiss false positives (it never dismisses alerts itself). It keeps
   one `Security triage <year>-W<week>` issue with the table, and names any kind of alert it couldn't read.
-  Dependabot still opens its own update PRs (`.github/dependabot.yml`).
+  Dependabot still opens its own minor, patch and security update PRs (`.github/dependabot.yml`). It doesn't
+  propose routine major versions: a person decides when to take those.
 - **Innovation** looks outward at new supply-chain attacks, defences and standards, measures flock against them,
   and opens up to three ranked `security-innovation` issues and at most one small hardening PR. Nothing new
   means nothing opened.
