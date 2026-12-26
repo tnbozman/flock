@@ -15,7 +15,7 @@
     "oidc-client-ts": "3.5.0",
     "primeicons": "7.0.0",
     "primevue": "4.5.5",
-    "vue": "3.5.45",
+    "vue": "3.5.47",
     "vue-router": "4.6.5"
   },
   "devDependencies": {
@@ -27,7 +27,11 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "8.3.8",
-    "vitest": "5.1.1",
+    "vitest": "5.1.2",
     "vue-tsc": "3.3.14"
+  },
+  "overrides": {
+    "glob": "14.0.7",
+    "minimatch": "11.0.10"
   }
 }
