@@ -492,7 +492,7 @@ web/dist/
 playwright-report/
 blob-report/
 
-# Maintenance tool output and the weekly triage inputs (never committed)
+# Maintenance tool output (never committed)
 /out/
 
 # Recorded upstream archives are test fixtures, not build output.
