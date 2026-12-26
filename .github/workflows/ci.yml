@@ -22,7 +22,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U flock" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -49,7 +49,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [build-test, web]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: sign-in regression against Postgres and Keycloak
         run: |
           docker compose up -d --build
@@ -103,7 +103,7 @@ jobs:
     # Sprint 10: the Helm chart lints, renders with every option on, and validates against Kubernetes' schemas.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: azure/setup-helm@v4
         with:
           version: v3.19.0
@@ -121,7 +121,7 @@ jobs:
     # Sprint 8: the sample policy lets in only images pulled through flock by digest.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: kyverno test deploy/kyverno/test
         run: >-
           docker run --rm -v "$PWD/deploy/kyverno:/kyverno:ro" -w /kyverno
@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: start flock, Postgres, Keycloak, the upstream double and the flock agent
         run: docker compose -f compose.yaml -f compose.e2e.yaml up -d --build
       - uses: actions/setup-node@v4
