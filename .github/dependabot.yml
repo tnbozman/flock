@@ -1,8 +1,12 @@
 version: 2
+# Major versions are moved to by hand, never proposed by Dependabot. Ignoring by update type only affects
+# routine version updates: security updates still come through, even when the fix is a major version.
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule: {interval: weekly}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
     groups:
       opentelemetry: {patterns: ["OpenTelemetry*"]}
       efcore: {patterns: ["Microsoft.EntityFrameworkCore*", "Npgsql*"]}
@@ -16,8 +20,8 @@ updates:
       - {dependency-name: primevue, versions: [">=5"]}
       - {dependency-name: primeicons, versions: [">=8"]}
       - {dependency-name: "@primeuix/themes", versions: [">=3"]}
-      # vue-tsc needs the JavaScript TypeScript compiler; move to 6+ deliberately.
-      - {dependency-name: typescript, update-types: ["version-update:semver-major"]}
+      # Includes typescript: vue-tsc needs the JavaScript TypeScript compiler, so move to 6+ deliberately.
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
     groups:
       vue: {patterns: ["vue", "vue-router", "@vue/*", "vue-tsc", "@vitejs/plugin-vue"]}
       primevue: {patterns: ["primevue", "@primeuix/*", "primeicons"]}
@@ -27,15 +31,21 @@ updates:
     schedule: {interval: weekly}
     cooldown: {default-days: 14}
     ignore:
-      - {dependency-name: typescript, update-types: ["version-update:semver-major"]}
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
     groups:
       playwright: {patterns: ["@playwright/*", "@types/node", "typescript"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
   - package-ecosystem: docker
     directory: /agents/Flock.Agent
     schedule: {interval: weekly}
+    ignore:
+      - {dependency-name: "*", update-types: ["version-update:semver-major"]}
